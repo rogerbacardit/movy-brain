@@ -56,6 +56,7 @@ const PRESETS = [
     'page_chrome_file', 'page_clipparams', 'page_setparams', 'page_stepparams',
     'page_master_chain', 'page_lane_mark', 'page_lane_mark_held', 'page_held_drum',
     'page_lfo', 'page_lfo_master', 'page_enum_list', 'mixer_p1', 'mixer_p2', 'mixer_held',
+    'module_page', 'module_page_focus',
     'step_piano_triad', 'step_piano_adjacent', 'step_piano_wide', 'step_piano_spread', 'step_piano_empty',
 ];
 
@@ -173,6 +174,8 @@ const { resetPorts }       = await import('../dist/esm/track/registry.js');
 const { MASTER_FX_SLOTS, MASTER_LFO_INDEX } = await import('../dist/esm/chain/config.js');
 const { holdTouch, holdTick, assignToastText, resetAssignMode } = await import('../dist/esm/lfo/assign-mode.js');
 const { trackScope } = await import('../dist/esm/lfo/scope.js');
+const { drawModulePage } = await import('../dist/esm/renderer/module-page.js');
+const { parsePage } = await import('../dist/esm/keyboard/module-page.js');
 const { drawJogToast }     = await import('../dist/esm/renderer/overlay.js');
 const { drawLeaveModal }   = await import('../dist/esm/renderer/leave-modal-view.js');
 const { drawCaptureOverlay } = await import('../dist/esm/renderer/capture-overlay.js');
@@ -364,6 +367,16 @@ function settle() {
 function applyView(preset) {
     switch (preset) {
         case 'keys_view':        showKeys(); break;
+        /* A module's knob page (renderer/module-page.ts): Looper 606's PISTA view. */
+        case 'module_page':
+        case 'module_page_focus': {
+            const raw = 'PISTA 3|PLAY|' + (preset === 'module_page' ? 0 : 3)
+                + '|IN;d;0.250;+4/16|OUT;d;1.000;4 BARS|VOL;d;0.500;100|PAN;d;0.380;L24'
+                + '|FX;b;PHS|AMT;d;0.700;70|SPD;b;1.5|REV;b;OFF';
+            lastRender = () => drawModulePage(parsePage(raw));
+            lastRender();
+            break;
+        }
         /* The three states movy shows before it is live. The failed one names
          * what broke and what the jog click will do, because that click wipes
          * the Set's sequencer state. */

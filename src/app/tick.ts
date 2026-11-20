@@ -26,7 +26,7 @@ import { MASTER_FX_SLOTS, CLIP_PARAMS_COMPONENT, MIXER_COMPONENT, SET_PARAMS_COM
 import { drumPadLedColor } from '../keyboard/leds.js';
 import {
     feedbackPoll, feedbackLeds, feedbackForget, feedbackTickNo, padLedColor,
-    feedbackDisplay, displayTakeDirty, displayShowing,
+    feedbackDisplay, feedbackPage, displayTakeDirty, displayShowing,
 } from '../keyboard/module-feedback.js';
 import { drumNoteOfPhys, drumPadOfPhys } from '../keyboard/drum-grid.js';
 import { padVoiceSilent } from '../mixer/pad-mutes.js';
@@ -35,6 +35,7 @@ import { padColor } from '../seq/pads.js';
 import { midiNoteName } from '../keyboard/notes.js';
 import { renderKnobsView } from '../renderer/knob-view.js';
 import { drawModuleDisplay } from '../renderer/module-display.js';
+import { drawModulePage } from '../renderer/module-page.js';
 import { pageOwnerOf, type PageOwner } from './page-owner.js';
 import { pageOwnerForComponent } from './page-owner-virtual.js';
 import { moduleGridOnScreen, pollDrawnPage, drawnKnobLevels } from './page-poll.js';
@@ -867,7 +868,9 @@ function tickBody(): void {
         } else if (appState.currentView === VIEW_KEYS) {
             renderKeysView(activeModel?.getModuleName() ?? '—', baseNoteFor(appState.activeTrack.index), midiNoteName);
         } else if (waveOn) {
-            drawModuleDisplay(feedbackDisplay(appState.activeTrack.index)!, appState.activeTrack.index);
+            const page = feedbackPage(appState.activeTrack.index);
+            if (page) drawModulePage(page);
+            else drawModuleDisplay(feedbackDisplay(appState.activeTrack.index)!, appState.activeTrack.index);
             updateSingleKnobLED(-1, 0);
         } else if (appState.currentView === VIEW_KNOBS) {
             const stepAvail = stepPageAvailable();

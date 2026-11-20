@@ -14,11 +14,11 @@ export async function run() {
 
     eq('no declaration -> null', feedbackKeysOf({ pad_layout: 'drums' }), null);
     eq('both keys read', JSON.stringify(feedbackKeysOf({ pad_leds_param: 'pad_leds', status_text_param: 'status_text' })),
-       '{"ledsKey":"pad_leds","textKey":"status_text","displayKey":null,"deleteKey":null,"stepKey":null,"stepLedsKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null}');
+       '{"ledsKey":"pad_leds","textKey":"status_text","displayKey":null,"deleteKey":null,"stepKey":null,"stepLedsKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null,"pageKey":null}');
     eq('one key is enough', JSON.stringify(feedbackKeysOf({ status_text_param: 't' })),
-       '{"ledsKey":null,"textKey":"t","displayKey":null,"deleteKey":null,"stepKey":null,"stepLedsKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null}');
+       '{"ledsKey":null,"textKey":"t","displayKey":null,"deleteKey":null,"stepKey":null,"stepLedsKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null,"pageKey":null}');
     eq('display and delete keys read', JSON.stringify(feedbackKeysOf({ display_param: 'd', delete_pad_param: 'x' })),
-       '{"ledsKey":null,"textKey":null,"displayKey":"d","deleteKey":"x","stepKey":null,"stepLedsKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null}');
+       '{"ledsKey":null,"textKey":null,"displayKey":"d","deleteKey":"x","stepKey":null,"stepLedsKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null,"pageKey":null}');
 
     eq('short string is rejected', parsePadLeds('0102'), null);
     eq('non-hex is rejected', parsePadLeds('zz'.repeat(32)), null);
@@ -196,4 +196,37 @@ export async function run() {
     eq('display without an end marker: -1', parseDisplay('3|40,12|' + peaks + '|H').end, -1);
     eq('display end is clamped', parseDisplay('3|40,1,999|' + peaks + '|H').end, 127);
     eq('display pos alone has no markers', parseDisplay('3|40|' + peaks + '|H').end, -1);
+
+    /* ── knob_page_param: a module's knob page ── */
+    const { parsePage } = await import('../../dist/esm/keyboard/module-page.js');
+    const { feedbackPage } = m;
+    const rawPage = 'PISTA 3|PLAY|2|IN;d;0.250;+4/16|OUT;d;1.000;4 BARS|VOL;d;0.500;100|PAN;d;0.380;L24|FX;b;PHS|AMT;d;0.700;70|SPD;b;1.5|REV;b;OFF';
+    const pg = parsePage(rawPage);
+    eq('page: title and state', pg.left + '/' + pg.right + '/' + pg.focus, 'PISTA 3/PLAY/2');
+    eq('page: 8 cells', pg.cells.length, 8);
+    eq('page: a dial', JSON.stringify(pg.cells[0]), '{"label":"IN","dial":true,"pos":0.25,"text":"+4/16"}');
+    eq('page: a box', JSON.stringify(pg.cells[4]), '{"label":"FX","dial":false,"pos":0,"text":"PHS"}');
+    eq('page: empty -> null', parsePage(''), null);
+    eq('page: too few entries -> null', parsePage('A|B|0|X;b;1'), null);
+    eq('page: unchanged string keeps the parsed object', parsePage(rawPage, pg), pg);
+    eq('page: focus out of range is 0', parsePage(rawPage.replace('|2|', '|9|')).focus, 0);
+    feedbackReset();
+    let pgRaw = rawPage, pgReads = 0;
+    const pgKeys = { ledsKey: null, textKey: null, displayKey: null, deleteKey: null, pageKey: 'knob_page' };
+    const pgRead = (k) => { pgReads++; return k === 'knob_page' ? pgRaw : null; };
+    for (let i = 0; i < POLL_EVERY; i++) feedbackPoll(1, pgKeys, pgRead);
+    eq('page is read per track, once per poll', pgReads + ':' + feedbackPage(1).left, '1:PISTA 3');
+    displayTakeDirty();
+    for (let i = 0; i < POLL_EVERY; i++) feedbackPoll(1, pgKeys, pgRead);
+    eq('an unchanged page does not repaint', displayTakeDirty(), false);
+    pgRaw = rawPage.replace('PLAY', 'STOP');
+    for (let i = 0; i < POLL_EVERY; i++) feedbackPoll(1, pgKeys, pgRead);
+    eq('a changed page repaints', displayTakeDirty(), true);
+    pgRaw = '';
+    for (let i = 0; i < POLL_EVERY; i++) feedbackPoll(1, pgKeys, pgRead);
+    eq('empty page: waveform again, repaint', feedbackPage(1) === null && displayTakeDirty(), true);
+    feedbackReset();
+    pgReads = 0;
+    for (let i = 0; i < POLL_EVERY; i++) feedbackPoll(1, { ...pgKeys, pageKey: null, ledsKey: 'x' }, pgRead);
+    eq('undeclared page is never read', feedbackPage(1), null);
 }

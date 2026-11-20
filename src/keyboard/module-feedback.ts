@@ -12,6 +12,7 @@
  *   "loop_knob_param":    "loop_knob"    write-only: Loop held + knob -> "N:delta[:1]"
  *   "knob_capture_param": "knob_capture" read-only "0"/"1": 1 = the module owns the knobs
  *   "knob_delta_param":   "knob_delta"   write-only: a captured knob turn -> "N:delta[:1]"
+ *   "knob_page_param":    "knob_page"    read-only string, "" or "<left>|<right>|<focus>|<8 entries>" (keyboard/module-page.ts)
  *   "undo_param":         "undo_cmd"     write-only: Undo / Shift+Undo -> "undo" / "redo"
  *   "pedal_param":        "pedal"        write-only: Blackstar Live Logic switch -> "<1..6>:d|u"
  *
@@ -63,6 +64,12 @@
  * means (a "mode" button on its pads). Read on the same poll as the other keys, so
  * it takes effect within ~40 ms.
  *
+ * knob_page_param: polled with the display (only when declared). While it reads
+ * non-empty on the active track, the display view shows those 8 knobs as a
+ * Schwung-style parameter page (renderer/module-page.ts) instead of the
+ * waveform; empty = the waveform (MIX, or while the module zooms it). The module
+ * decides when; movy parses only when the string changes.
+ *
  * undo_param: on a track whose module declares it, Move's Undo button writes "undo"
  * (Shift+Undo: "redo") to the module instead of running movy's own undo; other
  * tracks keep movy's undo. The button's LED is lit while such a track is active.
@@ -76,6 +83,8 @@
  * declares nothing costs nothing.
  *
  * Pure: no platform globals, so the logic suite drives it directly. */
+
+import { parsePage, type PageState } from './module-page.js';
 
 export const PAD_LED_COUNT = 32;
 export const POLL_EVERY    = 8;
@@ -95,6 +104,7 @@ export interface FeedbackKeys {
     knobDeltaKey: string | null;
     undoKey: string | null;
     pedalKey: string | null;
+    pageKey: string | null;
 }
 
 /** What the module said about the selected clip, as last read. */
@@ -129,10 +139,11 @@ export function feedbackKeysOf(hierarchy: any): FeedbackKeys | null {
         knobDeltaKey: keyOf(hierarchy.knob_delta_param),
         undoKey: keyOf(hierarchy.undo_param),
         pedalKey: keyOf(hierarchy.pedal_param),
+        pageKey: keyOf(hierarchy.knob_page_param),
     };
     return k.ledsKey || k.textKey || k.displayKey || k.deleteKey
         || k.stepKey || k.stepLedsKey || k.loopKnobKey
-        || k.captureKey || k.knobDeltaKey || k.undoKey || k.pedalKey ? k : null;
+        || k.captureKey || k.knobDeltaKey || k.undoKey || k.pedalKey || k.pageKey ? k : null;
 }
 
 /** "<seq>|<pos>|<peaks>|<header>" -> state. `prev` lets an unchanged seq keep
@@ -250,6 +261,7 @@ interface TrackFeedback {
     capture: boolean;       // the module owns the knobs (knob_capture_param)
     seq: number;            // -1 = nothing seen yet
     display: DisplayState | null;
+    page: PageState | null;
 }
 
 const tracks = new Map<number, TrackFeedback>();
@@ -259,7 +271,7 @@ let lastActivity = -1e12;
 
 function stateOf(track: number): TrackFeedback {
     let st = tracks.get(track);
-    if (!st) { st = { leds: null, stepLeds: null, capture: false, seq: -1, display: null }; tracks.set(track, st); }
+    if (!st) { st = { leds: null, stepLeds: null, capture: false, seq: -1, display: null, page: null }; tracks.set(track, st); }
     return st;
 }
 
@@ -274,10 +286,18 @@ export function feedbackPoll(
     if (keys.ledsKey) st.leds = parsePadLeds(read(keys.ledsKey));
     if (keys.stepLedsKey) st.stepLeds = parseStepLeds(read(keys.stepLedsKey));
     if (keys.captureKey) st.capture = parseInt(read(keys.captureKey) ?? '', 10) === 1;
+    let pageNow = false;
+    if (keys.pageKey) {
+        const pg = parsePage(read(keys.pageKey), st.page);
+        if (pg !== st.page && (!pg || !st.page || pg.raw !== st.page.raw)) displayDirty = true;
+        st.page = pg;
+        pageNow = !!pg;
+    }
     if (keys.displayKey) {
         const d = parseDisplay(read(keys.displayKey), st.display);
-        if (d && (!st.display || d.seq !== st.display.seq || d.pos !== st.display.pos || d.mark !== st.display.mark || d.end !== st.display.end
-                  || d.header !== st.display.header)) displayDirty = true;
+        /* A page on screen ignores the playhead: it repaints only when it changes. */
+        if (!pageNow && d && (!st.display || d.seq !== st.display.seq || d.pos !== st.display.pos || d.mark !== st.display.mark
+                  || d.end !== st.display.end || d.header !== st.display.header)) displayDirty = true;
         st.display = d;
     }
     if (!keys.textKey) return null;
@@ -313,6 +333,11 @@ export function feedbackTickNo(): number { return pollTick; }
 /** Latest display state for a track, or null. */
 export function feedbackDisplay(track: number): DisplayState | null {
     return tracks.get(track)?.display ?? null;
+}
+
+/** The module's knob page for a track, or null (not declared / none now). */
+export function feedbackPage(track: number): PageState | null {
+    return tracks.get(track)?.page ?? null;
 }
 
 /** True once after the display changed (playhead, peaks or header): the

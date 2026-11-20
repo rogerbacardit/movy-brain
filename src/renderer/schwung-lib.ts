@@ -77,6 +77,9 @@ export interface SchwungLib {
      * stepPreset does. */
     DETENTS_PER_ENTRY: any; SETTLE_TICKS: any;
     fitHeadTail: any; frameCtx: any; enumIndexOf: any;
+    /* A module's own knob page (renderer/module-page.ts) draws with these. */
+    drawHeader: any; drawArcKnob: any; drawEnumSquare: any; drawLabelCell: any;
+    GRID_GEOM: any; ROW0_Y: any; LBL0_Y: any; ROW1_Y: any; LBL1_Y: any; KW: any; ENUM_W: any;
 }
 
 const lib: SchwungLib = {
@@ -105,6 +108,9 @@ const lib: SchwungLib = {
     frameCtx: fc.frameCtx,
     enumIndexOf: pm.enumIndexOf,
     fitHeadTail: rp.fitHeadTail,
+    drawHeader: rpm.drawHeader, drawArcKnob: rpm.drawArcKnob, drawEnumSquare: rpm.drawEnumSquare,
+    drawLabelCell: rpm.drawLabelCell, GRID_GEOM: rpm.GRID_GEOM, ROW0_Y: rpm.ROW0_Y, LBL0_Y: rpm.LBL0_Y,
+    ROW1_Y: rpm.ROW1_Y, LBL1_Y: rpm.LBL1_Y, KW: rpm.KW, ENUM_W: rpm.ENUM_W,
 };
 
 export function schwungLib(): SchwungLib { return lib; }
