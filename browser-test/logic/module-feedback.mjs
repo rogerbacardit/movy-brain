@@ -68,7 +68,7 @@ export async function run() {
     eq('display header', d1.header, 'PLAY 1 - 4 BARS');
     eq('display peaks 128', d1.peaks.length, 128);
     eq('display peak 5', d1.peaks[5], 5);
-    eq('a header may hold a bar', parseDisplay('1|0||A|B').header, 'A|B');
+    eq('a bar ends the header (5th field is the ticks)', parseDisplay('1|0||A|B').header, 'A');
     eq('empty peaks -> null (nothing to draw)', parseDisplay('1|0||EMPTY 1').peaks, null);
     eq('garbage is rejected', parseDisplay('x|y'), null);
     eq('short peaks are rejected', parseDisplay('1|0|0102|H').peaks, null);
@@ -142,6 +142,13 @@ export async function run() {
     eq('display without a mark: -1', parseDisplay('3|40|' + peaks + '|H').mark, -1);
     eq('display mark is clamped', parseDisplay('3|40,999|' + peaks + '|H').mark, 127);
     eq('display negative mark = none', parseDisplay('3|40,-1|' + peaks + '|H').mark, -1);
+    eq('display without ticks: null', parseDisplay('3|40|' + peaks + '|H').ticks, null);
+    eq('display empty ticks: null', parseDisplay('3|40|' + peaks + '|H|').ticks, null);
+    const dt = parseDisplay('3|40|' + peaks + '|PLAY 1 - 4 BARS|0A8B0C');
+    eq('display ticks header intact', dt.header, 'PLAY 1 - 4 BARS');
+    eq('display ticks parsed', Array.from(dt.ticks).join(','), '10,139,12');
+    eq('display ticks kept for same seq', parseDisplay('3|41|' + peaks + '|H', dt).ticks, dt.ticks);
+    eq('display ticks replaced on new seq', parseDisplay('4|41|' + peaks + '|H|05', dt).ticks.length, 1);
     feedbackReset();
     const mkeys = { ledsKey: null, textKey: null, displayKey: 'display', deleteKey: null };
     let mval = '1|10,5|' + peaks + '|H';

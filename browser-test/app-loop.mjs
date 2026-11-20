@@ -3608,6 +3608,17 @@ _log('\napp-loop: module display view + delete_pad');
     appState.dirty = true;
     advance(2);
     eq('the display view is up while nothing is touched', headerInverted(), true);
+    /* optional 5th field: bar tick = 3 px at top and bottom, beat tick = 1 px at the bottom */
+    env.params['synth:display'] = '2|10|' + hex128 + '|PLAY 1 - 4 BARS|14A0';
+    advance(40);
+    painted.length = 0;
+    appState.dirty = true;
+    advance(2);
+    eq('a bar tick draws at the top edge', painted.some((r) => r[0] === 20 && r[1] === 9 && r[2] === 1 && r[3] === 3), true);
+    eq('a bar tick draws at the bottom edge', painted.some((r) => r[0] === 20 && r[1] === 54 && r[2] === 1 && r[3] === 3), true);
+    eq('a beat tick is a 1 px dot at the bottom', painted.some((r) => r[0] === 32 && r[1] === 56 && r[2] === 1 && r[3] === 1), true);
+    env.params['synth:display'] = '3|10|' + hex128 + '|PLAY 1 - 4 BARS';
+    advance(40);
     /* a knob touch gives the screen back to the knob page */
     sendMidi([0x90, 0, 127]);
     advance(2);

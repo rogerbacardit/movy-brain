@@ -27,7 +27,10 @@
  * display: a waveform overview for the main screen. seq bumps when the peaks
  * change (movy parses them only then); pos is the playhead 0..127; peaks are
  * 128 values of two hex digits (0..255), empty when there is nothing to draw;
- * header is free text and comes last so it may hold anything, even '|'.
+ * header is free text; an optional 5th field "|<ticks>" may follow it, so the
+ * header must not hold '|'. ticks = 2-hex-digit bytes, bin 0..127 with bit 7
+ * set for a minor (beat) tick, clear for a bar tick; empty / absent = none.
+ * seq bumps when the ticks change, like the peaks.
  * movy draws it in place of the knob page while no knob or the jog is being
  * used (see renderer/module-display.ts and DISPLAY_IDLE_MS).
  *
@@ -96,6 +99,7 @@ export interface DisplayState {
     mark: number;                // 0..127 start marker column, -1 = none
     end: number;                 // 0..127 end marker column, -1 = none
     peaks: Uint8Array | null;    // 128 entries, or null when empty
+    ticks: Uint8Array | null;    // tick bytes (bin | 0x80 = beat tick), or null when none
     header: string;
 }
 
@@ -142,10 +146,23 @@ export function parseDisplay(raw: string | null | undefined, prev?: DisplayState
     const mark = markRaw >= 0 ? Math.min(DISPLAY_BINS - 1, markRaw) : -1;
     const endRaw = ci2 < 0 ? -1 : parseInt(posField.slice(ci2 + 1), 10);
     const end = endRaw >= 0 ? Math.min(DISPLAY_BINS - 1, endRaw) : -1;
-    const header = raw.slice(i3 + 1);
+    const i4 = raw.indexOf('|', i3 + 1);
+    const header = i4 < 0 ? raw.slice(i3 + 1) : raw.slice(i3 + 1, i4);
     let peaks: Uint8Array | null;
-    if (prev && prev.seq === seq) peaks = prev.peaks;
+    let ticks: Uint8Array | null = null;
+    if (prev && prev.seq === seq) { peaks = prev.peaks; ticks = prev.ticks; }
     else {
+        if (i4 >= 0) {
+            const th = raw.slice(i4 + 1);
+            const n = Math.min(DISPLAY_BINS, th.length >> 1);
+            const t = new Uint8Array(n);
+            let c = 0;
+            for (let i = 0; i < n; i++) {
+                const v = parseInt(th.substr(i * 2, 2), 16);
+                if (v >= 0) t[c++] = v;
+            }
+            if (c > 0) ticks = t.subarray(0, c);
+        }
         const hex = raw.slice(i2 + 1, i3);
         peaks = null;
         if (hex.length >= DISPLAY_BINS * 2) {
@@ -159,7 +176,7 @@ export function parseDisplay(raw: string | null | undefined, prev?: DisplayState
             if (ok) peaks = a;
         }
     }
-    return { seq, pos: Math.min(DISPLAY_BINS - 1, pos), mark, end, peaks, header };
+    return { seq, pos: Math.min(DISPLAY_BINS - 1, pos), mark, end, peaks, ticks, header };
 }
 
 /** 64 hex digits -> 32 bytes. Null for anything else (a half-written or
