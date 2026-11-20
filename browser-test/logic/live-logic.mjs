@@ -36,6 +36,8 @@ export async function run() {
     for (const c of [[0xF0, 0, 0], [0x74, 1, 0], [0x4D, 0x43, 1], [0, 0x46, 1], [0, 3, 0xF7]])
         eq('SysEx chunk ' + c.join(',') + ' is not an event', liveLogicEvent(c), null);
     eq('pedal_param is a declared key', feedbackKeysOf({ pedal_param: 'pedal' }).pedalKey, 'pedal');
+    eq('track_mute_param / transport_param are declared keys', [feedbackKeysOf({ track_mute_param: 'm' }).muteKey, feedbackKeysOf({ transport_param: 't' }).transportKey].join(), 'm,t');
+    eq('a module declaring neither has no mute/transport key', feedbackKeysOf({ pedal_param: 'p' }).muteKey, null);
 
     const engine = installMockEngine();
     const reset = () => { resetSeqEngine(); resetSeqState(); resetStepRec(); resetSeqChord(); engine.reset(); };

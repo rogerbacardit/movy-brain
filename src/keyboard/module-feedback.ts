@@ -15,6 +15,8 @@
  *   "knob_page_param":    "knob_page"    read-only string, "" or "<left>|<right>|<focus>|<8 entries>" (keyboard/module-page.ts)
  *   "undo_param":         "undo_cmd"     write-only: Undo / Shift+Undo -> "undo" / "redo"
  *   "pedal_param":        "pedal"        write-only: Blackstar Live Logic switch -> "<1..6>:d|u"
+ *   "track_mute_param":    "track_mute"    write-only: the track's mute (solo included) -> "1"/"0"
+ *   "transport_param":    "transport"    write-only: Move's transport -> "play"/"stop"
  *
  * pad_leds: one byte (two hex digits) per RACK pad, pad 1 first — the same
  * numbering as the module's declared voices, so the module never needs to know
@@ -74,6 +76,18 @@
  * (Shift+Undo: "redo") to the module instead of running movy's own undo; other
  * tracks keep movy's undo. The button's LED is lit while such a track is active.
  *
+ * track_mute_param: movy's track mute (M + track button, and the silence a solo
+ * puts on the other tracks) only gates SEQUENCED notes in the engine; it never
+ * touches a module's audio. A module that declares this key is told instead:
+ * "1" when its track is muted, "0" when not, written when the state changes and
+ * once when the module appears on the track (a loaded Set starts consistent).
+ * The module silences its own output (keyboard/module-host-sync.ts).
+ *
+ * transport_param: movy's transport reaches modules as MIDI 0xFA/0xFC only. A
+ * module that declares this key is also written "play" / "stop" on every
+ * start/stop of Move's transport (not at boot), for modules whose own state
+ * should follow it.
+ *
  * display pos field: "<pos>", "<pos>,<mark>" or "<pos>,<mark>,<end>"; mark and end
  * 0..127 are a start / end marker column, absent (or negative) for none. An older
  * movy reads only the pos.
@@ -104,6 +118,8 @@ export interface FeedbackKeys {
     knobDeltaKey: string | null;
     undoKey: string | null;
     pedalKey: string | null;
+    muteKey: string | null;
+    transportKey: string | null;
     pageKey: string | null;
 }
 
@@ -139,11 +155,14 @@ export function feedbackKeysOf(hierarchy: any): FeedbackKeys | null {
         knobDeltaKey: keyOf(hierarchy.knob_delta_param),
         undoKey: keyOf(hierarchy.undo_param),
         pedalKey: keyOf(hierarchy.pedal_param),
+        muteKey: keyOf(hierarchy.track_mute_param),
+        transportKey: keyOf(hierarchy.transport_param),
         pageKey: keyOf(hierarchy.knob_page_param),
     };
     return k.ledsKey || k.textKey || k.displayKey || k.deleteKey
         || k.stepKey || k.stepLedsKey || k.loopKnobKey
-        || k.captureKey || k.knobDeltaKey || k.undoKey || k.pedalKey || k.pageKey ? k : null;
+        || k.captureKey || k.knobDeltaKey || k.undoKey || k.pedalKey || k.pageKey
+        || k.muteKey || k.transportKey ? k : null;
 }
 
 /** "<seq>|<pos>|<peaks>|<header>" -> state. `prev` lets an unchanged seq keep

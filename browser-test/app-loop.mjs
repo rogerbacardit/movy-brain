@@ -3879,6 +3879,36 @@ _log('\napp-loop: module knob capture + undo_param');
     eq('pedal: without pedal_param nothing is written', env.params['synth:pedal'], undefined);
     eq('pedal: and the note still records', nonOps() > 0, true);
     onExternalControlChange([0x80, 2, 0]); advance(2);
+
+    /* track_mute_param / transport_param: opt-in, written on change, once on load */
+    const { toggleMute, toggleSolo, resetTrackMutes } = await import('../dist/esm/mixer/track-mutes.js');
+    resetTrackMutes();
+    seqState.muted.fill(false); seqState.playing = false;
+    declareCap({ track_mute_param: 'track_mute', transport_param: 'transport' });
+    advance(4);
+    eq('host sync: the module is told its track is unmuted on load', env.params['synth:track_mute'], '0');
+    delete env.params['synth:track_mute'];
+    advance(4);
+    eq('host sync: an unchanged mute is not rewritten', env.params['synth:track_mute'], undefined);
+    toggleMute(0); advance(2);
+    eq('host sync: muting the track writes "1"', env.params['synth:track_mute'], '1');
+    toggleMute(0); advance(2);
+    eq('host sync: unmuting writes "0"', env.params['synth:track_mute'], '0');
+    toggleSolo(1); advance(2);
+    eq('host sync: a solo on another track mutes this one', env.params['synth:track_mute'], '1');
+    toggleSolo(1); advance(2);
+    eq('host sync: dropping the solo unmutes it', env.params['synth:track_mute'], '0');
+    eq('host sync: no transport write before an edge', env.params['synth:transport'], undefined);
+    engine.status.play = 1; advance(6);
+    eq('host sync: transport start writes "play"', env.params['synth:transport'], 'play');
+    engine.status.play = 0; advance(6);
+    eq('host sync: transport stop writes "stop"', env.params['synth:transport'], 'stop');
+    /* a module declaring neither key is never touched */
+    declareCap({ pad_leds_param: 'pad_leds' });
+    toggleMute(0); engine.status.play = 1; advance(4);
+    eq('host sync: without the keys no mute is written', env.params['synth:track_mute'], undefined);
+    eq('host sync: without the keys no transport is written', env.params['synth:transport'], undefined);
+    toggleMute(0); engine.status.play = 0; resetTrackMutes(); seqState.muted.fill(false); advance(2);
 }
 
 if (failures === 0) _log('\n\x1b[32m\x1b[1mALL APP-LOOP CHECKS PASSED\x1b[0m');

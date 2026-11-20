@@ -28,6 +28,7 @@ import {
     feedbackPoll, feedbackLeds, feedbackForget, feedbackTickNo, padLedColor,
     feedbackDisplay, feedbackPage, displayTakeDirty, displayShowing,
 } from '../keyboard/module-feedback.js';
+import { hostSyncTick } from '../keyboard/module-host-sync.js';
 import { drumNoteOfPhys, drumPadOfPhys } from '../keyboard/drum-grid.js';
 import { padVoiceSilent } from '../mixer/pad-mutes.js';
 import { WHITE_DIM } from '../seq/colors.js';
@@ -548,6 +549,7 @@ function tickBody(): void {
     } else {
         feedbackForget(appState.activeTrack.index);
     }
+    hostSyncTick();   /* track_mute_param / transport_param (opt-in, free otherwise) */
     /* The module's own display (waveform) replaces the knob page on the two
      * module views while no knob / jog is in use. A flip either way, and every
      * change the module reports while it is up, repaints the frame. */
