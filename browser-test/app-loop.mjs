@@ -3857,6 +3857,28 @@ _log('\napp-loop: module knob capture + undo_param');
     eq('and nothing is written to the module', env.params['synth:undo_cmd'], undefined);
     resetUndoState(); resetUndoGroups(); resetUndoApply();
     endProbe();
+
+    /* pedal_param: a Blackstar Live Logic press reaches the module, is never recorded or played */
+    declareCap({ pedal_param: 'pedal' });
+    engine.reset(); delete env.params['synth:pedal'];
+    const nonOps = () => engine.ops.filter((o) => o.startsWith('non ') || o.startsWith('nof ')).length;
+    onExternalControlChange([0x90, 2, 127]); advance(2);
+    eq('pedal: switch 2 press is written to pedal_param', env.params['synth:pedal'], '2:d');
+    onExternalControlChange([0x80, 2, 0]); advance(2);
+    eq('pedal: and its release', env.params['synth:pedal'], '2:u');
+    onExternalControlChange([0xC0, 1, 0]); advance(2);
+    eq('pedal: PC 1 is switch 5', env.params['synth:pedal'], '5:d');
+    for (const c of [[0xF0, 0, 0], [0x74, 1, 0], [0x4D, 0x43, 1], [0, 0x46, 1], [0, 5, 0xF7]]) onExternalControlChange(c);
+    advance(2);
+    eq('pedal: SysEx chunks change nothing', env.params['synth:pedal'], '5:d');
+    eq('pedal: nothing was recorded', nonOps(), 0);
+    /* a module without pedal_param: the note records as before, nothing written */
+    declareCap({ pad_leds_param: 'pad_leds' });
+    engine.reset(); delete env.params['synth:pedal'];
+    onExternalControlChange([0x90, 2, 127]); advance(2);
+    eq('pedal: without pedal_param nothing is written', env.params['synth:pedal'], undefined);
+    eq('pedal: and the note still records', nonOps() > 0, true);
+    onExternalControlChange([0x80, 2, 0]); advance(2);
 }
 
 if (failures === 0) _log('\n\x1b[32m\x1b[1mALL APP-LOOP CHECKS PASSED\x1b[0m');

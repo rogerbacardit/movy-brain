@@ -13,6 +13,7 @@
  *   "knob_capture_param": "knob_capture" read-only "0"/"1": 1 = the module owns the knobs
  *   "knob_delta_param":   "knob_delta"   write-only: a captured knob turn -> "N:delta[:1]"
  *   "undo_param":         "undo_cmd"     write-only: Undo / Shift+Undo -> "undo" / "redo"
+ *   "pedal_param":        "pedal"        write-only: Blackstar Live Logic switch -> "<1..6>:d|u"
  *
  * pad_leds: one byte (two hex digits) per RACK pad, pad 1 first — the same
  * numbering as the module's declared voices, so the module never needs to know
@@ -93,6 +94,7 @@ export interface FeedbackKeys {
     captureKey: string | null;
     knobDeltaKey: string | null;
     undoKey: string | null;
+    pedalKey: string | null;
 }
 
 /** What the module said about the selected clip, as last read. */
@@ -126,10 +128,11 @@ export function feedbackKeysOf(hierarchy: any): FeedbackKeys | null {
         captureKey: keyOf(hierarchy.knob_capture_param),
         knobDeltaKey: keyOf(hierarchy.knob_delta_param),
         undoKey: keyOf(hierarchy.undo_param),
+        pedalKey: keyOf(hierarchy.pedal_param),
     };
     return k.ledsKey || k.textKey || k.displayKey || k.deleteKey
         || k.stepKey || k.stepLedsKey || k.loopKnobKey
-        || k.captureKey || k.knobDeltaKey || k.undoKey ? k : null;
+        || k.captureKey || k.knobDeltaKey || k.undoKey || k.pedalKey ? k : null;
 }
 
 /** "<seq>|<pos>|<peaks>|<header>" -> state. `prev` lets an unchanged seq keep

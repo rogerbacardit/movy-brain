@@ -11,9 +11,17 @@ import { seqNotePadPlayed, seqNotePadReleased } from '../seq/router-pads.js';
 import { EXT_KEY_BASE, extHold, extRelease } from './external-ledger.js';
 import { onExternalControlChange } from './ext-knobs.js';
 import { trackForChannel } from '../track/midi-in.js';
+import { liveLogicEvent } from './live-logic.js';
+import { modulePedal } from '../keyboard/module-input.js';
 
 export function onMidiMessageExternal(data: number[]): void {
-    if (!data || data.length < 3) return;
+    if (!data) return;
+    /* A Blackstar Live Logic switch goes to the module that declares
+     * pedal_param and is never recorded or played (a PC may be 2 bytes). With
+     * no such module it falls through exactly as before. */
+    const pedal = liveLogicEvent(data);
+    if (pedal && modulePedal(pedal)) return;
+    if (data.length < 3) return;
     const type = data[0] & 0xF0, note = data[1] & 0x7F, vel = data[2];
     if (type === 0xB0) { onExternalControlChange(data); return; }
     /* Keyed by channel too: the same key on two channels is two notes, on

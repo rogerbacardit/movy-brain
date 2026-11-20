@@ -325,6 +325,7 @@ await esbuild.build({
         /* The external knob controller's mapping, pure — driven by the
          * logic suite (ext-knobs.mjs) without a router behind it. */
         resolve(root, 'src/midi/ext-knob-map.ts'),
+        resolve(root, 'src/midi/live-logic.ts'),
         resolve(root, 'src/midi/ext-param-steps.ts'),
         resolve(root, 'src/midi/ext-follow.ts'),
         resolve(root, 'src/midi/ext-colors.ts'),

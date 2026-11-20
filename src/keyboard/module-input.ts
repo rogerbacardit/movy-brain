@@ -5,6 +5,8 @@
 
 import { appState } from '../app/state.js';
 import { portFor } from '../track/registry.js';
+import { TRACK_COUNT } from '../track/ref.js';
+import { pedalValue, type PedalEvent } from '../midi/live-logic.js';
 import {
     feedbackCapture, knobDeltaWrite, loopKnobWrite, stepPressWrite, undoWrite, type FeedbackKeys,
 } from './module-feedback.js';
@@ -82,6 +84,27 @@ export function moduleUndo(redo: boolean): boolean {
     const w = undoWrite(a.keys, redo);
     if (!w) return false;
     portFor(a.track).setParam(a.comp + ':' + w[0], w[1]);
+    appState.dirty = true;
+    return true;
+}
+
+/** The track whose module declares pedal_param: the active one if it does, else
+ *  the lowest-index one that does. -1 = none loaded. */
+export function pedalTrack(): number {
+    const has = (t: number): boolean => !!appState.trackModels[t]?.[1]?.getFeedbackKeys?.()?.pedalKey;
+    const cur = appState.activeTrack.index;
+    if (has(cur)) return cur;
+    for (let t = 0; t < TRACK_COUNT; t++) if (has(t)) return t;
+    return -1;
+}
+
+/** A Live Logic switch event goes to the pedal module. False = no module
+ *  declares pedal_param, so the message is handled as before. */
+export function modulePedal(ev: PedalEvent): boolean {
+    const t = pedalTrack();
+    if (t < 0) return false;
+    const model = appState.trackModels[t][1];
+    portFor(t).setParam(model.getComponentKey() + ':' + model.getFeedbackKeys()!.pedalKey, pedalValue(ev));
     appState.dirty = true;
     return true;
 }
