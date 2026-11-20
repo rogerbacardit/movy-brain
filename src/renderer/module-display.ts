@@ -31,7 +31,16 @@ export function drawModuleDisplay(d: DisplayState, track: number): void {
         for (let x = 0; x < W; x += 2) fill_rect(x, WAVE_MID, 1, 1, 1);   // nothing to draw: a dotted baseline
         return;
     }
-    /* Bar / beat ticks first, so the playhead and markers draw over them. */
+    /* Phrase (4-bar) ticks: 6 px at the top and bottom. */
+    if (d.phrase) {
+        for (let i = 0; i < d.phrase.length; i++) {
+            const x = d.phrase[i] & 0x7f;
+            if (x >= W) continue;
+            fill_rect(x, WAVE_TOP, 1, 6, 1);
+            fill_rect(x, WAVE_BOTTOM - 5, 1, 6, 1);
+        }
+    }
+    /* Bar / beat ticks, so the playhead and markers draw over them. */
     if (d.ticks) {
         for (let i = 0; i < d.ticks.length; i++) {
             const b = d.ticks[i], x = b & 0x7f;

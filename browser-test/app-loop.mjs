@@ -3617,7 +3617,16 @@ _log('\napp-loop: module display view + delete_pad');
     eq('a bar tick draws at the top edge', painted.some((r) => r[0] === 20 && r[1] === 9 && r[2] === 1 && r[3] === 3), true);
     eq('a bar tick draws at the bottom edge', painted.some((r) => r[0] === 20 && r[1] === 54 && r[2] === 1 && r[3] === 3), true);
     eq('a beat tick is a 1 px dot at the bottom', painted.some((r) => r[0] === 32 && r[1] === 56 && r[2] === 1 && r[3] === 1), true);
-    env.params['synth:display'] = '3|10|' + hex128 + '|PLAY 1 - 4 BARS';
+    /* phrase ticks ("/<bins>"): 6 px at the top and bottom */
+    env.params['synth:display'] = '3|10|' + hex128 + '|PLAY 1 - 4 BARS|14A0/0040';
+    advance(40);
+    painted.length = 0;
+    appState.dirty = true;
+    advance(2);
+    eq('a phrase tick draws 6 px at the top edge', painted.some((r) => r[0] === 64 && r[1] === 9 && r[2] === 1 && r[3] === 6), true);
+    eq('a phrase tick draws 6 px at the bottom edge', painted.some((r) => r[0] === 64 && r[1] === 51 && r[2] === 1 && r[3] === 6), true);
+    eq('a bar tick stays 3 px beside a phrase tick', painted.some((r) => r[0] === 20 && r[1] === 9 && r[2] === 1 && r[3] === 3), true);
+    env.params['synth:display'] = '4|10|' + hex128 + '|PLAY 1 - 4 BARS';
     advance(40);
     /* a knob touch gives the screen back to the knob page */
     sendMidi([0x90, 0, 127]);

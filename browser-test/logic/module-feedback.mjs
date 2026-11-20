@@ -147,6 +147,13 @@ export async function run() {
     const dt = parseDisplay('3|40|' + peaks + '|PLAY 1 - 4 BARS|0A8B0C');
     eq('display ticks header intact', dt.header, 'PLAY 1 - 4 BARS');
     eq('display ticks parsed', Array.from(dt.ticks).join(','), '10,139,12');
+    const dp = parseDisplay('3|40|' + peaks + '|H|0A8B/0040');
+    eq('display phrase ticks parsed', Array.from(dp.phrase).join(','), '0,64');
+    eq('display ticks before the slash', Array.from(dp.ticks).join(','), '10,139');
+    eq('display phrase only', Array.from(parseDisplay('3|40|' + peaks + '|H|/0040').phrase).join(','), '0,64');
+    eq('display phrase only: no ticks', parseDisplay('3|40|' + peaks + '|H|/0040').ticks, null);
+    eq('display without a slash: no phrase', dt.phrase, null);
+    eq('display phrase kept for same seq', parseDisplay('3|41|' + peaks + '|H', dp).phrase, dp.phrase);
     eq('display ticks kept for same seq', parseDisplay('3|41|' + peaks + '|H', dt).ticks, dt.ticks);
     eq('display ticks replaced on new seq', parseDisplay('4|41|' + peaks + '|H|05', dt).ticks.length, 1);
     feedbackReset();

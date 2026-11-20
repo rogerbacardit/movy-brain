@@ -28,8 +28,11 @@
  * change (movy parses them only then); pos is the playhead 0..127; peaks are
  * 128 values of two hex digits (0..255), empty when there is nothing to draw;
  * header is free text; an optional 5th field "|<ticks>" may follow it, so the
- * header must not hold '|'. ticks = 2-hex-digit bytes, bin 0..127 with bit 7
- * set for a minor (beat) tick, clear for a bar tick; empty / absent = none.
+ * header must not hold '|'. The field is "<ticks>[/<phrase>]": ticks =
+ * 2-hex-digit bytes, bin 0..127 with bit 7 set for a minor (beat) tick, clear
+ * for a bar tick; phrase = 2-hex-digit bin indices (0..127) of the 4-bar ticks
+ * (bars 1, 5, 9... counted from the clip start), which are NOT repeated in
+ * <ticks>; no '/' part when there are none. Empty / absent = none.
  * seq bumps when the ticks change, like the peaks.
  * movy draws it in place of the knob page while no knob or the jog is being
  * used (see renderer/module-display.ts and DISPLAY_IDLE_MS).
@@ -100,6 +103,7 @@ export interface DisplayState {
     end: number;                 // 0..127 end marker column, -1 = none
     peaks: Uint8Array | null;    // 128 entries, or null when empty
     ticks: Uint8Array | null;    // tick bytes (bin | 0x80 = beat tick), or null when none
+    phrase: Uint8Array | null;   // bin indices of the 4-bar (phrase) ticks, or null when none
     header: string;
 }
 
@@ -150,10 +154,13 @@ export function parseDisplay(raw: string | null | undefined, prev?: DisplayState
     const header = i4 < 0 ? raw.slice(i3 + 1) : raw.slice(i3 + 1, i4);
     let peaks: Uint8Array | null;
     let ticks: Uint8Array | null = null;
-    if (prev && prev.seq === seq) { peaks = prev.peaks; ticks = prev.ticks; }
+    let phrase: Uint8Array | null = null;
+    if (prev && prev.seq === seq) { peaks = prev.peaks; ticks = prev.ticks; phrase = prev.phrase; }
     else {
         if (i4 >= 0) {
-            const th = raw.slice(i4 + 1);
+            const field = raw.slice(i4 + 1);
+            const si = field.indexOf('/');
+            const th = si < 0 ? field : field.slice(0, si);
             const n = Math.min(DISPLAY_BINS, th.length >> 1);
             const t = new Uint8Array(n);
             let c = 0;
@@ -162,6 +169,17 @@ export function parseDisplay(raw: string | null | undefined, prev?: DisplayState
                 if (v >= 0) t[c++] = v;
             }
             if (c > 0) ticks = t.subarray(0, c);
+            if (si >= 0) {
+                const ph = field.slice(si + 1);
+                const pn = Math.min(DISPLAY_BINS, ph.length >> 1);
+                const pa = new Uint8Array(pn);
+                let pc = 0;
+                for (let i = 0; i < pn; i++) {
+                    const v = parseInt(ph.substr(i * 2, 2), 16);
+                    if (v >= 0) pa[pc++] = v;
+                }
+                if (pc > 0) phrase = pa.subarray(0, pc);
+            }
         }
         const hex = raw.slice(i2 + 1, i3);
         peaks = null;
@@ -176,7 +194,7 @@ export function parseDisplay(raw: string | null | undefined, prev?: DisplayState
             if (ok) peaks = a;
         }
     }
-    return { seq, pos: Math.min(DISPLAY_BINS - 1, pos), mark, end, peaks, ticks, header };
+    return { seq, pos: Math.min(DISPLAY_BINS - 1, pos), mark, end, peaks, ticks, phrase, header };
 }
 
 /** 64 hex digits -> 32 bytes. Null for anything else (a half-written or
