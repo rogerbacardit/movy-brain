@@ -314,6 +314,8 @@ await esbuild.build({
         resolve(root, 'src/keyboard/module-feedback.ts'),
         resolve(root, 'src/keyboard/module-page.ts'),
         resolve(root, 'src/renderer/module-page.ts'),
+        resolve(root, 'src/keyboard/module-screen.ts'),
+        resolve(root, 'src/renderer/module-screen.ts'),
         resolve(root, 'src/app/state.ts'),
         resolve(root, 'src/model/state.ts'),
         resolve(root, 'src/track/ref.ts'),

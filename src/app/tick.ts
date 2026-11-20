@@ -26,7 +26,7 @@ import { MASTER_FX_SLOTS, CLIP_PARAMS_COMPONENT, MIXER_COMPONENT, SET_PARAMS_COM
 import { drumPadLedColor } from '../keyboard/leds.js';
 import {
     feedbackPoll, feedbackLeds, feedbackForget, feedbackTickNo, padLedColor,
-    feedbackDisplay, feedbackPage, displayTakeDirty, displayShowing,
+    feedbackDisplay, feedbackPage, feedbackScreen, displayTakeDirty, displayShowing,
 } from '../keyboard/module-feedback.js';
 import { hostSyncTick } from '../keyboard/module-host-sync.js';
 import { drumNoteOfPhys, drumPadOfPhys } from '../keyboard/drum-grid.js';
@@ -37,6 +37,7 @@ import { midiNoteName } from '../keyboard/notes.js';
 import { renderKnobsView } from '../renderer/knob-view.js';
 import { drawModuleDisplay } from '../renderer/module-display.js';
 import { drawModulePage } from '../renderer/module-page.js';
+import { drawModuleScreen } from '../renderer/module-screen.js';
 import { pageOwnerOf, type PageOwner } from './page-owner.js';
 import { pageOwnerForComponent } from './page-owner-virtual.js';
 import { moduleGridOnScreen, pollDrawnPage, drawnKnobLevels } from './page-poll.js';
@@ -553,11 +554,13 @@ function tickBody(): void {
     /* The module's own display (waveform) replaces the knob page on the two
      * module views while no knob / jog is in use. A flip either way, and every
      * change the module reports while it is up, repaints the frame. */
-    const waveOn = !!fbKeys && !seqState.sessionMode
+    const modScreenView = !!fbKeys && !seqState.sessionMode
         && (appState.currentView === VIEW_KNOBS || appState.currentView === VIEW_CHAIN)
         && !(stepPageAvailable() && stepPageState.selected)
-        && !schwungEditorActive() && !canvasDiveActive()
-        && displayShowing(Date.now(), fbKeys, appState.activeTrack.index);
+        && !schwungEditorActive() && !canvasDiveActive();
+    /* The module's own bitmap (screen_param) outranks the knob page and the waveform. */
+    const bitmapOn = modScreenView && !!feedbackScreen(appState.activeTrack.index);
+    const waveOn = bitmapOn || (modScreenView && displayShowing(Date.now(), fbKeys, appState.activeTrack.index));
     if (waveOn !== lastWaveOn) { lastWaveOn = waveOn; appState.dirty = true; }
     if (displayTakeDirty() && waveOn) appState.dirty = true;
 
@@ -871,7 +874,9 @@ function tickBody(): void {
             renderKeysView(activeModel?.getModuleName() ?? '—', baseNoteFor(appState.activeTrack.index), midiNoteName);
         } else if (waveOn) {
             const page = feedbackPage(appState.activeTrack.index);
-            if (page) drawModulePage(page);
+            const scr = feedbackScreen(appState.activeTrack.index);
+            if (scr) drawModuleScreen(scr);
+            else if (page) drawModulePage(page);
             else drawModuleDisplay(feedbackDisplay(appState.activeTrack.index)!, appState.activeTrack.index);
             updateSingleKnobLED(-1, 0);
         } else if (appState.currentView === VIEW_KNOBS) {

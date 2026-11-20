@@ -3737,6 +3737,58 @@ _log('\napp-loop: module step buttons + Loop knob');
     eq('Shift + step is not the module\'s', env.params['synth:step'], undefined);
 }
 
+/* ── a module's own bitmap (screen_param) and step_up_param ──────────────── */
+_log('\napp-loop: module screen bitmap + step release');
+{
+    const bmp = (fn) => { const a = new Uint8Array(1024); fn(a); return Array.from(a, (v) => v.toString(16).padStart(2, '0')).join(''); };
+    const fb = await import('../dist/esm/keyboard/module-feedback.js');
+    resetApp();
+    env.params['synth:ui_hierarchy'] = JSON.stringify({
+        display_param: 'display', screen_param: 'screen', step_buttons_param: 'step', step_up_param: 'step_up',
+        levels: { root: { knobs: [] } },
+    });
+    const hex128 = Array.from({ length: 128 }, (_, i) => (i % 200).toString(16).padStart(2, '0')).join('');
+    env.params['synth:display'] = '1|10|' + hex128 + '|PLAY 1';
+    env.params['synth:screen'] = '';
+    delete env.params['synth:step']; delete env.params['synth:step_up'];
+    appState.trackModels[0][1].reload();
+    advance(40);
+    fb.displayActivity(0);
+    appState.currentView = 3;
+    appState.dirty = true;
+    advance(2 * 8 + 40);
+    const headerInverted = () => painted.some((r) => r[0] === 10 && r[1] === 9 && r[2] === 1 && r[3] === 48);
+    painted.length = 0; appState.dirty = true; advance(2);
+    eq('empty screen: the waveform shows', headerInverted(), true);
+    /* a 20x6 block at (30,12) */
+    env.params['synth:screen'] = '5|' + bmp((a) => { for (let y = 12; y < 18; y++) for (let x = 30; x < 50; x++) a[y * 16 + (x >> 3)] |= 0x80 >> (x & 7); });
+    advance(40);
+    painted.length = 0; appState.dirty = true; advance(2);
+    eq('a bitmap replaces the waveform', headerInverted(), false);
+    eq('and is drawn as merged rectangles', painted.some((r) => r[0] === 30 && r[1] === 12 && r[2] === 20 && r[3] === 6), true);
+    /* the bitmap outranks the knob page: a touched knob does not bring it back */
+    sendMidi([0x90, 0, 127]); advance(2);
+    painted.length = 0; appState.dirty = true; advance(2);
+    eq('a knob touch keeps the bitmap up', painted.some((r) => r[0] === 30 && r[1] === 12 && r[2] === 20 && r[3] === 6), true);
+    sendMidi([0x80, 0, 0]);
+    /* a new seq repaints without anyone dirtying the frame */
+    env.params['synth:screen'] = '6|' + bmp((a) => { for (let y = 40; y < 44; y++) for (let x = 60; x < 70; x++) a[y * 16 + (x >> 3)] |= 0x80 >> (x & 7); });
+    painted.length = 0; advance(40);
+    eq('a new seq repaints by itself', painted.some((r) => r[0] === 60 && r[1] === 40 && r[2] === 10 && r[3] === 4), true);
+    /* step press and release both reach the module */
+    sendMidi([0x90, STEP_NOTE_BASE + 4, 100]); advance(2);
+    eq('a step press writes step', env.params['synth:step'], '4');
+    eq('and nothing on step_up yet', env.params['synth:step_up'], undefined);
+    sendMidi([0x80, STEP_NOTE_BASE + 4, 0]); advance(2);
+    eq('the release writes step_up', env.params['synth:step_up'], '4');
+    env.params['synth:screen'] = '';
+    fb.displayActivity(0);
+    advance(40);
+    painted.length = 0; appState.dirty = true; advance(2);
+    eq('empty again: the waveform returns', headerInverted(), true);
+    fb.feedbackReset();
+}
+
 /* ── a module that captures the knobs and takes Undo ─────────────────────── */
 _log('\napp-loop: module knob capture + undo_param');
 {

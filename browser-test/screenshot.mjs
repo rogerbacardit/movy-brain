@@ -56,7 +56,7 @@ const PRESETS = [
     'page_chrome_file', 'page_clipparams', 'page_setparams', 'page_stepparams',
     'page_master_chain', 'page_lane_mark', 'page_lane_mark_held', 'page_held_drum',
     'page_lfo', 'page_lfo_master', 'page_enum_list', 'mixer_p1', 'mixer_p2', 'mixer_held',
-    'module_page', 'module_page_focus',
+    'module_page', 'module_page_focus', 'module_screen_page', 'module_screen_tape', 'module_screen_repeat',
     'step_piano_triad', 'step_piano_adjacent', 'step_piano_wide', 'step_piano_spread', 'step_piano_empty',
 ];
 
@@ -176,6 +176,9 @@ const { holdTouch, holdTick, assignToastText, resetAssignMode } = await import('
 const { trackScope } = await import('../dist/esm/lfo/scope.js');
 const { drawModulePage } = await import('../dist/esm/renderer/module-page.js');
 const { parsePage } = await import('../dist/esm/keyboard/module-page.js');
+const { drawModuleScreen } = await import('../dist/esm/renderer/module-screen.js');
+const { parseScreen } = await import('../dist/esm/keyboard/module-screen.js');
+const MODULE_SCREENS = JSON.parse(readFileSync(join(__dir, 'fixtures', 'module-screen-sample.json'), 'utf8'));
 const { drawJogToast }     = await import('../dist/esm/renderer/overlay.js');
 const { drawLeaveModal }   = await import('../dist/esm/renderer/leave-modal-view.js');
 const { drawCaptureOverlay } = await import('../dist/esm/renderer/capture-overlay.js');
@@ -374,6 +377,15 @@ function applyView(preset) {
                 + '|IN;d;0.250;+4/16|OUT;d;1.000;4 BARS|VOL;d;0.500;100|PAN;d;0.380;L24'
                 + '|FX;b;PHS|AMT;d;0.700;70|SPD;b;1.5|REV;b;OFF';
             lastRender = () => drawModulePage(parsePage(raw));
+            lastRender();
+            break;
+        }
+        /* A module's own 128x64 bitmap (renderer/module-screen.ts): Looper 606's PERFORM frames. */
+        case 'module_screen_page':
+        case 'module_screen_tape':
+        case 'module_screen_repeat': {
+            const hex = MODULE_SCREENS[preset === 'module_screen_page' ? 'page' : preset === 'module_screen_tape' ? 'tape' : 'repeat'];
+            lastRender = () => drawModuleScreen(parseScreen('7|' + hex));
             lastRender();
             break;
         }

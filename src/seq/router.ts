@@ -29,7 +29,7 @@ import { padsPlayNotes } from './router-pads.js';
 import { handleStepButton, navigateBar } from './router-steps.js';
 import { muteHeld, seqHandleButtonCc } from './router-buttons.js';
 import { watchedTrack } from './watch.js';
-import { moduleStepButton } from '../keyboard/module-input.js';
+import { moduleStepButton, moduleStepRelease } from '../keyboard/module-input.js';
 
 /* The sequencer's public input surface stays on this module: these are its
  * other halves, re-exported so callers keep one import site. */
@@ -74,6 +74,7 @@ export function seqHandleMidi(data: number[], shiftHeld: boolean): boolean {
                 && moduleStepButton(sb, true)) { moduleSteps |= bit; return true; }
         } else if (moduleSteps & bit) {          // the release of a press the module took
             moduleSteps &= ~bit;
+            moduleStepRelease(sb);
             return true;
         }
         handleStepButton(d1 - STEP_NOTE_BASE, statusType === 0x90 && d2 > 0, shiftHeld);

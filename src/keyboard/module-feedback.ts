@@ -9,6 +9,8 @@
  *   "delete_pad_param":  "delete_pad"    write-only: Delete + pad -> the rack pad index
  *   "step_buttons_param": "step"         write-only: step button press -> 0..15
  *   "step_leds_param":    "step_leds"    read-only string, 32 hex digits (16 bytes)
+ *   "step_up_param":      "step_up"      write-only: step button RELEASE -> 0..15 (momentary gestures)
+ *   "screen_param":       "screen"       read-only string, "" or "<seq>|<2048 hex>": the module's own 128x64 1-bit picture
  *   "loop_knob_param":    "loop_knob"    write-only: Loop held + knob -> "N:delta[:1]"
  *   "knob_capture_param": "knob_capture" read-only "0"/"1": 1 = the module owns the knobs
  *   "knob_delta_param":   "knob_delta"   write-only: a captured knob turn -> "N:delta[:1]"
@@ -52,6 +54,19 @@
  * pad_leds paints the pads (one palette byte each, bit 7 = blink). A module that
  * declares step_buttons_param also owns the Loop button on its track: Loop is a
  * pure modifier there (no Loop mode, no bar selector), see seq/loop-mode.ts.
+ *
+ * step_up_param: the release of a step press that went to step_buttons_param is written
+ * here (the same 0..15 index), so a module can hold something for as long as the button
+ * is down. Not declared = the release is swallowed silently, as before.
+ *
+ * screen_param (keyboard/module-screen.ts): polled with the display, only for the active
+ * track and only when declared. "<seq>|<hex>" where hex is the whole 128x64 framebuffer,
+ * 1 bit per pixel, row-major, 16 bytes a row, MSB = leftmost pixel (2048 hex digits);
+ * "" = the module has nothing to draw. While it reads non-empty it OWNS the screen:
+ * priority bitmap > knob page > waveform, no header, no idle timeout. movy parses it only
+ * when seq changes and repaints only then (run-length rectangles, renderer/module-screen.ts),
+ * so the module should bump seq per new frame and keep it steady otherwise (<= ~25 fps).
+ * A malformed value (wrong length / digits) counts as "".
  *
  * loop_knob_param: while Move's Loop button is held on such a track, a turn of
  * knob N (1..8) is NOT the knob's parameter: movy writes "N:delta" (delta is the
@@ -99,6 +114,7 @@
  * Pure: no platform globals, so the logic suite drives it directly. */
 
 import { parsePage, type PageState } from './module-page.js';
+import { parseScreen, type ScreenState } from './module-screen.js';
 
 export const PAD_LED_COUNT = 32;
 export const POLL_EVERY    = 8;
@@ -113,6 +129,8 @@ export interface FeedbackKeys {
     deleteKey: string | null;
     stepKey: string | null;
     stepLedsKey: string | null;
+    stepUpKey: string | null;
+    screenKey: string | null;
     loopKnobKey: string | null;
     captureKey: string | null;
     knobDeltaKey: string | null;
@@ -150,6 +168,8 @@ export function feedbackKeysOf(hierarchy: any): FeedbackKeys | null {
         deleteKey: keyOf(hierarchy.delete_pad_param),
         stepKey: keyOf(hierarchy.step_buttons_param),
         stepLedsKey: keyOf(hierarchy.step_leds_param),
+        stepUpKey: keyOf(hierarchy.step_up_param),
+        screenKey: keyOf(hierarchy.screen_param),
         loopKnobKey: keyOf(hierarchy.loop_knob_param),
         captureKey: keyOf(hierarchy.knob_capture_param),
         knobDeltaKey: keyOf(hierarchy.knob_delta_param),
@@ -162,7 +182,7 @@ export function feedbackKeysOf(hierarchy: any): FeedbackKeys | null {
     return k.ledsKey || k.textKey || k.displayKey || k.deleteKey
         || k.stepKey || k.stepLedsKey || k.loopKnobKey
         || k.captureKey || k.knobDeltaKey || k.undoKey || k.pedalKey || k.pageKey
-        || k.muteKey || k.transportKey ? k : null;
+        || k.muteKey || k.transportKey || k.stepUpKey || k.screenKey ? k : null;
 }
 
 /** "<seq>|<pos>|<peaks>|<header>" -> state. `prev` lets an unchanged seq keep
@@ -281,6 +301,7 @@ interface TrackFeedback {
     seq: number;            // -1 = nothing seen yet
     display: DisplayState | null;
     page: PageState | null;
+    screen: ScreenState | null;
 }
 
 const tracks = new Map<number, TrackFeedback>();
@@ -290,7 +311,7 @@ let lastActivity = -1e12;
 
 function stateOf(track: number): TrackFeedback {
     let st = tracks.get(track);
-    if (!st) { st = { leds: null, stepLeds: null, capture: false, seq: -1, display: null, page: null }; tracks.set(track, st); }
+    if (!st) { st = { leds: null, stepLeds: null, capture: false, seq: -1, display: null, page: null, screen: null }; tracks.set(track, st); }
     return st;
 }
 
@@ -311,6 +332,11 @@ export function feedbackPoll(
         if (pg !== st.page && (!pg || !st.page || pg.raw !== st.page.raw)) displayDirty = true;
         st.page = pg;
         pageNow = !!pg;
+    }
+    if (keys.screenKey) {
+        const sc = parseScreen(read(keys.screenKey), st.screen);
+        if (sc !== st.screen && (!sc || !st.screen || sc.seq !== st.screen.seq || (!!sc !== !!st.screen))) displayDirty = true;
+        st.screen = sc;
     }
     if (keys.displayKey) {
         const d = parseDisplay(read(keys.displayKey), st.display);
@@ -354,6 +380,11 @@ export function feedbackDisplay(track: number): DisplayState | null {
     return tracks.get(track)?.display ?? null;
 }
 
+/** The module's own 128x64 picture for a track, or null (not declared / nothing to draw now). */
+export function feedbackScreen(track: number): ScreenState | null {
+    return tracks.get(track)?.screen ?? null;
+}
+
 /** The module's knob page for a track, or null (not declared / none now). */
 export function feedbackPage(track: number): PageState | null {
     return tracks.get(track)?.page ?? null;
@@ -390,6 +421,13 @@ export function deletePadWrite(keys: FeedbackKeys | null, rackPad1: number): [st
 export function stepPressWrite(keys: FeedbackKeys | null, button: number): [string, string] | null {
     if (!keys || !keys.stepKey || !(button >= 0 && button < STEP_LED_COUNT)) return null;
     return [keys.stepKey, String(button)];
+}
+
+/** The write a step button RELEASE turns into: [key, "0..15"], or null when the
+ *  module does not declare step_up_param or the button is not 0..15. */
+export function stepUpWrite(keys: FeedbackKeys | null, button: number): [string, string] | null {
+    if (!keys || !keys.stepUpKey || !(button >= 0 && button < STEP_LED_COUNT)) return null;
+    return [keys.stepUpKey, String(button)];
 }
 
 /** The write a knob turn under a held Loop button turns into: [key, "N:delta"

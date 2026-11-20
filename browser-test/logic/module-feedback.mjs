@@ -14,11 +14,11 @@ export async function run() {
 
     eq('no declaration -> null', feedbackKeysOf({ pad_layout: 'drums' }), null);
     eq('both keys read', JSON.stringify(feedbackKeysOf({ pad_leds_param: 'pad_leds', status_text_param: 'status_text' })),
-       '{"ledsKey":"pad_leds","textKey":"status_text","displayKey":null,"deleteKey":null,"stepKey":null,"stepLedsKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null,"muteKey":null,"transportKey":null,"pageKey":null}');
+       '{"ledsKey":"pad_leds","textKey":"status_text","displayKey":null,"deleteKey":null,"stepKey":null,"stepLedsKey":null,"stepUpKey":null,"screenKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null,"muteKey":null,"transportKey":null,"pageKey":null}');
     eq('one key is enough', JSON.stringify(feedbackKeysOf({ status_text_param: 't' })),
-       '{"ledsKey":null,"textKey":"t","displayKey":null,"deleteKey":null,"stepKey":null,"stepLedsKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null,"muteKey":null,"transportKey":null,"pageKey":null}');
+       '{"ledsKey":null,"textKey":"t","displayKey":null,"deleteKey":null,"stepKey":null,"stepLedsKey":null,"stepUpKey":null,"screenKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null,"muteKey":null,"transportKey":null,"pageKey":null}');
     eq('display and delete keys read', JSON.stringify(feedbackKeysOf({ display_param: 'd', delete_pad_param: 'x' })),
-       '{"ledsKey":null,"textKey":null,"displayKey":"d","deleteKey":"x","stepKey":null,"stepLedsKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null,"muteKey":null,"transportKey":null,"pageKey":null}');
+       '{"ledsKey":null,"textKey":null,"displayKey":"d","deleteKey":"x","stepKey":null,"stepLedsKey":null,"stepUpKey":null,"screenKey":null,"loopKnobKey":null,"captureKey":null,"knobDeltaKey":null,"undoKey":null,"pedalKey":null,"muteKey":null,"transportKey":null,"pageKey":null}');
 
     eq('short string is rejected', parsePadLeds('0102'), null);
     eq('non-hex is rejected', parsePadLeds('zz'.repeat(32)), null);
@@ -229,4 +229,55 @@ export async function run() {
     pgReads = 0;
     for (let i = 0; i < POLL_EVERY; i++) feedbackPoll(1, { ...pgKeys, pageKey: null, ledsKey: 'x' }, pgRead);
     eq('undeclared page is never read', feedbackPage(1), null);
+
+    /* ── screen_param: the module's own 128x64 bitmap, step_up_param ── */
+    const { parseScreen, screenRects, SCREEN_BYTES } = await import('../../dist/esm/keyboard/module-screen.js');
+    const { feedbackScreen, stepUpWrite } = m;
+    const bmp = (fn) => { const a = new Uint8Array(SCREEN_BYTES); fn(a); return Array.from(a, (v) => v.toString(16).padStart(2, '0')).join(''); };
+    const px = (a, x, y) => { a[y * 16 + (x >> 3)] |= 0x80 >> (x & 7); };
+    const rawScr = '12|' + bmp((a) => { px(a, 0, 0); px(a, 127, 63); });
+    const sc = parseScreen(rawScr);
+    eq('screen: seq', sc.seq, 12);
+    eq('screen: 1024 bytes', sc.bits.length, 1024);
+    eq('screen: MSB is the leftmost pixel', sc.bits[0], 0x80);
+    eq('screen: last pixel is bit 0 of the last byte', sc.bits[1023], 0x01);
+    eq('screen: empty -> null', parseScreen(''), null);
+    eq('screen: wrong length -> null', parseScreen('1|' + 'ff'.repeat(1023)), null);
+    eq('screen: bad digit -> null', parseScreen('1|' + 'zz'.repeat(1024)), null);
+    eq('screen: no seq -> null', parseScreen('|' + 'ff'.repeat(1024)), null);
+    eq('screen: same seq keeps the parsed bits (no re-parse)', parseScreen('12|' + 'zz'.repeat(1024), sc), sc);
+    const rr = [];
+    screenRects(sc.bits, (x, y, w, h) => rr.push([x, y, w, h].join(',')));
+    eq('rects: two single pixels', rr.join(';'), '0,0,1,1;127,63,1,1');
+    const box = parseScreen('1|' + bmp((a) => { for (let y = 10; y < 20; y++) for (let x = 5; x < 40; x++) px(a, x, y); }));
+    const br = []; screenRects(box.bits, (x, y, w, h) => br.push([x, y, w, h].join(',')));
+    eq('rects: identical rows merge into one rectangle', br.join(';'), '5,10,35,10');
+    const full = parseScreen('1|' + 'ff'.repeat(1024));
+    const fr = []; screenRects(full.bits, (x, y, w, h) => fr.push([x, y, w, h].join(',')));
+    eq('rects: a full frame is one rectangle', fr.join(';'), '0,0,128,64');
+    const blank = parseScreen('1|' + '00'.repeat(1024));
+    eq('rects: a blank frame is none', screenRects(blank.bits, () => {}), 0);
+    const kScr = feedbackKeysOf({ screen_param: 'screen', step_up_param: 'step_up' });
+    eq('screen/step_up keys read from the hierarchy', kScr.screenKey + ',' + kScr.stepUpKey, 'screen,step_up');
+    eq('step_up write', JSON.stringify(stepUpWrite(kScr, 7)), '["step_up","7"]');
+    eq('step_up: not declared, no write', stepUpWrite(k3, 7), null);
+    feedbackReset();
+    let scrRaw = rawScr, scrReads = 0;
+    const scrKeys = { ledsKey: null, textKey: null, displayKey: null, deleteKey: null, screenKey: 'screen' };
+    const scrRead = (k) => { if (k === 'screen') scrReads++; return k === 'screen' ? scrRaw : null; };
+    for (let i = 0; i < POLL_EVERY; i++) feedbackPoll(1, scrKeys, scrRead);
+    eq('screen is read once per poll', scrReads, 1);
+    eq('screen is kept per track', feedbackScreen(1).seq + ':' + feedbackScreen(2), '12:null');
+    eq('a new screen repaints', displayTakeDirty(), true);
+    for (let i = 0; i < POLL_EVERY; i++) feedbackPoll(1, scrKeys, scrRead);
+    eq('an unchanged seq does not repaint', displayTakeDirty(), false);
+    scrRaw = '13|' + bmp((a) => px(a, 3, 3));
+    for (let i = 0; i < POLL_EVERY; i++) feedbackPoll(1, scrKeys, scrRead);
+    eq('a new seq repaints', displayTakeDirty(), true);
+    scrRaw = '';
+    for (let i = 0; i < POLL_EVERY; i++) feedbackPoll(1, scrKeys, scrRead);
+    eq('empty: the normal view returns, repaint', feedbackScreen(1) === null && displayTakeDirty(), true);
+    feedbackReset(); scrReads = 0;
+    for (let i = 0; i < POLL_EVERY; i++) feedbackPoll(1, { ...scrKeys, screenKey: null, ledsKey: 'x' }, scrRead);
+    eq('an undeclared screen is never read', scrReads, 0);
 }

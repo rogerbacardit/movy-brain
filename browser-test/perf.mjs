@@ -499,6 +499,45 @@ _origLog('\nTest: Session mixer frame cost');
     check('mixer frame (decode cached)', Number(((performance.now() - t0) / 1000).toFixed(4)), 0.2, 'ms');
 }
 
+/* ── Test: a module's own bitmap (screen_param) ──────────────────────────── */
+/* Parsed only when seq changes; drawn as run-length rectangles with identical
+ * consecutive rows merged. A worst-case BUSY frame is dense dashed line art
+ * (dotted rings, a dotted grid, speckle), the most a module's HUD does. */
+
+_origLog('\nTest: module bitmap frame cost');
+{
+    const { parseScreen, screenRects } = await import('../dist/esm/keyboard/module-screen.js');
+    const { drawModuleScreen } = await import('../dist/esm/renderer/module-screen.js');
+    const bits = new Uint8Array(1024);
+    const set = (x, y) => { if (x >= 0 && x < 128 && y >= 0 && y < 64) bits[y * 16 + (x >> 3)] |= 0x80 >> (x & 7); };
+    for (let r = 4; r < 32; r += 3)                                  // dotted rings
+        for (let a = 0; a < 720; a++) if (a & 1) set(Math.round(64 + r * Math.cos(a * Math.PI / 360)), Math.round(32 + r * Math.sin(a * Math.PI / 360)));
+    for (let y = 0; y < 64; y += 4) for (let x = 0; x < 128; x += 2) set(x, y);   // dotted grid
+    let seed = 12345;
+    for (let i = 0; i < 600; i++) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; set(seed % 128, (seed >> 8) % 64); }   // speckle
+    const lit = bits.reduce((n, b) => n + b.toString(2).replace(/0/g, '').length, 0);
+    const hex = Array.from(bits, (v) => v.toString(16).padStart(2, '0')).join('');
+    let rects = 0;
+    screenRects(bits, () => { rects++; });
+    _origLog(`    (${lit} lit pixels, ${rects} fill_rect for the busy frame)`);
+    check('fill_rect per busy bitmap frame', rects, 1500);
+    const checker = new Uint8Array(1024);
+    for (let y = 0; y < 64; y++) for (let b = 0; b < 16; b++) checker[y * 16 + b] = y & 1 ? 0x55 : 0xAA;
+    let crects = 0;
+    screenRects(checker, () => { crects++; });
+    check('fill_rect for a checkerboard (the theoretical worst)', crects, 4096);
+    fillRectCount = 0;
+    drawModuleScreen(parseScreen('1|' + hex));
+    check('drawModuleScreen issues exactly the rectangles', fillRectCount, rects);
+    const t0 = performance.now();
+    for (let i = 0; i < 200; i++) drawModuleScreen(parseScreen('1|' + hex));
+    check('parse + draw of a busy frame', Number(((performance.now() - t0) / 200).toFixed(3)), 1.5, 'ms');
+    const prev = parseScreen('1|' + hex);
+    const t1 = performance.now();
+    for (let i = 0; i < 2000; i++) parseScreen('1|' + hex, prev);
+    check('an unchanged seq costs no parse', Number(((performance.now() - t1) / 2000).toFixed(4)), 0.02, 'ms');
+}
+
 /* ── Summary ─────────────────────────────────────────────────────────────── */
 
 _origLog('');

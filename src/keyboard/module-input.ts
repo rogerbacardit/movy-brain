@@ -8,7 +8,7 @@ import { portFor } from '../track/registry.js';
 import { TRACK_COUNT } from '../track/ref.js';
 import { pedalValue, type PedalEvent } from '../midi/live-logic.js';
 import {
-    feedbackCapture, knobDeltaWrite, loopKnobWrite, stepPressWrite, undoWrite, type FeedbackKeys,
+    feedbackCapture, knobDeltaWrite, loopKnobWrite, stepPressWrite, stepUpWrite, undoWrite, type FeedbackKeys,
 } from './module-feedback.js';
 
 function active(): { keys: FeedbackKeys; track: number; comp: string } | null {
@@ -40,6 +40,15 @@ export function moduleStepButton(button: number, on: boolean): boolean {
         appState.dirty = true;
     }
     return true;
+}
+
+/** The release of a step press the module took: written to step_up_param when
+ *  declared. */
+export function moduleStepRelease(button: number): void {
+    const a = active();
+    if (!a) return;
+    const w = stepUpWrite(a.keys, button);
+    if (w) portFor(a.track).setParam(a.comp + ':' + w[0], w[1]);
 }
 
 /** A knob turn while Loop is held. True = consumed by the module. */
