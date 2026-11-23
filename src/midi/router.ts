@@ -80,7 +80,7 @@ import { handleAutomationKnob, clearLaneForKnob, automationKnobReleased, automat
 import { holdTouch, holdRelease, holdTurnCancel, assignActive, assignCycle, assignCommit } from '../lfo/assign-mode.js';
 import { masterScope, trackScope } from '../lfo/scope.js';
 import { deleteActive, markDeleteActed } from '../seq/edit-ops.js';
-import { displayActivity, deletePadWrite } from '../keyboard/module-feedback.js';
+import { displayActivity, deletePadWrite, shiftPadWrite } from '../keyboard/module-feedback.js';
 import { moduleKnobTurn, moduleKnobsCaptured, moduleOwnsLoopKnobs } from '../keyboard/module-input.js';
 import { loopHeld } from '../seq/loop-mode.js';
 import { seqToast } from '../seq/render.js';
@@ -510,6 +510,17 @@ export function onMidiMessageInternal(data: number[]): void {
             if (w) {
                 portFor(track).setParam(model.getComponentKey() + ':' + w[0], w[1]);
                 markDeleteActed();
+                appState.dirty = true;
+                return;
+            }
+        }
+        /* Move's own Shift + pad on a module that declares shift_pad_param (the looper:
+         * Shift + track selector = clear that track's effects). Movy's own Shift + pad
+         * (select the drum voice) does not run; the rack pad index goes to the module. */
+        if ((status & 0xF0) === 0x90 && d2 > 0 && appState.shiftHeld && drumCfg && model) {
+            const w = shiftPadWrite(model.getFeedbackKeys(), drumPadOfPhys(d1, PAD_MIN, drumCfg));
+            if (w) {
+                portFor(track).setParam(model.getComponentKey() + ':' + w[0], w[1]);
                 appState.dirty = true;
                 return;
             }

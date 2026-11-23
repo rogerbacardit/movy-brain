@@ -131,6 +131,7 @@ export interface FeedbackKeys {
     stepLedsKey: string | null;
     stepUpKey: string | null;
     bankKey: string | null;
+    shiftPadKey: string | null;
     screenKey: string | null;
     loopKnobKey: string | null;
     captureKey: string | null;
@@ -171,6 +172,7 @@ export function feedbackKeysOf(hierarchy: any): FeedbackKeys | null {
         stepLedsKey: keyOf(hierarchy.step_leds_param),
         stepUpKey: keyOf(hierarchy.step_up_param),
         bankKey: keyOf(hierarchy.step_bank_param),
+        shiftPadKey: keyOf(hierarchy.shift_pad_param),
         screenKey: keyOf(hierarchy.screen_param),
         loopKnobKey: keyOf(hierarchy.loop_knob_param),
         captureKey: keyOf(hierarchy.knob_capture_param),
@@ -184,7 +186,7 @@ export function feedbackKeysOf(hierarchy: any): FeedbackKeys | null {
     return k.ledsKey || k.textKey || k.displayKey || k.deleteKey
         || k.stepKey || k.stepLedsKey || k.loopKnobKey
         || k.captureKey || k.knobDeltaKey || k.undoKey || k.pedalKey || k.pageKey
-        || k.muteKey || k.transportKey || k.stepUpKey || k.bankKey || k.screenKey ? k : null;
+        || k.muteKey || k.transportKey || k.stepUpKey || k.bankKey || k.shiftPadKey || k.screenKey ? k : null;
 }
 
 /** "<seq>|<pos>|<peaks>|<header>" -> state. `prev` lets an unchanged seq keep
@@ -416,6 +418,13 @@ export function displayShowing(nowMs: number, keys: FeedbackKeys | null, track: 
 export function deletePadWrite(keys: FeedbackKeys | null, rackPad1: number): [string, string] | null {
     if (!keys || !keys.deleteKey || !(rackPad1 >= 1)) return null;
     return [keys.deleteKey, String(rackPad1 - 1)];
+}
+
+/** The write that Move's own Shift + pad turns into: [key, value], or null when the module does not
+ *  declare shift_pad_param or the pad is not in the rack. Same value as deletePadWrite (rack pad - 1). */
+export function shiftPadWrite(keys: FeedbackKeys | null, rackPad1: number): [string, string] | null {
+    if (!keys || !keys.shiftPadKey || !(rackPad1 >= 1)) return null;
+    return [keys.shiftPadKey, String(rackPad1 - 1)];
 }
 
 /** The write a step button press turns into: [key, value], or null when the
