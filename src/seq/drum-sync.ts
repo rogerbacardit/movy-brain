@@ -6,7 +6,7 @@
  * the step plays a different voice (or none, when it lands off the pad range). */
 
 import { TRACK_COUNT } from '../track/ref.js';
-import { appState, trackIsDrum } from '../app/state.js';
+import { appState, padOwnerModel, trackIsDrum } from '../app/state.js';
 import { seqCmd } from './engine.js';
 
 /* Was a local 4 while the state arrays had already moved to TRACK_COUNT, so drum
@@ -32,7 +32,7 @@ const sent = new Array(TRACK_COUNT).fill(-1) as number[];
  * MIDI is sampled. */
 export function drumSyncTick(): void {
     for (let t = 0; t < NUM_TRACKS; t++) {
-        const model = appState.trackModels[t]?.[1];
+        const model = padOwnerModel(t);
         if (!model || !model.hasLoadedParams()) continue;
         const drum = trackIsDrum(t) ? 1 : 0;
         if (sent[t] === drum) continue;

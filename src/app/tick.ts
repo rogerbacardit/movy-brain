@@ -1,6 +1,6 @@
 import { paramGet } from '../host/param.js';
 import { portFor } from '../track/registry.js';
-import { appState, VIEW_KEYS, VIEW_KNOBS, VIEW_BROWSE, VIEW_CHAIN, VIEW_FILE_BROWSE, VIEW_MAIN_PARAMS, VIEW_CLIP_PARAMS, VIEW_FLAGS, VIEW_CPU, VIEW_VERSIONS, VIEW_SETS, VIEW_MIXER } from './state.js';
+import { appState, padOwnerModel, VIEW_KEYS, VIEW_KNOBS, VIEW_BROWSE, VIEW_CHAIN, VIEW_FILE_BROWSE, VIEW_MAIN_PARAMS, VIEW_CLIP_PARAMS, VIEW_FLAGS, VIEW_CPU, VIEW_VERSIONS, VIEW_SETS, VIEW_MIXER } from './state.js';
 import { mainPageActive } from '../seq/main-page.js';
 import { mixerHoldTick, mixerMeterDue, mixerPageActive } from '../seq/mixer-page.js';
 import { headerOnlyVM } from '../seq/header-vm.js';
@@ -534,7 +534,7 @@ function tickBody(): void {
     /* Drum status comes from the synth slot (index 1) regardless of which
      * chain module is currently selected — drum pads and step lane stay active
      * even when the user is browsing FX parameters on the same track. */
-    const synthModel = appState.trackModels[appState.activeTrack.index]?.[1];
+    const synthModel = padOwnerModel(appState.activeTrack.index);
     const isDrum     = (synthModel?.getDrumPadCount() ?? 0) > 0;
 
     /* A module that declares pad_leds_param / status_text_param (see

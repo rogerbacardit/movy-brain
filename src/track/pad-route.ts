@@ -18,7 +18,7 @@
  * change — is a list that would silently rot; comparing the actual value cannot.
  */
 
-import { appState } from '../app/state.js';
+import { appState, padOwnerModel } from '../app/state.js';
 import { drumNoteOfPhys, drumShiftSelect } from '../keyboard/drum-grid.js';
 import { seqState } from '../seq/state.js';
 import { PAD_MIN } from '../seq/constants.js';
@@ -38,7 +38,7 @@ let pushedVel = '';
  * the SYNTH slot (chain index 1) like every other drum question, so browsing an
  * FX page cannot change what a pad plays. */
 export function drumConfigFor(track: number): DrumConfig | null {
-    return appState.trackModels[track]?.[1]?.getDrumConfig() ?? null;
+    return padOwnerModel(track)?.getDrumConfig() ?? null;
 }
 
 /** Rebuild the map string for the active track. `-1` chain = the UI keeps pads
@@ -77,7 +77,7 @@ function buildMap(): string {
      * as a note — it would fire the pad's own action just before the clear. A
      * module that does not declare it keeps the engine answering, as before. */
     const deleteGesture = deleteActive() && drum !== null
-        && !!appState.trackModels[t]?.[1]?.getFeedbackKeys()?.deleteKey;
+        && !!padOwnerModel(t)?.getFeedbackKeys()?.deleteKey;
     const owns = padsPlayNotes() && !shiftSelect && !muteGesture && !deleteGesture;
     const chain = owns ? chainInstance(t) : -1;
     const parts: (string | number)[] = [chain];

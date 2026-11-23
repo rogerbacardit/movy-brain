@@ -42,7 +42,7 @@ import { mappingFor } from '../seq/lane-mapping.js';
 import { setButtonHeld } from '../seq/button-held.js';
 import { currentSetUuid, sessionFailScope, sessionFlush, sessionPhase, sessionReady } from '../seq/set-session.js';
 import { sessionStartFromScratch } from '../seq/set-fail.js';
-import { appState, trackIsDrum, VIEW_KEYS, VIEW_KNOBS, VIEW_BROWSE, VIEW_CHAIN, VIEW_FILE_BROWSE, VIEW_MAIN_PARAMS, VIEW_CLIP_PARAMS } from '../app/state.js';
+import { appState, padOwnerModel, trackIsDrum, VIEW_KEYS, VIEW_KNOBS, VIEW_BROWSE, VIEW_CHAIN, VIEW_FILE_BROWSE, VIEW_MAIN_PARAMS, VIEW_CLIP_PARAMS } from '../app/state.js';
 import { mainPageActive, mainPageRelease } from '../seq/main-page.js';
 import { mixerPageActive } from '../seq/mixer-page.js';
 import { mixerJog, mixerKnobTouch, mixerKnobTurn } from '../seq/mixer-input.js';
@@ -155,7 +155,7 @@ function setChainIndex(i: number): void { appState.trackChainIndex[appState.acti
  * selecting drum lanes while the user edits the MIDI FX or an audio-FX slot on
  * the same track. (tick.ts already reads drum status/lane from this slot.) */
 function synthModel() {
-    return appState.trackModels[appState.activeTrack.index]?.[1];
+    return padOwnerModel(appState.activeTrack.index);
 }
 
 function masterModel() { return appState.masterFxModels[appState.masterChainIndex]; }

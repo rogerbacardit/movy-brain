@@ -312,6 +312,7 @@ await esbuild.build({
         resolve(root, 'src/keyboard/leds.ts'),
         /* Module -> movy feedback (pad colours, status text), pure. */
         resolve(root, 'src/keyboard/module-feedback.ts'),
+        resolve(root, 'src/model/pad-owner.ts'),
         resolve(root, 'src/keyboard/module-page.ts'),
         resolve(root, 'src/renderer/module-page.ts'),
         resolve(root, 'src/keyboard/module-screen.ts'),

@@ -3,7 +3,7 @@
  * the pure key helpers and the active track's port. A module that declares
  * nothing is never touched: every function here answers false for it. */
 
-import { appState } from '../app/state.js';
+import { appState, padOwnerModel } from '../app/state.js';
 import { deleteActive, markDeleteActed } from '../seq/edit-ops.js';
 import { portFor } from '../track/registry.js';
 import { TRACK_COUNT } from '../track/ref.js';
@@ -14,7 +14,7 @@ import {
 
 function active(): { keys: FeedbackKeys; track: number; comp: string } | null {
     const track = appState.activeTrack.index;
-    const model = appState.trackModels[track]?.[1];
+    const model = padOwnerModel(track);
     const keys = model?.getFeedbackKeys() ?? null;
     if (!model || !keys) return null;
     return { keys, track, comp: model.getComponentKey() };
@@ -116,7 +116,7 @@ export function moduleUndo(redo: boolean): boolean {
 /** The track whose module declares pedal_param: the active one if it does, else
  *  the lowest-index one that does. -1 = none loaded. */
 export function pedalTrack(): number {
-    const has = (t: number): boolean => !!appState.trackModels[t]?.[1]?.getFeedbackKeys?.()?.pedalKey;
+    const has = (t: number): boolean => !!padOwnerModel(t)?.getFeedbackKeys?.()?.pedalKey;
     const cur = appState.activeTrack.index;
     if (has(cur)) return cur;
     for (let t = 0; t < TRACK_COUNT; t++) if (has(t)) return t;
@@ -128,7 +128,7 @@ export function pedalTrack(): number {
 export function modulePedal(ev: PedalEvent): boolean {
     const t = pedalTrack();
     if (t < 0) return false;
-    const model = appState.trackModels[t][1];
+    const model = padOwnerModel(t)!;
     portFor(t).setParam(model.getComponentKey() + ':' + model.getFeedbackKeys()!.pedalKey, pedalValue(ev));
     appState.dirty = true;
     return true;

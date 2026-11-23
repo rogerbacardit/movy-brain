@@ -3,7 +3,7 @@
  * included) and `transport_param` follows Move's transport. One cheap pass per
  * UI tick; a module that declares neither is never touched. */
 
-import { appState } from '../app/state.js';
+import { appState, padOwnerModel } from '../app/state.js';
 import { portFor } from '../track/registry.js';
 import { TRACK_COUNT } from '../track/ref.js';
 import { seqState } from '../seq/state.js';
@@ -22,7 +22,7 @@ export function hostSyncTick(): void {
     const edge = lastPlaying !== null && playing !== lastPlaying;
     lastPlaying = playing;
     for (let t = 0; t < TRACK_COUNT; t++) {
-        const model = appState.trackModels[t]?.[1];
+        const model = padOwnerModel(t);
         const keys = model?.getFeedbackKeys() ?? null;
         if (!model || !keys || (!keys.muteKey && !keys.transportKey)) { sent[t] = null; continue; }
         const mute = seqState.muted[t] === true;

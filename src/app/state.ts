@@ -1,3 +1,4 @@
+import { pickPadOwner } from '../model/pad-owner.js';
 import type { Model } from '../model/index.js';
 import { trackRef, TRACK_COUNT, type TrackRef } from '../track/ref.js';
 
@@ -102,5 +103,11 @@ export const appState = {
  * it in loadHierarchy) because this runs per tick for every track, and building
  * a ViewModel four times a frame is not free. */
 export function trackIsDrum(slot: number): boolean {
-    return (appState.trackModels[slot]?.[1]?.getDrumConfig()?.padCount ?? 0) > 0;
+    return (padOwnerModel(slot)?.getDrumConfig()?.padCount ?? 0) > 0;
+}
+
+/* The model that owns the track's pads and module feedback: its MIDI FX when
+ * that declares a pad surface / feedback keys, else its synth (model/pad-owner.ts). */
+export function padOwnerModel(track: number) {
+    return pickPadOwner(appState.trackModels[track]);
 }
