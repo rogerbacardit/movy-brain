@@ -4,6 +4,7 @@
  * nothing is never touched: every function here answers false for it. */
 
 import { appState } from '../app/state.js';
+import { deleteActive, markDeleteActed } from '../seq/edit-ops.js';
 import { portFor } from '../track/registry.js';
 import { TRACK_COUNT } from '../track/ref.js';
 import { pedalValue, type PedalEvent } from '../midi/live-logic.js';
@@ -74,9 +75,24 @@ export function moduleKnobTurn(knob: number, delta: number, fine: boolean, loop:
     if (loop && moduleLoopKnob(knob, delta, fine)) return true;
     const a = active();
     if (!a || !moduleKnobsCaptured()) return false;
-    const w = knobDeltaWrite(a.keys, knob, delta, fine);
+    const del = deleteActive();
+    const w = knobDeltaWrite(a.keys, knob, delta, fine, del);
     if (!w) return false;
+    if (del) markDeleteActed();                 // Delete + knob wipes automation: its release must not clear the clip
     portFor(a.track).setParam(a.comp + ':' + w[0], w[1]);
+    appState.dirty = true;
+    return true;
+}
+
+/** < / > flip the module's effect page (step_bank_param) while the module says it is on its
+ *  PERFORM page (reading the key answers a page >= 0; -1 = not now, the arrows stay movy's). */
+export function moduleBankArrow(dir: number): boolean {
+    const a = active();
+    if (!a || !a.keys.bankKey) return false;
+    const port = portFor(a.track);
+    const pg = parseInt(port.getParam(a.comp + ':' + a.keys.bankKey) ?? '-1', 10);
+    if (!(pg >= 0)) return false;
+    port.setParam(a.comp + ':' + a.keys.bankKey, String(dir));
     appState.dirty = true;
     return true;
 }

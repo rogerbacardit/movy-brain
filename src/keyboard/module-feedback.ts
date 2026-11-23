@@ -130,6 +130,7 @@ export interface FeedbackKeys {
     stepKey: string | null;
     stepLedsKey: string | null;
     stepUpKey: string | null;
+    bankKey: string | null;
     screenKey: string | null;
     loopKnobKey: string | null;
     captureKey: string | null;
@@ -169,6 +170,7 @@ export function feedbackKeysOf(hierarchy: any): FeedbackKeys | null {
         stepKey: keyOf(hierarchy.step_buttons_param),
         stepLedsKey: keyOf(hierarchy.step_leds_param),
         stepUpKey: keyOf(hierarchy.step_up_param),
+        bankKey: keyOf(hierarchy.step_bank_param),
         screenKey: keyOf(hierarchy.screen_param),
         loopKnobKey: keyOf(hierarchy.loop_knob_param),
         captureKey: keyOf(hierarchy.knob_capture_param),
@@ -182,7 +184,7 @@ export function feedbackKeysOf(hierarchy: any): FeedbackKeys | null {
     return k.ledsKey || k.textKey || k.displayKey || k.deleteKey
         || k.stepKey || k.stepLedsKey || k.loopKnobKey
         || k.captureKey || k.knobDeltaKey || k.undoKey || k.pedalKey || k.pageKey
-        || k.muteKey || k.transportKey || k.stepUpKey || k.screenKey ? k : null;
+        || k.muteKey || k.transportKey || k.stepUpKey || k.bankKey || k.screenKey ? k : null;
 }
 
 /** "<seq>|<pos>|<peaks>|<header>" -> state. `prev` lets an unchanged seq keep
@@ -443,10 +445,11 @@ export function loopKnobWrite(
 /** The write a captured knob turn becomes: [key, "N:delta[:1]"], or null when the
  *  module declares no knob_delta_param. `knob` is 0-based. */
 export function knobDeltaWrite(
-    keys: FeedbackKeys | null, knob: number, delta: number, fine: boolean,
+    keys: FeedbackKeys | null, knob: number, delta: number, fine: boolean, del = false,
 ): [string, string] | null {
     if (!keys || !keys.knobDeltaKey || !(knob >= 0 && knob < 8) || !delta) return null;
-    return [keys.knobDeltaKey, (knob + 1) + ':' + delta + (fine ? ':1' : '')];
+    /* ":2" = Delete held (the module wipes that knob's automation) */
+    return [keys.knobDeltaKey, (knob + 1) + ':' + delta + (del ? ':2' : fine ? ':1' : '')];
 }
 
 /** The write Move's Undo (Shift = redo) becomes: [key, "undo" | "redo"], or null. */
