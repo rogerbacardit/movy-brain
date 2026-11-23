@@ -518,7 +518,9 @@ export function onMidiMessageInternal(data: number[]): void {
          * Shift + track selector = clear that track's effects). Movy's own Shift + pad
          * (select the drum voice) does not run; the rack pad index goes to the module. */
         if ((status & 0xF0) === 0x90 && d2 > 0 && appState.shiftHeld && drumCfg && model) {
-            const w = shiftPadWrite(model.getFeedbackKeys(), drumPadOfPhys(d1, PAD_MIN, drumCfg));
+            const rack = drumPadOfPhys(d1, PAD_MIN, drumCfg);
+            const w = shiftPadWrite(model.getFeedbackKeys(), rack);
+            mlog('shiftPad note=' + d1 + ' rack=' + rack + ' key=' + (w ? w[0] : 'none'));
             if (w) {
                 portFor(track).setParam(model.getComponentKey() + ':' + w[0], w[1]);
                 appState.dirty = true;
