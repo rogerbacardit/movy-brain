@@ -520,7 +520,6 @@ export function onMidiMessageInternal(data: number[]): void {
         if ((status & 0xF0) === 0x90 && d2 > 0 && appState.shiftHeld && drumCfg && model) {
             const rack = drumPadOfPhys(d1, PAD_MIN, drumCfg);
             const w = shiftPadWrite(model.getFeedbackKeys(), rack);
-            mlog('shiftPad note=' + d1 + ' rack=' + rack + ' key=' + (w ? w[0] : 'none'));
             if (w) {
                 portFor(track).setParam(model.getComponentKey() + ':' + w[0], w[1]);
                 appState.dirty = true;
