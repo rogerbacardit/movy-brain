@@ -36,7 +36,8 @@ function state(vm: BrainVM): string {
 }
 
 /** Text on an inverted box; returns the x after it. */
-function tag(x: number, y: number, text: string, on: boolean, h = FONT_HEIGHT + 3): number {
+/* h = font + 4: 1px border, 1px air above and below the text. */
+function tag(x: number, y: number, text: string, on: boolean, h = FONT_HEIGHT + 4): number {
     const w = fontWidth(text) + 4;
     if (on) fill_rect(x, y, w, h, 1);
     else outline(x, y, w, h);
@@ -88,14 +89,15 @@ function renderLive(vm: BrainVM): void {
     const left = vm.step > 0 ? vm.remaining + (vm.remaining === 1 ? ' BAR' : ' BARS') : '-';
     fontPrint(W - fontWidth(left) - 2, y4 + 1, left, 1);
     const e = vm.song ? endTag(vm) : '';
-    fontPrint(W - fontWidth(e) - 2, 51, e, 1);
-    fontPrint(2, 51, trunc(nextLine(vm), W - 8 - fontWidth(e)), 1);
+    fontPrint(W - fontWidth(e) - 2, 49, e, 1);
+    fontPrint(2, 49, trunc(nextLine(vm), W - 8 - fontWidth(e)), 1);
     /* Footer: pills; inverted = active. */
-    fill_rect(0, FOOTER_Y, W, 7, 0);
-    let fx = tag(1, FOOTER_Y, '1 HOLD', vm.held, 7) + 3;
-    fx = tag(fx, FOOTER_Y, '2 SKIP', vm.queued, 7) + 3;
-    if (vm.armedName) tag(fx, FOOTER_Y, 'ARM ' + trunc(vm.armedName, 40), true, 7);
-    else if (vm.warn) fontPrint(fx, FOOTER_Y + 1, vm.warn, 1);
+    const FY = FOOTER_Y - 2;                       /* 9px pills end on the last row */
+    fill_rect(0, FY, W, 9, 0);
+    let fx = tag(1, FY, '1 HOLD', vm.held) + 3;
+    fx = tag(fx, FY, '2 SKIP', vm.queued) + 3;
+    if (vm.armedName) tag(fx, FY, 'ARM ' + trunc(vm.armedName, 40), true);
+    else if (vm.warn) fontPrint(fx, FY + 2, vm.warn, 1);
 }
 
 const ROW_H = FONT_HEIGHT + 2;
