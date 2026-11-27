@@ -83,6 +83,8 @@ let lastCueRamp = -1;
 const macroAcc = knobsNew();
 const macroPend: (Macro | null)[] = new Array(8).fill(null);   // sent once per tick
 let macroShow = '', macroShowAt = 0;
+let panicAt = 0;                 // full-screen PANIC!!! for PANIC_SHOW_MS
+const PANIC_SHOW_MS = 1500;
 const padDown = new Map<number, number>();
 let panicFired = false;
 let devDirtyAt = 0;                  // when the devices page last changed something (0 = clean)
@@ -106,7 +108,7 @@ function panic(): void {
     for (const m of panicMsgs()) platform.externalSend(m);
     seqCmd('stop'); seqState.playing = false;
     schedArm(st); cueCancel(cueQ); cueRamp = null;
-    seqToast('PANIC');
+    panicAt = Date.now();
     appState.dirty = true;
 }
 
@@ -227,6 +229,7 @@ export function brainTick(): void {
         if (m) { macroPend[k] = null; platform.externalSend(macroMsg(m, devices)); }
     }
     if (!panicFired && panicDue(padDown, Date.now())) { panicFired = true; panic(); }
+    if (panicAt && Date.now() - panicAt > PANIC_SHOW_MS) { panicAt = 0; appState.dirty = true; }
     if (macroShow && Date.now() - macroShowAt > MACRO_SHOW_MS) { macroShow = ''; appState.dirty = true; }
     const playing = seqState.playing;
     if (playing !== wasPlaying) {
@@ -471,6 +474,7 @@ export interface BrainVM extends Readout {
     nextText: string;            // name of the next song, for the preview
     armedName: string;           // the song armed to follow, '' = none
     warn: string;                // optional: devices sharing a MIDI channel
+    panic: boolean;              // full white screen, PANIC!!! centred
     macroText: string;           // last macro turned ("K3 PRO-800 CC74=90"), '' after a moment
 }
 
@@ -542,5 +546,5 @@ export function buildBrainVM(): BrainVM {
     return { ...schedReadout(st, brain, Math.max(lastBar, 0)),
         bpm: seqState.bpmX100 / 100, playing: seqState.playing, enabled, scenes: SCENES,
         list: listVM(), nextText: nextSongText(), armedName: brain.songs[st.armed]?.name ?? '',
-        warn: shared.length ? 'SHARED CH ' + shared.join(',') : '', macroText: macroShow };
+        warn: shared.length ? 'SHARED CH ' + shared.join(',') : '', macroText: macroShow, panic: panicAt > 0 };
 }

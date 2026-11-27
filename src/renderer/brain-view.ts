@@ -170,5 +170,11 @@ function renderList(l: ListVM): void {
 
 export function renderBrainView(vm: BrainVM): void {
     clear_screen();
+    if (vm.panic) {                       /* the whole screen white, PANIC!!! centred */
+        const t = 'PANIC!!!';
+        fill_rect(0, 0, W, 64, 1);
+        fontPrintBig((W - fontWidthBig(t)) >> 1, 25, t, 0);
+        return;
+    }
     if (vm.list) renderList(vm.list); else renderLive(vm);
 }
