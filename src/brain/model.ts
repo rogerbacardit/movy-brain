@@ -243,6 +243,14 @@ export function brainDeleteSong(b: BrainSet, i: number): void {
     b.songs.splice(i, 1);
 }
 
+/** Swap song `i` with its neighbour (`dir` -1 = earlier, +1 = later). Returns the new index, -1 = no move. */
+export function brainMoveSong(b: BrainSet, i: number, dir: number): number {
+    const j = i + dir;
+    if (i < 0 || i >= b.songs.length || j < 0 || j >= b.songs.length) return -1;
+    const t = b.songs[i]; b.songs[i] = b.songs[j]; b.songs[j] = t;
+    return j;
+}
+
 export function songRename(s: BrainSong, name: string): void {
     const n = name.trim().slice(0, 12);
     if (n) s.name = n;

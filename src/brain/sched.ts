@@ -250,6 +250,13 @@ export function schedFix(st: Sched, b: BrainSet): void {
     }
 }
 
+/** Songs `a` and `b` swapped places: follow them (armed, playing and queued segment). */
+export function schedSwap(st: Sched, a: number, b: number): void {
+    const m = (n: number): number => (n === a ? b : n === b ? a : n);
+    if (st.armed >= 0) st.armed = m(st.armed);
+    for (const seg of [st.seg, st.queued]) if (seg) seg.song = m(seg.song);
+}
+
 /** Ramp tempo (BPM x100) at `tick`, or -1 when no ramp is running. */
 export function schedRampBpm(st: Sched, tick: number): number {
     const seg = st.seg;

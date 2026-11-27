@@ -39,12 +39,12 @@ import { openParamPage, closeParamPage } from '../seq/param-page.js';
 import { markUiStateDirty } from '../seq/ui-dirty.js';
 import { C_BLACK, C_GREEN, C_REC_RED, C_WHITE, C_DARKGREY } from '../seq/colors.js';
 import {
-    type BrainSet, brainParse, brainSerialize, defaultSong, emptyBrain, SCENES, songRename,
+    type BrainSet, brainMoveSong, brainParse, brainSerialize, defaultSong, emptyBrain, SCENES, songRename,
 } from './model.js';
 import {
     type BrainAction, type Readout, TICKS_PER_BAR,
     schedArm, schedBar, schedFix, schedHold, schedNew, schedOff, schedPick, schedPlay, schedRampBpm,
-    schedFill, schedReadout, schedSkip,
+    schedFill, schedSwap, schedReadout, schedSkip,
 } from './sched.js';
 import {
     type Ed, cueText, edBack, edClick, edDelete, edFix, edJog, edKnob, edNew,
@@ -395,6 +395,19 @@ function rename(idx: number): void {
         onConfirm: (text: string) => { songRename(song, text); changed(); },
         onCancel: () => { appState.dirty = true; },
     });
+}
+
+/** Songs list: Move's -/+ move the selected song one place (the setlist order). True = consumed. */
+export function brainMove(dir: number): boolean {
+    if (ed.mode !== 'songs' || ed.confirm || ed.list >= brain.songs.length) return false;
+    const from = ed.list;
+    const to = brainMoveSong(brain, from, dir);
+    if (to < 0) return true;
+    schedSwap(st, from, to);
+    ed.list = to;
+    if (ed.song === from) ed.song = to; else if (ed.song === to) ed.song = from;
+    changed();
+    return true;
 }
 
 /** Capture = rename, Delete = delete, on the song (list / settings) or the step / cue. */

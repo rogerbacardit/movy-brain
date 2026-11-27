@@ -162,6 +162,17 @@ export async function run() {
     eq('cue survives a round trip', M.brainParse(JSON.parse(JSON.stringify(M.brainSerialize(eb)))).songs[1].cues[2].length, 1);
     E.edBack(ed); E.edBack(ed); E.edBack(ed);
     eq('delete a song needs the confirm', [E.edDelete(ed, eb), eb.songs.length, ed.confirm, E.edDelete(ed, eb), eb.songs.length].join(), 'false,2,true,true,1');
+    {
+        const mb = { v: 1, intro: -1, songs: [M.newSong('A', [0]), M.newSong('B', [0]), M.newSong('C', [0])] };
+        eq('move song 0 earlier is refused', M.brainMoveSong(mb, 0, -1), -1);
+        eq('move song 0 later swaps', [M.brainMoveSong(mb, 0, 1), mb.songs.map(x => x.name).join('')].join(), '1,BAC');
+        const ms = S.schedNew(); ms.armed = 1; ms.seg = { kind: 'step', song: 0, step: 0, scene: 0, bars: 1, startBar: 0, from: 0, to: 0 };
+        ms.queued = { ...ms.seg, song: 1 };
+        S.schedSwap(ms, 0, 1);
+        eq('swap remaps armed, playing and queued song', [ms.armed, ms.seg.song, ms.queued.song].join(), '0,1,0');
+        ms.armed = 2; S.schedSwap(ms, 0, 1);
+        eq('swap leaves other songs alone', ms.armed, 2);
+    }
     eq('Back at Live is not consumed', [E.edBack(ed), E.edBack(ed)].join(), 'true,false');
     const so = M.newSong('K', [0]);
     const kb = { v: 1, intro: -1, songs: [so] }, ke = { ...E.edNew(), mode: 'song' };

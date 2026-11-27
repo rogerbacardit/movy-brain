@@ -1808,6 +1808,7 @@ Jog click on the Live screen to open the **Songs** list:
 
 - **[NEW]** creates a song.
 - **Capture** renames the selected song.
+- **+ / -** (the Up / Down arrows) move the selected song one place earlier / later in the setlist; the pads follow.
 - **Delete**, pressed twice, deletes it.
 - **Back** goes up a level.
 - The **[DEVICES]** row opens the device list (see below).
@@ -2015,6 +2016,7 @@ only.
 | --- | --- |
 | **[NEW]** (Songs list) | Create a song. |
 | **Capture** (Songs list) | Rename the selected song. |
+| **+ / -** (Songs list) | Move the selected song earlier / later in the setlist. |
 | **Delete**, twice (Songs list) | Delete the selected song. |
 | **Back** (Songs list) | Go up a level. |
 | **Jog turn** (song settings) | Change page (1–3). |
