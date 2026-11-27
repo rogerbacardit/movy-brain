@@ -24,7 +24,8 @@ import { W, HEADER_H, LBL_H } from './layout.js';
 /* Brain's 4+4 grid is packed tighter than the param grid: the label band of
  * row 2 must end at least 3px above FOOTER_Y (57), so the grid's own LBL1_Y 51
  * (ends 58) is not used here. */
-const ROW0_Y = 9, LBL0_Y = 24, ROW1_Y = 32, LBL1_Y = 47;
+/* No hint footer on the grid page: rows spread over the full height. */
+const ROW0_Y = 11, LBL0_Y = 26, ROW1_Y = 38, LBL1_Y = 53;
 
 const trunc = (s: string, px: number, wf: (s: string) => number = fontWidth): string => {
     while (s.length > 1 && wf(s) > px) s = s.slice(0, -1);
@@ -140,9 +141,7 @@ function drawCells(cells: Cell[], lit: number, row1Y?: number): void {
 function renderList(l: ListVM): void {
     drawHeader(l.title, l.right, true);
     if (l.cells && l.rows.length === 0) {
-        drawCells(l.cells, l.lit ?? 0);
-        drawIconFooter(l.footer.map((f) => [f, f === 'capture' ? 'RENAME' : 'DEL'] as ['capture' | 'delete', string]));
-        fontPrint(W - fontWidth(l.detail) - 2, FOOTER_Y + 1, l.detail, 1);
+        drawCells(l.cells, l.lit ?? 0);   /* Capture/jog hints live in the manual */
         return;
     }
     let top = LIST_TOP;
