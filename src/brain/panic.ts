@@ -1,10 +1,10 @@
 /* Brain's panic: hold two pads together for 500 ms and everything goes quiet.
  *
- * Pads 15 and 16 (the right end of the second row) held together; nothing else
+ * Pads 7 and 8 (the right end of the bottom row) held together; nothing else
  * is mapped on them, so a stray press does nothing. Pure: the held-time rule
  * and the messages; live.ts sends them. */
 
-export const PANIC_PADS: readonly [number, number] = [14, 15];
+export const PANIC_PADS: readonly [number, number] = [6, 7];
 export const PANIC_MS = 500;
 
 /** USB-MIDI packets (cable 0): All Notes Off (CC 123) and All Sound Off (CC 120)

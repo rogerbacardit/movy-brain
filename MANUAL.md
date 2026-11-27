@@ -1792,7 +1792,7 @@ While a song runs, three pads steer it:
 - **Pad 3 (FILL)** plays one bar of the song's fill scene, then returns to
   the section.
 
-**Panic:** hold pads 15 and 16 for 500 ms. Movy sends All Notes Off and All
+**Panic:** hold the last two pads of the bottom row (pads 7 and 8) for 500 ms. Movy sends All Notes Off and All
 Sound Off on all 16 channels, then stops.
 
 ### Songs and scenes
@@ -2005,7 +2005,7 @@ only.
 | **Pad 1** (Live) | HOLD the current section. |
 | **Pad 2** (Live) | SKIP to the next section. |
 | **Pad 3** (Live) | FILL: one bar of the song's fill scene, then back. |
-| **Pads 15 + 16** (hold 500 ms) | Panic: All Notes Off and All Sound Off on 16 channels, then Stop. |
+| **Pads 7 + 8, bottom row** (hold 500 ms) | Panic: All Notes Off and All Sound Off on 16 channels, then Stop. |
 | **Jog click** (Live) | Open the Songs list. |
 | **Knobs 1–8** (Live) | Send the song's macro CCs on the device's channel. |
 

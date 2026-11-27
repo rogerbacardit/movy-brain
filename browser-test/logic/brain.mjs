@@ -300,8 +300,8 @@ export async function run() {
     eq('clock: one wanting it turns the single USB bus on', DV.clockWanted([{ name: 'B', channel: 2, clockOut: true, leadMs: 0, acceptsPc: true }]), true);
     const msgs = P.panicMsgs();
     eq('panic = notes off + sound off on 16 channels, then Stop', [msgs.length, msgs[0].join(), msgs[msgs.length - 1].join()].join('|'), '33|11,176,123,0|15,252,0,0');
-    const dn = new Map([[14, 1000]]);
+    const dn = new Map([[6, 1000]]);
     eq('panic needs both pads', P.panicDue(dn, 2000), false);
-    dn.set(15, 1100);
+    dn.set(7, 1100);
     eq('not before 500 ms of both held', [P.panicDue(dn, 1599), P.panicDue(dn, 1600)].join(), 'false,true');
 }
