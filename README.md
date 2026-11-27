@@ -201,6 +201,11 @@ Movy stands on the shoulders of several projects:
 
   ![Backups](docs/assets/versions_list.png)
 
+- **Brain — live songs** — **Shift + Step 4** opens Live mode. Arrange scenes
+  into a song that advances on its own, steer it with HOLD, SKIP and FILL on
+  the pads, and let cues send program changes, CCs and clock to your hardware
+  as each section starts. Panic is pads 15 + 16.
+
 - **Boots straight into Movy** — pick Movy once in Schwung's boot picker
   (press Back in the two-second window at power-on) and the Move comes up in
   Movy, with no Move in between. Leaving goes to Schwung; Tools-menu opening

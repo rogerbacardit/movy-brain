@@ -43,6 +43,7 @@ official docs first:
    - [Sets](#sets--shift--step-1)
    - [Settings](#settings--shift--step-2)
 6a. [Undo & redo](#6a-undo--redo)
+6b. [Brain — live songs](#6b-brain--live-songs)
 7. [Limitations vs Move](#7-limitations-vs-move)
 8. [Controls reference](#8-controls-reference)
 9. [Troubleshooting & recovery](#9-troubleshooting--recovery)
@@ -1764,6 +1765,113 @@ contents, a parameter the module doesn't publish — can't come back.
 
 ---
 
+## 6b. Brain — live songs
+
+The Brain is Movy's live-performance layer. A **song** is an ordered list of
+**scenes**, played one after another without you touching anything, with
+**cues** that send MIDI to your hardware as each section starts. Enter and
+leave **Live mode** with **Shift + Step 4**.
+
+### The Live screen
+
+The big line is the song name, with BPM and KEY under it. Below that come the
+current scene, the step `x/total`, a progress bar with the bars left, and the
+next section or song. The bottom row shows the song's end mode and three
+pills: **1 HOLD**, **2 SKIP** and **ARM**.
+
+### Playing a song
+
+Press **Play** and the song's intro scene loops. To bring in a song, arm it
+from the top-row pads: it enters when the current one ends. **Shift + pad**
+switches at the next bar instead.
+
+While a song runs, three pads steer it:
+
+- **Pad 1 (HOLD)** keeps the current section looping.
+- **Pad 2 (SKIP)** jumps to the next section.
+- **Pad 3 (FILL)** plays one bar of the song's fill scene, then returns to
+  the section.
+
+**Panic:** hold pads 15 and 16 for 500 ms. Movy sends All Notes Off and All
+Sound Off on all 16 channels, then stops.
+
+### Songs and scenes
+
+A song is any sequence of scenes, in any order, with repeats, up to about 128
+steps. Each step runs for a set number of bars (BARS), then the song moves on.
+The end mode decides what happens after the last step: **STOP**, **NEXT**
+(on to the next song) or **RAMP** (fade out over RAMP BARS).
+
+### The song editor
+
+Jog click on the Live screen to open the **Songs** list:
+
+- **[NEW]** creates a song.
+- **Capture** renames the selected song.
+- **Delete**, pressed twice, deletes it.
+- **Back** goes up a level.
+- The **[DEVICES]** row opens the device list (see below).
+
+Opening a song shows its settings on three pages; turn the jog to change
+page. Each page has eight knob cells, K1–K8.
+
+**Page 1**
+
+- **K1 STEPS:** a display. Jog click opens the SEQUENCE page.
+- **K2 BARS:** bars per step.
+- **K3 END:** STOP / NEXT / RAMP.
+- **K4 RAMP BARS:** length of the ramp.
+- **K5 BRIDGE:** the bridge scene.
+- **K6 BPM:** one step per detent, accelerating when turned fast. Shift
+  gives 0.1 steps.
+- **K7 KEY:** a display only. It does not transpose anything.
+- **K8 INTRO:** the intro scene.
+
+**Page 2**
+
+- **K1 FILL:** the fill scene.
+
+**Page 3, macros**
+
+Each knob is assigned a CC number, and Shift + knob picks the device it goes
+to. In Live mode, knobs 1–8 send those CCs on that device's channel. The
+macros are saved with each song.
+
+Some knobs need several detents per step: END takes 6, KEY, BRIDGE and INTRO
+take 4, and BARS takes 2.
+
+### The SEQUENCE page
+
+Jog click on K1 STEPS opens the step list. A **scene pad** (bottom row)
+inserts a step. K1 moves the selected step, K2 sets its bars, and **Delete**
+removes it.
+
+### Cues
+
+A **cue** sends MIDI when its section starts. Shift + scene pad opens the
+cues for that section, and **[ADD]** creates one. K1 picks the type: **PC**
+(with bank select), **CC**, **mute** or **tempo**. K2–K5 fill in the fields for
+that type. Each cue goes out early by the receiving device's lead time (see
+Devices).
+
+### Devices
+
+The **[DEVICES]** page lists the MIDI devices Movy can send to. Jog selects a
+device, **[ADD]** adds one, **Delete** removes it, and **Capture** renames it.
+Each device has four settings:
+
+- **K1 CH:** the MIDI channel.
+- **K2 CLOCK:** whether MIDI clock and Start/Stop go out to it.
+- **K3 LEAD:** how early, in ms, its cues are sent.
+- **K4 PC:** whether it accepts program changes.
+
+The device list is saved in `devices.json`. It is global, so it is outside any
+Set and follows you across them. Two devices may share a channel; both play.
+Movy sends MIDI clock and Start/Stop over the single USB bus whenever any
+device has clock on.
+
+---
+
 ## 7. Limitations vs Move
 
 Movy aims to match Move, but it's an early prototype and several things are
@@ -1878,12 +1986,50 @@ only.
 | **Shift + Step 1** | Open **Sets** — Movy's own Sets. |
 | **Shift + Step 2** | Open **Settings** (older versions of this set, migrate Sets from Move again). |
 | **Shift + Step 3** | Open **Clip parameters** (scale, length, transpose, quantize; Track view). |
+| **Shift + Step 4** | Enter or leave **Live mode**, the Brain (see [section 6b](#6b-brain--live-songs)). |
 | **Shift + Step 5 / 7 / 9** | Open **Set parameters** (tempo/swing/quantize, root/key/mode/layout). |
 | **Shift + Step 6** | Toggle the **metronome**. |
 | **Shift + Step 10** | Toggle **full velocity** — every pad note at 127. Kept across sets and restarts. |
 | **Shift + Step 12** | Open the **CPU meter** (per-track and per-send cost, block usage). Press again to clear the held peaks. |
 | **Shift + Step 15** | **Double** the loop. |
 | **Shift + Step 16** | Cycle the current clip's **quantization** (0 / default / 100 %). |
+
+### Live mode (Brain)
+
+| Control | Action |
+| --- | --- |
+| **Shift + Step 4** | Enter or leave Live mode. |
+| **Play** (Live) | Start the song: its intro scene loops. |
+| **Top-row pad** (Live) | Arm that song; it enters when the current one ends. |
+| **Shift + top-row pad** (Live) | Arm that song to switch at the next bar. |
+| **Pad 1** (Live) | HOLD the current section. |
+| **Pad 2** (Live) | SKIP to the next section. |
+| **Pad 3** (Live) | FILL: one bar of the song's fill scene, then back. |
+| **Pads 15 + 16** (hold 500 ms) | Panic: All Notes Off and All Sound Off on 16 channels, then Stop. |
+| **Jog click** (Live) | Open the Songs list. |
+| **Knobs 1–8** (Live) | Send the song's macro CCs on the device's channel. |
+
+### Song editor (Brain)
+
+| Control | Action |
+| --- | --- |
+| **[NEW]** (Songs list) | Create a song. |
+| **Capture** (Songs list) | Rename the selected song. |
+| **Delete**, twice (Songs list) | Delete the selected song. |
+| **Back** (Songs list) | Go up a level. |
+| **Jog turn** (song settings) | Change page (1–3). |
+| **K1 STEPS** (page 1) | Jog click opens the SEQUENCE page. |
+| **K2–K8** (page 1) | Edit BARS, END, RAMP BARS, BRIDGE, BPM, KEY (display only) and INTRO. Shift + K6 gives 0.1 BPM steps. |
+| **K1 FILL** (page 2) | Choose the fill scene. |
+| **Knob N** (page 3) | Set macro N's CC number. **Shift + knob N** sets its device. |
+| **Scene pad** (SEQUENCE page) | Insert a step. |
+| **K1 / K2** (SEQUENCE page) | Move the selected step / set its bars. |
+| **Delete** (SEQUENCE page) | Remove the selected step. |
+| **Shift + scene pad** | Open the cues for that section. |
+| **[ADD]** (cues) | Add a cue. K1 picks its type; K2–K5 set its fields. |
+| **[ADD]** (DEVICES) | Add a device. |
+| **Delete** / **Capture** (DEVICES) | Remove / rename the selected device. |
+| **K1 CH / K2 CLOCK / K3 LEAD / K4 PC** (DEVICES) | Channel, clock out, lead time (ms), and whether program changes are accepted. |
 
 ---
 
