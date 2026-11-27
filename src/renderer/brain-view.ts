@@ -19,7 +19,12 @@ import { fontPrint, fontWidth, FONT_HEIGHT } from '../font/index.js';
 import { fontPrintBig, fontWidthBig } from '../font/big.js';
 import { drawHeader } from './header.js';
 import { drawIconFooter, FOOTER_Y } from './button-icons.js';
-import { W, HEADER_H, ROW0_Y, LBL0_Y, ROW1_Y, LBL1_Y, LBL_H } from './layout.js';
+import { W, HEADER_H, LBL_H } from './layout.js';
+
+/* Brain's 4+4 grid is packed tighter than the param grid: the label band of
+ * row 2 must end at least 3px above FOOTER_Y (57), so the grid's own LBL1_Y 51
+ * (ends 58) is not used here. */
+const ROW0_Y = 9, LBL0_Y = 24, ROW1_Y = 32, LBL1_Y = 47;
 
 const trunc = (s: string, px: number, wf: (s: string) => number = fontWidth): string => {
     while (s.length > 1 && wf(s) > px) s = s.slice(0, -1);
