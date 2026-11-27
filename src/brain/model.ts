@@ -23,7 +23,25 @@ export const MAX_TRANSITION_BARS = 32;
 export const BPM_MIN = 20;
 export const BPM_MAX = 300;
 
+export const MAX_CUES = 8;        // cues per scene of a song
+export const MAX_DEVICES = 16;    // device slots a cue can name (devices.ts)
+export const MAX_TRACKS = 16;
+
+/** Keys a song can be tagged with (display only; '' = none). */
+export const KEYS: string[] = [''];
+for (const n of ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']) KEYS.push(n);
+for (const n of ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']) KEYS.push(n + 'm');
+
 export type EndMode = 'stop' | 'next' | 'transition';
+
+/** An action sent when a section (scene) of a song starts. One flat shape:
+ *   pc     dev, a = program, b = bank MSB (-1 none), c = bank LSB (-1 none)
+ *   cc     dev, a = controller, b = value
+ *   mute   dev = track (0-15), b = 1 mute / 0 unmute
+ *   tempo  a = BPM, b = ramp bars (0 = jump) */
+export type CueKind = 'pc' | 'cc' | 'mute' | 'tempo';
+export const CUE_KINDS: CueKind[] = ['pc', 'cc', 'mute', 'tempo'];
+export interface Cue { t: CueKind; dev: number; a: number; b: number; c: number; }
 
 export interface BrainSong {
     name: string;
@@ -41,6 +59,10 @@ export interface BrainSong {
     bridge: number;
     /** BPM the song runs at; 0 = leave the Set's tempo alone. */
     bpm: number;
+    /** Musical key, shown on the Live screen (KEYS); '' = none. No transposition. */
+    key: string;
+    /** Cues per scene (0-7), sent when that section starts. Always SCENES long. */
+    cues: Cue[][];
 }
 
 export interface BrainSet {
@@ -60,8 +82,32 @@ export function emptyBrain(): BrainSet {
 export function newSong(name: string, order: number[]): BrainSong {
     return {
         name, order: order.slice(0, MAX_ORDER), bars: DEF_BARS, stepBars: [],
-        end: 'stop', transitionBars: DEF_TRANSITION_BARS, bridge: -1, bpm: 0,
+        end: 'stop', transitionBars: DEF_TRANSITION_BARS, bridge: -1, bpm: 0, key: '',
+        cues: emptyCues(),
     };
+}
+
+function emptyCues(): Cue[][] {
+    const c: Cue[][] = [];
+    for (let s = 0; s < SCENES; s++) c.push([]);
+    return c;
+}
+
+/** A cue of kind `t` with sane defaults. */
+export function cueDefault(t: CueKind): Cue {
+    return cueNorm({ t, dev: 0, a: t === 'tempo' ? 120 : 0, b: t === 'pc' ? -1 : t === 'mute' ? 1 : 0, c: -1 });
+}
+
+/** Clamp every field of a cue to what its kind allows. */
+export function cueNorm(o: any): Cue {
+    const t: CueKind = CUE_KINDS.includes(o?.t) ? o.t : 'pc';
+    if (t === 'pc') return { t, dev: clampInt(o.dev, 0, MAX_DEVICES - 1, 0), a: clampInt(o.a, 0, 127, 0),
+        b: clampInt(o.b, -1, 127, -1), c: clampInt(o.c, -1, 127, -1) };
+    if (t === 'cc') return { t, dev: clampInt(o.dev, 0, MAX_DEVICES - 1, 0), a: clampInt(o.a, 0, 127, 0),
+        b: clampInt(o.b, 0, 127, 0), c: -1 };
+    if (t === 'mute') return { t, dev: clampInt(o.dev, 0, MAX_TRACKS - 1, 0), a: 0,
+        b: o.b === 0 ? 0 : 1, c: -1 };
+    return { t, dev: 0, a: clampInt(o.a, BPM_MIN, BPM_MAX, 120), b: clampInt(o.b, 0, MAX_TRANSITION_BARS, 0), c: -1 };
 }
 
 /** The temporary default song: the scenes that hold a clip, in order (scenes
@@ -91,6 +137,13 @@ function parseSong(o: any, i: number): BrainSong | null {
     if (Array.isArray(o.stepBars)) {
         for (let k = 0; k < order.length; k++) stepBars.push(clampInt(o.stepBars[k], 0, MAX_BARS, 0));
     }
+    const cues = emptyCues();
+    if (Array.isArray(o.cues)) {
+        for (let sc = 0; sc < SCENES; sc++) {
+            const l = o.cues[sc];
+            if (Array.isArray(l)) for (const c of l) if (cues[sc].length < MAX_CUES && c && typeof c === 'object') cues[sc].push(cueNorm(c));
+        }
+    }
     const end: EndMode = o.end === 'next' || o.end === 'transition' ? o.end : 'stop';
     const bpm = clampInt(o.bpm, 0, BPM_MAX, 0);
     return {
@@ -102,12 +155,15 @@ function parseSong(o: any, i: number): BrainSong | null {
         transitionBars: clampInt(o.transitionBars, 1, MAX_TRANSITION_BARS, DEF_TRANSITION_BARS),
         bridge: clampInt(o.bridge, -1, SCENES - 1, -1),
         bpm: bpm > 0 && bpm < BPM_MIN ? BPM_MIN : bpm,
+        key: typeof o.key === 'string' && KEYS.includes(o.key) ? o.key : '',
+        cues,
     };
 }
 
 /** The JSON-ready form (what ui-state.ts stores). */
 export function brainSerialize(b: BrainSet): BrainSet {
-    return { v: BRAIN_VERSION, intro: b.intro, songs: b.songs.map((s) => ({ ...s, order: s.order.slice(), stepBars: s.stepBars.slice() })) };
+    return { v: BRAIN_VERSION, intro: b.intro, songs: b.songs.map((s) => ({ ...s, order: s.order.slice(), stepBars: s.stepBars.slice(),
+        cues: s.cues.map((l) => l.map((c) => ({ ...c }))) })) };
 }
 
 /** Tolerant reader: anything unknown or from a newer version = no songs. */
@@ -120,4 +176,78 @@ export function brainParse(o: unknown): BrainSet {
         if (s) songs.push(s);
     }
     return { v: BRAIN_VERSION, intro: clampInt(b.intro, -1, SCENES - 1, -1), songs };
+}
+
+/* ---- editing (the on-device song editor, brain/edit.ts) -------------------- */
+
+const padBars = (s: BrainSong): void => { while (s.stepBars.length < s.order.length) s.stepBars.push(0); };
+
+/** Insert `scene` after step `at` (-1 = at the top). Returns the new step's
+ *  index, or `at` when the order is full. */
+export function songInsertStep(s: BrainSong, at: number, scene: number): number {
+    if (s.order.length >= MAX_ORDER || scene < 0 || scene >= SCENES) return at;
+    padBars(s);
+    const i = Math.max(-1, Math.min(s.order.length - 1, at)) + 1;
+    s.order.splice(i, 0, scene);
+    s.stepBars.splice(i, 0, 0);
+    return i;
+}
+
+/** Remove step `i`; a song keeps at least one step. Returns the cursor to use. */
+export function songRemoveStep(s: BrainSong, i: number): number {
+    if (s.order.length <= 1 || i < 0 || i >= s.order.length) return i;
+    padBars(s);
+    s.order.splice(i, 1);
+    s.stepBars.splice(i, 1);
+    return Math.min(i, s.order.length - 1);
+}
+
+/** Swap step `i` with its neighbour (`dir` = -1 / +1). Returns its new index. */
+export function songMoveStep(s: BrainSong, i: number, dir: number): number {
+    const j = i + (dir < 0 ? -1 : 1);
+    if (i < 0 || i >= s.order.length || j < 0 || j >= s.order.length) return i;
+    padBars(s);
+    [s.order[i], s.order[j]] = [s.order[j], s.order[i]];
+    [s.stepBars[i], s.stepBars[j]] = [s.stepBars[j], s.stepBars[i]];
+    return j;
+}
+
+/** Bars of step `i` moved by `d`; 0 = follow the song's `bars`. */
+export function songStepBarsAdd(s: BrainSong, i: number, d: number): void {
+    if (i < 0 || i >= s.order.length) return;
+    padBars(s);
+    s.stepBars[i] = clampInt(s.stepBars[i] + d, 0, MAX_BARS, 0);
+}
+
+/** Add a song built from `order` (default: one step, scene 1). Index, or -1 when full. */
+export function brainAddSong(b: BrainSet, order?: number[]): number {
+    if (b.songs.length >= MAX_SONGS) return -1;
+    let n = b.songs.length + 1;
+    const used = new Set(b.songs.map((s) => s.name));
+    while (used.has('SONG ' + n)) n++;
+    b.songs.push(newSong('SONG ' + n, order && order.length ? order : [0]));
+    return b.songs.length - 1;
+}
+
+export function brainDeleteSong(b: BrainSet, i: number): void {
+    if (i < 0 || i >= b.songs.length) return;
+    b.songs.splice(i, 1);
+}
+
+export function songRename(s: BrainSong, name: string): void {
+    const n = name.trim().slice(0, 12);
+    if (n) s.name = n;
+}
+
+/** Add a cue to a scene. False when the scene already holds MAX_CUES. */
+export function cueAdd(s: BrainSong, scene: number, c: Cue): boolean {
+    const l = s.cues[scene];
+    if (!l || l.length >= MAX_CUES) return false;
+    l.push(c);
+    return true;
+}
+
+export function cueRemove(s: BrainSong, scene: number, i: number): void {
+    const l = s.cues[scene];
+    if (l && i >= 0 && i < l.length) l.splice(i, 1);
 }

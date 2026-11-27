@@ -5,6 +5,7 @@
  * behaviour is a gesture in its own right rather than a single dispatch line.
  * Transport, encoders and the arrows stay with the dispatcher. */
 
+import { brainButton, brainLiveActive } from '../brain/live.js';
 import { appState } from '../app/state.js';
 import { releaseAllLive } from '../keyboard/release.js';
 import { toggleMute, toggleSolo } from '../mixer/track-mutes.js';
@@ -68,6 +69,12 @@ export function seqHandleButtonCc(d1: number, d2: number, shiftHeld: boolean): b
      * and nothing else — a Delete that also cleared a clip behind the list
      * would be the worst kind of surprise. Presses only: a release falls
      * through, so a hold that began before the page opened still ends. */
+    /* Brain's Live screen: Capture renames a song, Delete deletes the song /
+     * step / cue under its cursor. Presses only. */
+    if (brainLiveActive() && d2 > 0 && (d1 === CC_CAPTURE || d1 === CC_DELETE)) {
+        brainButton(d1 === CC_CAPTURE ? 'capture' : 'delete');
+        return true;
+    }
     if (setsPageActive() && d2 > 0 && (d1 === CC_CAPTURE || d1 === CC_COPY || d1 === CC_DELETE)) {
         setsPageButton(d1 === CC_CAPTURE ? 'capture' : d1 === CC_COPY ? 'copy' : 'delete');
         appState.dirty = true;

@@ -21,8 +21,10 @@ import { type BrainSet, type BrainSong, stepBarsOf } from './model.js';
 
 export const TICKS_PER_BAR = 384;   // mirror of seq-core: 96 PPQN x 16 steps / 4
 
+/* `launch.song` is the song whose section starts (its cues are sent); absent
+ * for intro, and for a hold that re-launches the scene already playing. */
 export type BrainAction =
-    | { kind: 'launch'; scene: number }
+    | { kind: 'launch'; scene: number; song?: number }
     | { kind: 'bpm'; x100: number }
     | { kind: 'stop' };
 
@@ -47,10 +49,12 @@ export interface Sched {
     held: boolean;
     skip: boolean;
     lastBar: number;
+    /** Setlist: the song armed to start when the current one ends; -1 = none. */
+    armed: number;
 }
 
 export function schedNew(): Sched {
-    return { phase: 'off', seg: null, queued: null, held: false, skip: false, lastBar: -1 };
+    return { phase: 'off', seg: null, queued: null, held: false, skip: false, lastBar: -1, armed: -1 };
 }
 
 const bpmAction = (bpm: number): BrainAction[] =>
@@ -66,14 +70,17 @@ function stepSeg(b: BrainSet, song: number, step: number, startBar: number): Seg
 export function schedPlay(st: Sched, b: BrainSet): BrainAction[] {
     st.queued = null; st.held = false; st.skip = false; st.lastBar = -1;
     if (b.songs.length === 0) { st.phase = 'off'; st.seg = null; return []; }
-    if (b.intro >= 0) {
+    /* A song picked before Play starts the show; otherwise the intro, or song 1. */
+    const first = st.armed >= 0 && st.armed < b.songs.length ? st.armed : 0;
+    if (b.intro >= 0 && st.armed < 0) {
         st.phase = 'intro';
         st.seg = null;
         return [{ kind: 'launch', scene: b.intro }];
     }
     st.phase = 'song';
-    st.seg = stepSeg(b, 0, 0, 0);
-    return [{ kind: 'launch', scene: st.seg.scene }, ...bpmAction(b.songs[0].bpm)];
+    st.armed = -1;
+    st.seg = stepSeg(b, first, 0, 0);
+    return [{ kind: 'launch', scene: st.seg.scene, song: first }, ...bpmAction(b.songs[first].bpm)];
 }
 
 /** Brain switched on (or the transport stopped): wait for Play / Skip. */
@@ -84,7 +91,7 @@ export function schedArm(st: Sched): void {
 
 export function schedOff(st: Sched): void {
     st.phase = 'off'; st.seg = null; st.queued = null;
-    st.held = false; st.skip = false; st.lastBar = -1;
+    st.held = false; st.skip = false; st.lastBar = -1; st.armed = -1;
 }
 
 export function schedHold(st: Sched, on: boolean): BrainAction[] {
@@ -94,9 +101,23 @@ export function schedHold(st: Sched, on: boolean): BrainAction[] {
      * again replaces the queued launch, so the song stays where it is. */
     if (on && st.queued && st.seg.kind === 'step') {
         st.queued = null;
-        return [{ kind: 'launch', scene: st.seg.scene }];
+        return [{ kind: 'launch', scene: st.seg.scene }];     // a recall: no cues
     }
     return [];
+}
+
+/** Setlist: pick `song`. Plain = armed, it starts when the current song ends
+ *  (picking the armed one again disarms). `now` (Shift) = at the next bar: the
+ *  engine quantises a launch to the bar line, so issuing it now lands there. */
+export function schedPick(st: Sched, b: BrainSet, song: number, now: boolean): BrainAction[] {
+    if (song < 0 || song >= b.songs.length) return [];
+    if (!now || (st.phase !== 'song' && st.phase !== 'intro')) {
+        st.armed = st.armed === song ? -1 : song;
+        return [];
+    }
+    st.armed = song; st.held = false; st.skip = false;
+    st.queued = stepSeg(b, song, 0, Math.max(st.lastBar, 0) + 1);
+    return [{ kind: 'launch', scene: st.queued.scene, song }];
 }
 
 export function schedSkip(st: Sched): void {
@@ -109,18 +130,20 @@ function advance(st: Sched, b: BrainSet, bar: number, bpmX100: number): BrainAct
     const seg = st.seg;
     if (st.phase === 'intro' || !seg) {
         /* Intro -> the first step of the first song. */
-        st.queued = stepSeg(b, 0, 0, bar + 1);
-        return [{ kind: 'launch', scene: st.queued.scene }];
+        const first = st.armed >= 0 && st.armed < b.songs.length ? st.armed : 0;
+        st.queued = stepSeg(b, first, 0, bar + 1);
+        return [{ kind: 'launch', scene: st.queued.scene, song: first }];
     }
     const song = b.songs[seg.song];
     if (seg.kind === 'step' && seg.step + 1 < song.order.length) {
         st.queued = stepSeg(b, seg.song, seg.step + 1, bar + 1);
-        return [{ kind: 'launch', scene: st.queued.scene }];
+        return [{ kind: 'launch', scene: st.queued.scene, song: seg.song }];
     }
-    const nextSong = seg.song + 1 < b.songs.length ? seg.song + 1 : -1;
+    const armed = st.armed >= 0 && st.armed < b.songs.length ? st.armed : -1;
+    const nextSong = armed >= 0 ? armed : seg.song + 1 < b.songs.length ? seg.song + 1 : -1;
     const toNext = (): BrainAction[] => {
         st.queued = stepSeg(b, nextSong, 0, bar + 1);
-        return [{ kind: 'launch', scene: st.queued.scene }];
+        return [{ kind: 'launch', scene: st.queued.scene, song: nextSong }];
     };
     if (seg.kind === 'ramp') {
         if (nextSong >= 0) return toNext();
@@ -128,6 +151,9 @@ function advance(st: Sched, b: BrainSet, bar: number, bpmX100: number): BrainAct
         return [];
     }
     /* The last step of the song. */
+    /* An armed song wins over the end mode — except a transition, which still
+     * ramps (towards the armed song's tempo) before it enters. */
+    if (armed >= 0 && song.end !== 'transition') return toNext();
     if (song.end === 'next' && nextSong >= 0) return toNext();
     if (song.end === 'transition') {
         const target = nextSong >= 0 ? b.songs[nextSong].bpm * 100 : 0;
@@ -135,7 +161,7 @@ function advance(st: Sched, b: BrainSet, bar: number, bpmX100: number): BrainAct
         const scene = song.bridge >= 0 ? song.bridge : seg.scene;
         st.queued = { kind: 'ramp', song: seg.song, step: seg.step, scene, bars: song.transitionBars,
             startBar: bar + 1, from, to: target > 0 ? Math.round(target) : from };
-        return song.bridge >= 0 ? [{ kind: 'launch', scene }] : [];
+        return song.bridge >= 0 ? [{ kind: 'launch', scene, song: seg.song }] : [];
     }
     st.queued = { ...seg, kind: 'end', startBar: bar + 1 };
     return [];
@@ -160,7 +186,10 @@ export function schedBar(st: Sched, b: BrainSet, bar: number, bpmX100: number): 
         q.startBar = bar;
         st.seg = q;
         st.phase = 'song';
-        if (q.kind === 'step' && q.step === 0) out.push(...bpmAction(b.songs[q.song].bpm));
+        if (q.kind === 'step' && q.step === 0) {
+            out.push(...bpmAction(b.songs[q.song].bpm));
+            if (q.song === st.armed) st.armed = -1;     // the armed song has started
+        }
         if (q.kind === 'ramp') st.held = false;
     } else if (st.held && st.seg) {
         st.seg.startBar += passed;          // the countdown stands still
@@ -178,6 +207,19 @@ export function schedBar(st: Sched, b: BrainSet, bar: number, bpmX100: number): 
     const remaining = seg.bars - (bar - seg.startBar);
     if (remaining <= 1) out.push(...advance(st, b, bar, bpmX100));
     return out;
+}
+
+/** The songs were edited under a running show: keep the state on what exists. A
+ *  step past the new end is clamped to the last one; a missing song stops the
+ *  show (it waits for Play / Skip again). */
+export function schedFix(st: Sched, b: BrainSet): void {
+    if (st.armed >= b.songs.length) st.armed = -1;
+    for (const seg of [st.seg, st.queued]) {
+        if (!seg) continue;
+        const song = b.songs[seg.song];
+        if (!song) { schedArm(st); return; }
+        if (seg.step >= song.order.length) seg.step = song.order.length - 1;
+    }
 }
 
 /** Ramp tempo (BPM x100) at `tick`, or -1 when no ramp is running. */
@@ -198,6 +240,34 @@ export interface Readout {
     held: boolean;
     queued: boolean;
     ramp: boolean;
+    songIdx: number;     // song playing (or first), -1 = none
+    armed: number;
+    scene: number;       // scene playing, -1 = none
+    bars: number;        // length of the segment playing (0 = n/a)
+    next: Next;          // what comes after it
+}
+
+/** What follows the current segment: for the Live screen's preview. */
+export type Next =
+    | { kind: 'none' }
+    | { kind: 'scene'; scene: number }
+    | { kind: 'song'; song: number }
+    | { kind: 'ramp'; song: number }      // transition (song = target, -1 = none)
+    | { kind: 'end' };
+
+function nextOf(st: Sched, b: BrainSet): Next {
+    const seg = st.seg;
+    if (!seg) return { kind: 'none' };
+    const song = b.songs[seg.song];
+    if (!song) return { kind: 'none' };
+    const armed = st.armed >= 0 && st.armed < b.songs.length ? st.armed : -1;
+    const nextSong = armed >= 0 ? armed : seg.song + 1 < b.songs.length ? seg.song + 1 : -1;
+    if (seg.kind === 'ramp') return nextSong >= 0 ? { kind: 'song', song: nextSong } : { kind: 'end' };
+    if (seg.step + 1 < song.order.length) return { kind: 'scene', scene: song.order[seg.step + 1] };
+    if (armed >= 0 && song.end !== 'transition') return { kind: 'song', song: armed };
+    if (song.end === 'transition') return { kind: 'ramp', song: nextSong };
+    if (song.end === 'next' && nextSong >= 0) return { kind: 'song', song: nextSong };
+    return { kind: 'end' };
 }
 
 export function schedReadout(st: Sched, b: BrainSet, bar: number): Readout {
@@ -209,5 +279,7 @@ export function schedReadout(st: Sched, b: BrainSet, bar: number): Readout {
         total: song ? song.order.length : 0,
         remaining: seg ? Math.max(0, seg.bars - (bar - seg.startBar)) : 0,
         held: st.held, queued: !!st.queued, ramp: !!seg && seg.kind === 'ramp',
+        songIdx: song ? (seg ? seg.song : 0) : -1, armed: st.armed, scene: seg ? seg.scene : -1,
+        bars: seg ? seg.bars : 0, next: nextOf(st, b),
     };
 }

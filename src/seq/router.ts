@@ -22,7 +22,7 @@ import { recToggle } from '../undo/rec-pass.js';
 import { loopHeld, loopWheel } from './loop-mode.js';
 import { momentaryGesture } from './momentary.js';
 import { sessionPad } from './session.js';
-import { brainLiveActive, brainPad, brainPlay } from '../brain/live.js';
+import { brainLiveActive, brainPad, brainPlay, brainStep } from '../brain/live.js';
 import { requestLoopWindowAdopt, seqState } from './state.js';
 import { anyStepHeld, editNudge, editTranspose, editVelocity } from './step-edit.js';
 import { stepRecArrow, stepRecDown, stepRecEnd, stepRecUp } from './step-rec.js';
@@ -58,7 +58,7 @@ export function seqHandleMidi(data: number[], shiftHeld: boolean): boolean {
         && (statusType === 0x90 || statusType === 0x80)
         && d1 >= PAD_MIN && d1 <= PAD_MAX) {
         if (statusType === 0x90 && d2 > 0) {
-            if (brainLiveActive()) { brainPad(d1, PAD_MIN); return true; }
+            if (brainLiveActive()) { brainPad(d1, PAD_MIN, shiftHeld); return true; }
             momentaryGesture(); // launching a clip while Session is held = temporary peek
             sessionPad(d1, PAD_MIN);
         }
@@ -67,6 +67,12 @@ export function seqHandleMidi(data: number[], shiftHeld: boolean): boolean {
 
     if ((statusType === 0x90 || statusType === 0x80)
         && d1 >= STEP_NOTE_BASE && d1 < STEP_NOTE_BASE + NUM_STEP_BUTTONS) {
+        /* Brain's Live screen: the row is the song order's page. Shift keeps the
+         * shifted functions (Shift+Step 4 leaves Live). */
+        if (brainLiveActive() && !shiftHeld) {
+            if (statusType === 0x90 && d2 > 0) brainStep(d1 - STEP_NOTE_BASE);
+            return true;
+        }
         /* A module that declares step_buttons_param owns the row on its own
          * track (Shift keeps the shifted step functions, Mute the mute map,
          * Session view the track selector). */

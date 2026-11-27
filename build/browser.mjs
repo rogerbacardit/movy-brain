@@ -338,6 +338,10 @@ await esbuild.build({
         /* Brain: the song data and the scheduler, pure (logic/brain.mjs). */
         resolve(root, 'src/brain/model.ts'),
         resolve(root, 'src/brain/sched.ts'),
+        resolve(root, 'src/brain/edit.ts'),
+        resolve(root, 'src/brain/cues.ts'),
+        resolve(root, 'src/brain/devices.ts'),
+        resolve(root, 'src/renderer/brain-view.ts'),
         /* A track's MIDI IN and its track menu, driven by midi-in.mjs. */
         resolve(root, 'src/track/midi-in.ts'),
         resolve(root, 'src/seq/track-menu.ts'),

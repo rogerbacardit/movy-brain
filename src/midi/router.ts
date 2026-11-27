@@ -56,7 +56,7 @@ import { textEntry, textEntryActive } from '../renderer/text-entry-lib.js';
 import { openVersionsPage, versionsPageActive, versionsPageBack, versionsPageClick, versionsPageJog }
     from '../seq/versions-page.js';
 import { cpuPageActive } from '../seq/cpu-page.js';
-import { brainLiveActive } from '../brain/live.js';
+import { brainBack, brainClick, brainJog, brainKnob, brainLiveActive } from '../brain/live.js';
 import { closeParamPage, paramPageActive } from '../seq/param-page.js';
 import { CHAIN_SLOTS, MASTER_FX_SLOTS, LAST_CHAIN_INDEX, LAST_MASTER_INDEX,
          LFO_CHAIN_INDEX, MASTER_LFO_INDEX, isLfoSlot, isMasterLfoSlot } from '../chain/config.js';
@@ -673,7 +673,8 @@ export function onMidiMessageInternal(data: number[]): void {
             if (k === 0 && clickRowSelected() && clickVolumeTurn(delta)) appState.dirty = true;
             return;
         }
-        if (cpuPageActive() || brainLiveActive()) {
+        if (brainLiveActive()) { brainKnob(k, delta); return; }
+        if (cpuPageActive()) {
             // Nothing on this page is editable. Consumed anyway, or a stray
             // turn reaches the module underneath and edits a parameter the user
             // cannot see.
@@ -781,6 +782,7 @@ export function onMidiMessageInternal(data: number[]): void {
          * page, or the only way out of a confirm is to perform it. */
         if (versionsPageActive() && versionsPageBack()) { appState.dirty = true; return; }
         if (setsPageActive() && setsPageBack()) { appState.dirty = true; return; }
+        if (brainLiveActive() && brainBack()) return;   // one level up the song editor
         /* The divable editor is movy's own layer, so it comes down before we
          * ask Schwung about its layers. */
         if (schwungEditorActive()) { schwungEditorCancel(); appState.dirty = true; return; }
@@ -850,6 +852,7 @@ export function onMidiMessageInternal(data: number[]): void {
     if (d1 === MoveMainButton && d2 > 0) {
         /* The two list pages take the click before any of the chain/knob
          * handling below: on them it is the list's own action, not a door. */
+        if (brainLiveActive()) { brainClick(); return; }
         if (setsPageActive()) {
             setsPageClick(currentSetUuid());
             appState.dirty = true;
@@ -1123,7 +1126,8 @@ export function onMidiMessageInternal(data: number[]): void {
                 appState.dirty = true;
                 return;
             }
-            if (cpuPageActive() || brainLiveActive()) return;   // nothing to scroll
+            if (brainLiveActive()) { brainJog(delta); return; }
+            if (cpuPageActive()) return;   // nothing to scroll
             if (masterDetailActive()) {
                 pageOwnerOf(masterModel()).changePage(delta > 0 ? 1 : -1);
             } else if (masterGridActive()) {

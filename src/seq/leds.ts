@@ -10,7 +10,7 @@ import {
 import { mainPageActive } from './main-page.js';
 import { clipPageActive } from './clip-page.js';
 import { cpuPageActive } from './cpu-page.js';
-import { brainEnabled, brainLiveActive } from '../brain/live.js';
+import { brainEnabled, brainLiveActive, brainStepLeds } from '../brain/live.js';
 import { flagsPageActive } from './flags-page.js';
 import { appState, VIEW_SETS } from '../app/state.js';
 import { setsPageEditable } from './sets-page.js';
@@ -50,6 +50,7 @@ const ICON_SETS = 0;  // Shift+Step 1 opens Sets (every view)
 const ICON_BRAIN = 3; // Shift+Step 4 toggles Brain Live mode (every view)
 
 let lastLoopMode = false;
+let lastBrainRow = false;
 let lastSelector = false;
 
 const BLINK_MS = 250;
@@ -301,6 +302,17 @@ export function seqLedsTick(
     // Session mode owns the 32-pad clip grid (the focused group's 4 tracks),
     // and the step row becomes the 16-track selector. Pads paint first for
     // priority within the frame budget.
+    /* Brain's Live screen: the step row shows the song order being edited. */
+    const brainRow = brainStepLeds();
+    if (brainRow !== null !== lastBrainRow) { lastBrainRow = brainRow !== null; seqLedsInvalidate(); }
+    if (brainRow) {
+        for (let i = 0; i < NUM_STEP_BUTTONS; i++) cachedSetLED(STEP_NOTE_BASE + i, brainRow[i]);
+        paintTrackButtons();
+        paintStepIcons(shiftHeld);
+        paintAffordances(currentView, barOffset, maxOff, shiftHeld);
+        paintTransport();
+        return;
+    }
     if (seqState.sessionMode) {
         if (!brainLiveActive()) sessionPaintGrid(cachedSetAnimLED, PAD_MIN);
         if (songSceneRowActive()) paintSceneRow(); else paintTrackSelector();
