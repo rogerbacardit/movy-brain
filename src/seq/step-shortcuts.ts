@@ -10,7 +10,7 @@ import { appState, VIEW_MAIN_PARAMS, VIEW_CLIP_PARAMS, VIEW_FLAGS } from '../app
 import { beginGesture } from '../undo/edit.js';
 import { trackLabel } from '../undo/label.js';
 import {
-    MAIN_PAGE_STEPS, STEP_CLIP_PARAMS, STEP_FLAGS, STEP_METRO, STEP_SETS,
+    MAIN_PAGE_STEPS, STEP_BRAIN, STEP_CLIP_PARAMS, STEP_FLAGS, STEP_METRO, STEP_SETS,
     STEP_FULL_VEL, STEP_DOUBLE_LOOP, STEP_QUANTIZE, STEP_CPU,
 } from './constants.js';
 import { openCpuPage } from './cpu-page.js';
@@ -24,6 +24,7 @@ import { seqState, setFullVelocity } from './state.js';
 import { nextQuantCandidate } from './quant.js';
 import { armQuantOverlay } from './quant-overlay.js';
 import { watchedTrack } from './watch.js';
+import { brainShortcut } from '../brain/live.js';
 
 /* Shift + step button = Move's shifted step functions. Step 10 toggles Full
  * Velocity; further entries (Double Loop = Step 15, Quantize = Step 16) land
@@ -53,6 +54,11 @@ export function shiftStepFunction(step: number): void {
     if (step === STEP_CLIP_PARAMS) {
         if (!seqState.sessionMode) openParamPage(VIEW_CLIP_PARAMS);
         appState.dirty = true;
+        return;
+    }
+    /* Brain's Live mode: on, with its screen; again, off. */
+    if (step === STEP_BRAIN) {
+        brainShortcut();
         return;
     }
     if (step === STEP_CPU) {

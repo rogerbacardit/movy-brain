@@ -16,7 +16,7 @@
  * on screen" the same fact: being open IS `currentView`, so no path can move
  * the view and leave a page latched (see the note in main-page.ts). */
 
-import { appState, VIEW_CHAIN, VIEW_MAIN_PARAMS, VIEW_CLIP_PARAMS, VIEW_FLAGS, VIEW_CPU, VIEW_VERSIONS, VIEW_SETS } from '../app/state.js';
+import { appState, VIEW_CHAIN, VIEW_MAIN_PARAMS, VIEW_CLIP_PARAMS, VIEW_FLAGS, VIEW_CPU, VIEW_VERSIONS, VIEW_SETS, VIEW_BRAIN } from '../app/state.js';
 import { clearCpuPage } from './cpu-page.js';
 
 export const paramPageState = {
@@ -30,7 +30,8 @@ export function paramPageActive(): boolean {
         || appState.currentView === VIEW_FLAGS
         || appState.currentView === VIEW_CPU
         || appState.currentView === VIEW_VERSIONS
-        || appState.currentView === VIEW_SETS;
+        || appState.currentView === VIEW_SETS
+        || appState.currentView === VIEW_BRAIN;
 }
 
 /** Show `view` (VIEW_MAIN_PARAMS, VIEW_CLIP_PARAMS or VIEW_FLAGS). Re-pressing

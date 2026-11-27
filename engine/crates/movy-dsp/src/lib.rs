@@ -139,7 +139,7 @@ pub(crate) fn parse_mix(val: &str) -> Option<crate::mixer::TrackMix> {
 }
 
 const DEFAULT_BPM_X100: u32 = 12000;
-const ENGINE_VERSION: &str = "0.103.0";
+const ENGINE_VERSION: &str = "0.104.0";
 
 /* Blocks between autosaves. The callback runs at ~344 Hz, so this is ~2 s —
  * flash on this device is not free and the sequencer is dirty constantly while
@@ -780,12 +780,31 @@ impl Instance {
                 /* The transport's own clock, to every chain — the bytes
                  * schwung's shim broadcast to its slots, and what the chain
                  * host's clock status and clock-driven modules run on. */
-                OutEvent::Start => self.chains.broadcast_realtime(0xFA),
-                OutEvent::Clock => self.chains.broadcast_realtime(0xF8),
-                OutEvent::Stop => self.chains.broadcast_realtime(0xFC),
+                OutEvent::Start => {
+                    self.chains.broadcast_realtime(0xFA);
+                    self.clock_external(0xFA);
+                }
+                OutEvent::Clock => {
+                    self.chains.broadcast_realtime(0xF8);
+                    self.clock_external(0xF8);
+                }
+                OutEvent::Stop => {
+                    self.chains.broadcast_realtime(0xFC);
+                    self.clock_external(0xFC);
+                }
             }
         }
         self.out.clear();
+    }
+
+    /// Brain's clock out: the same transport byte, as a USB-MIDI realtime
+    /// packet (CIN 0xF) to the host's external port. The engine's own ring
+    /// (audio thread, `midi_out_send_audio`), so it never competes with the
+    /// UI's `externalSend` queue, and a full ring just drops that tick.
+    fn clock_external(&self, status: u8) {
+        if self.engine.clock_out {
+            host_vtable::send_direct(&[0x0F, status, 0, 0], true);
+        }
     }
 
     fn on_external_realtime(&mut self, status: u8) {

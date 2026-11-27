@@ -11,6 +11,7 @@ import { mutesSnapshot, restoreMutes, resetTrackMutes } from '../mixer/track-mut
 import { seqState } from './state.js';
 import { seqCmd } from './engine.js';
 import { readPrefDefaultQuant } from './prefs.js';
+import { brainLoad, brainToJson } from '../brain/live.js';
 
 const clampInt = (v: unknown, lo: number, hi: number, dflt: number): number =>
     typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v | 0)) : dflt;
@@ -29,6 +30,7 @@ export function serializeUiState(): string {
         oct:    keyboardState.octave.slice(),
         mutes:  mutesSnapshot(),
         defaultQuant: seqState.defaultQuant,
+        brain:  brainToJson(),
     });
 }
 
@@ -58,6 +60,7 @@ export function applyUiState(blob: string): void {
         applyDefaultQuant(typeof o.defaultQuant === 'number'
             ? clampInt(o.defaultQuant, 0, 100, readPrefDefaultQuant())
             : readPrefDefaultQuant());
+        brainLoad(o.brain);
     } catch { /* corrupt file → keep defaults */ }
 }
 
@@ -76,5 +79,6 @@ export function resetUiState(): void {
     keyboardState.layout = 0;
     resetOctaves();
     resetTrackMutes();
+    brainLoad(undefined);
     applyDefaultQuant(readPrefDefaultQuant());
 }

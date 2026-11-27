@@ -1,6 +1,6 @@
 import { paramGet } from '../host/param.js';
 import { portFor } from '../track/registry.js';
-import { appState, padOwnerModel, VIEW_KEYS, VIEW_KNOBS, VIEW_BROWSE, VIEW_CHAIN, VIEW_FILE_BROWSE, VIEW_MAIN_PARAMS, VIEW_CLIP_PARAMS, VIEW_FLAGS, VIEW_CPU, VIEW_VERSIONS, VIEW_SETS, VIEW_MIXER } from './state.js';
+import { appState, padOwnerModel, VIEW_KEYS, VIEW_KNOBS, VIEW_BROWSE, VIEW_CHAIN, VIEW_FILE_BROWSE, VIEW_MAIN_PARAMS, VIEW_CLIP_PARAMS, VIEW_FLAGS, VIEW_CPU, VIEW_VERSIONS, VIEW_SETS, VIEW_MIXER, VIEW_BRAIN } from './state.js';
 import { mainPageActive } from '../seq/main-page.js';
 import { mixerHoldTick, mixerMeterDue, mixerPageActive } from '../seq/mixer-page.js';
 import { headerOnlyVM } from '../seq/header-vm.js';
@@ -19,6 +19,8 @@ import { renderVersionsView } from '../renderer/versions-view.js';
 import { renderCpuView, barPixels } from '../renderer/cpu-view.js';
 import { buildCpuPageVM } from '../seq/cpu-page-vm.js';
 import { cpuPageActive } from '../seq/cpu-page.js';
+import { brainLiveActive, brainPadColor, brainTick, buildBrainVM } from '../brain/live.js';
+import { renderBrainView } from '../renderer/brain-view.js';
 import { keyboardState, baseNoteFor, padMapFor } from '../keyboard/state.js';
 import { isSounding } from '../keyboard/held-notes.js';
 import { browserState } from '../browser/state.js';
@@ -386,6 +388,10 @@ const drumCache = new Uint8Array(32);
  * layout, which the per-pad cache would otherwise consider already correct. */
 let lastWaveOn = false;
 let drumCacheStale = false;
+/* Brain's Live screen owns the pads (hold / skip): its own paint cache, and the
+ * edge that hands them back to the instrument layout. */
+const brainPadCache = new Uint8Array(32);
+let lastBrainPads = false;
 let lastActiveSlot   = -1;
 let lastShownKey     = '';   // identity of the on-screen param page (for touch reset)
 
@@ -503,6 +509,7 @@ function tickBody(): void {
         }
     }
     sessionTick();
+    brainTick();
     /* A phase change is a view change, and the render below is gated on
      * something being dirty — neither entering the splash nor leaving it makes
      * a model dirty on its own. Without this the previous Set's chain page
@@ -582,7 +589,13 @@ function tickBody(): void {
     /* Chromatic instrument-pad init batch. Skipped for a drum track whose synth
      * is already loaded: the drum-grid paint below owns those pads, so painting
      * chromatic first would flash the chromatic layout on (re)select. */
-    if (!appState.initLedsDone && !seqState.sessionMode && !isDrum) {
+    const brainPads = brainLiveActive();
+    if (brainPads !== lastBrainPads) {
+        lastBrainPads = brainPads;
+        brainPadCache.fill(0xFF);
+        if (!brainPads) { appState.initLedsDone = false; appState.initLedIndex = 0; chromaticCache.fill(0); }
+    }
+    if (!appState.initLedsDone && !seqState.sessionMode && !isDrum && !brainPads) {
         const total = PAD_MAX - PAD_MIN + 1;
         const end   = Math.min(appState.initLedIndex + LED_INIT_BATCH, total);
         let i = appState.initLedIndex;
@@ -827,6 +840,9 @@ function tickBody(): void {
                             schwungBankFor(drawnPageOwner, schwungBody), chrome);
             jogToastShown = !!(chrome && chrome.footer);
             lightKnobRow(schwungBody);
+        } else if (appState.currentView === VIEW_BRAIN) {
+            renderBrainView(buildBrainVM());
+            updateSingleKnobLED(-1, 0);   // nothing on this page turns
         } else if (appState.currentView === VIEW_CPU) {
             renderCpuView(buildCpuPageVM());
             // Nothing on this page is editable, so every knob goes dark. A knob
@@ -1020,7 +1036,7 @@ function tickBody(): void {
      * owns the pads (painted by seqLedsTick). synthModel/isDrum come
      * from the synth slot regardless of the active chain index, so drum pads
      * light up even on FX parameter pages. */
-    const drumNow = !seqState.sessionMode && isDrum;
+    const drumNow = !seqState.sessionMode && !brainPads && isDrum;
     if (drumNow) {
         // isDrum was sampled before activeModel.tick() ran. If tick() called
         // loadHierarchy (module just changed), getDrumConfig() returns null even
@@ -1087,7 +1103,16 @@ function tickBody(): void {
      * normal scale coloring otherwise. Runs outside the dirty-frame guard so
      * the sequencer's active-note LEDs update at poll rate (~24 Hz) without
      * requiring a full UI redraw. Cache diff prevents redundant LED sends. */
-    if (!seqState.sessionMode && !isDrum && appState.initLedsDone) {
+    if (brainPads) {
+        for (let i = 0; i <= PAD_MAX - PAD_MIN; i++) {
+            const color = brainPadColor(i);
+            if (brainPadCache[i] !== color) {
+                if (!ledBudgetTake()) continue;   // retries next tick
+                brainPadCache[i] = color;
+                setLED(PAD_MIN + i, color, true);
+            }
+        }
+    } else if (!seqState.sessionMode && !isDrum && appState.initLedsDone) {
         const track     = appState.activeTrack.index;
         const map       = padMapFor(track);
         const holdNotes = seqState.holdStep >= 0 && seqState.holdNotes.length > 0
@@ -1114,6 +1139,7 @@ function tickBody(): void {
     // The CPU meter owns the whole screen down to row 62, and the strip's
     // per-tick clear would take its label row.
     const isFullScreenView = isBrowseView || appState.currentView === VIEW_CPU
+        || appState.currentView === VIEW_BRAIN
         || appState.currentView === VIEW_SETS || textEntryActive();
     // The strip repaints every tick, outside the dirty-frame block, so anything
     // that owns the whole screen has to be excluded here or the strip draws back

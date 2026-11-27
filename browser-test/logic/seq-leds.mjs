@@ -154,7 +154,7 @@ export async function run() {
     eq('shift shows metro dim',  stepIconColor(5, { shift: true, metro: false, fullVel: false }), 16);
     eq('shift shows dbl-loop dim', stepIconColor(14, { shift: true, metro: false, fullVel: false }), 16);
     eq('shift shows quant dim',  stepIconColor(15, { shift: true, metro: false, fullVel: false }), 16);
-    eq('non-shortcut idx dark',  stepIconColor(3, { shift: true, metro: false, fullVel: false }), 0);
+    eq('non-shortcut idx dark',  stepIconColor(7, { shift: true, metro: false, fullVel: false }), 0);
     // Set Params openers (steps 5/7/9 = idx 4/6/8): dim while Shift held, full bright while page open.
     eq('shift shows set-params step dim', stepIconColor(4, { shift: true, metro: false, fullVel: false }), 16);
     eq('set-params step bright when page open', stepIconColor(6, { shift: false, metro: false, fullVel: false, mainPage: true }), 124);

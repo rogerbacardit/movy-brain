@@ -56,6 +56,7 @@ import { textEntry, textEntryActive } from '../renderer/text-entry-lib.js';
 import { openVersionsPage, versionsPageActive, versionsPageBack, versionsPageClick, versionsPageJog }
     from '../seq/versions-page.js';
 import { cpuPageActive } from '../seq/cpu-page.js';
+import { brainLiveActive } from '../brain/live.js';
 import { closeParamPage, paramPageActive } from '../seq/param-page.js';
 import { CHAIN_SLOTS, MASTER_FX_SLOTS, LAST_CHAIN_INDEX, LAST_MASTER_INDEX,
          LFO_CHAIN_INDEX, MASTER_LFO_INDEX, isLfoSlot, isMasterLfoSlot } from '../chain/config.js';
@@ -672,7 +673,7 @@ export function onMidiMessageInternal(data: number[]): void {
             if (k === 0 && clickRowSelected() && clickVolumeTurn(delta)) appState.dirty = true;
             return;
         }
-        if (cpuPageActive()) {
+        if (cpuPageActive() || brainLiveActive()) {
             // Nothing on this page is editable. Consumed anyway, or a stray
             // turn reaches the module underneath and edits a parameter the user
             // cannot see.
@@ -1122,7 +1123,7 @@ export function onMidiMessageInternal(data: number[]): void {
                 appState.dirty = true;
                 return;
             }
-            if (cpuPageActive()) return;   // sixteen columns fit; nothing to scroll
+            if (cpuPageActive() || brainLiveActive()) return;   // nothing to scroll
             if (masterDetailActive()) {
                 pageOwnerOf(masterModel()).changePage(delta > 0 ? 1 : -1);
             } else if (masterGridActive()) {

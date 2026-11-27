@@ -22,6 +22,7 @@ import { recToggle } from '../undo/rec-pass.js';
 import { loopHeld, loopWheel } from './loop-mode.js';
 import { momentaryGesture } from './momentary.js';
 import { sessionPad } from './session.js';
+import { brainLiveActive, brainPad, brainPlay } from '../brain/live.js';
 import { requestLoopWindowAdopt, seqState } from './state.js';
 import { anyStepHeld, editNudge, editTranspose, editVelocity } from './step-edit.js';
 import { stepRecArrow, stepRecDown, stepRecEnd, stepRecUp } from './step-rec.js';
@@ -57,6 +58,7 @@ export function seqHandleMidi(data: number[], shiftHeld: boolean): boolean {
         && (statusType === 0x90 || statusType === 0x80)
         && d1 >= PAD_MIN && d1 <= PAD_MAX) {
         if (statusType === 0x90 && d2 > 0) {
+            if (brainLiveActive()) { brainPad(d1, PAD_MIN); return true; }
             momentaryGesture(); // launching a clip while Session is held = temporary peek
             sessionPad(d1, PAD_MIN);
         }
@@ -112,6 +114,7 @@ export function seqHandleMidi(data: number[], shiftHeld: boolean): boolean {
     if (d1 === CC_PLAY) {
         if (d2 > 0) {
             stepRecEnd();   // step recording is a stopped-transport mode
+            if (brainPlay()) return true;   // Brain Live: Play starts the show
             seqCmd(seqState.playing ? 'stop' : 'play');
             seqState.playing = !seqState.playing;
         }

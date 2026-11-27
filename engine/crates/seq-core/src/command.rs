@@ -73,7 +73,7 @@ fn clears_capture(verb: &str) -> bool {
         | "cpy" | "cpyclr" | "pst"
         // whole-clip and session gestures
         | "clipcopy" | "clipdel" | "clipdelat" | "clipdup" | "clippaste"
-        | "clipsel" | "launch" | "stoptrk" | "song" | "songadd"
+        | "clipsel" | "launch" | "stoptrk" | "song" | "songadd" | "scene"
         // automation edits — but NOT `abase`/`abaseq`, which are internal base
         // syncs the UI emits on lane allocation and on any knob read. Those
         // arrive while you are simply playing, and clearing on them wiped the
@@ -135,6 +135,10 @@ pub fn is_control_verb(verb: &str) -> bool {
         verb,
         // transport and recording mode
         "play" | "stop" | "rec" | "metro" | "launch" | "stoptrk"
+        // Brain's MIDI clock out switch: a runtime flag, no musical state.
+        | "clockout"
+        // Brain's scene launch: the same gesture as `launch`, for a whole column.
+        | "scene"
         // song mode: building an arrangement is a performance gesture, not an
         // edit — the same call `launch` gets, and for the same reason.
         | "song" | "songadd"
@@ -403,6 +407,12 @@ fn apply_op(engine: &mut Engine, op: &str, out: &mut Vec<OutEvent>) {
                 engine.set_metronome(v != 0);
             }
         }
+        // clockout <0|1> — send Start/Clock/Stop to external USB-MIDI too.
+        "clockout" => {
+            if let Some(v) = next() {
+                engine.clock_out = v != 0;
+            }
+        }
         // cq <t> <pct> — active clip quantization strength (non-destructive).
         "cq" => {
             if let (Some(t), Some(v)) = (next(), next()) {
@@ -460,6 +470,15 @@ fn apply_op(engine: &mut Engine, op: &str, out: &mut Vec<OutEvent>) {
         "launch" => {
             if let (Some(t), Some(s)) = (next(), next()) {
                 engine.launch_clip(t as usize, s.max(0) as usize);
+            }
+        }
+        // scene <slot> — launch a whole scene (bar-quantized while running,
+        // immediate + transport start when stopped). Brain's step change; it
+        // takes the wheel from the engine's own song like `launch` does.
+        "scene" => {
+            if let Some(s) = next() {
+                engine.clear_song();
+                engine.launch_scene(s.max(0) as usize);
             }
         }
         // song <slot> — start a NEW song from this scene and launch it.
@@ -1394,5 +1413,31 @@ mod tests {
         assert_eq!(e.swing_pct, 80);
         apply_batch(&mut e, "swing 10", &mut out); // below min
         assert_eq!(e.swing_pct, 50);
+    }
+
+    #[test]
+    fn scene_command_launches_every_track_s_clip_in_that_column() {
+        let mut e = engine();
+        let mut out = Vec::new();
+        apply_batch(&mut e, "tog 0 0 60 100", &mut out);
+        apply_batch(&mut e, "clipsel 0 2", &mut out);
+        apply_batch(&mut e, "tog 0 0 62 100", &mut out);
+        apply_batch(&mut e, "clipsel 0 0", &mut out);
+        apply_batch(&mut e, "scene 2", &mut out);
+        assert!(e.playing, "a scene with a clip starts a stopped transport");
+        assert_eq!(e.tracks[0].playing_slot, Some(2));
+        apply_batch(&mut e, "scene 0", &mut out);
+        assert_eq!(e.tracks[0].queued_slot, Some(0), "while running the launch waits for the bar");
+    }
+
+    #[test]
+    fn clockout_command_switches_the_external_clock_flag() {
+        let mut e = engine();
+        let mut out = Vec::new();
+        assert!(!e.clock_out, "off by default");
+        apply_batch(&mut e, "clockout 1", &mut out);
+        assert!(e.clock_out);
+        apply_batch(&mut e, "clockout 0", &mut out);
+        assert!(!e.clock_out);
     }
 }

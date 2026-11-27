@@ -96,6 +96,10 @@ pub struct Engine {
     /// master grid for good. An overdub is already in phase and punches in now.
     pending_rec: bool,
     pub metronome: bool,
+    /// Brain: also send Start/Clock/Stop out to the external USB-MIDI devices
+    /// (movy-dsp's `drain_out` reads it). Runtime-only, never saved: it is
+    /// switched by the UI's Brain mode (`clockout` command).
+    pub clock_out: bool,
     /// Set-level quantization stamped onto clips as they are created. Held in
     /// every EMPTY clip too (see `reseed_empty_clips`), so a clip is born with
     /// the right value and no creation path has to know about the default.
@@ -239,6 +243,7 @@ impl Engine {
             count_in_left: 0,
             pending_rec: false,
             metronome: false,
+            clock_out: false,
             default_quant: 0,
             rec_pending: Vec::new(),
             rec_tail: Vec::new(),

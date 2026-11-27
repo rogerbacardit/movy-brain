@@ -10,6 +10,7 @@ import {
 import { mainPageActive } from './main-page.js';
 import { clipPageActive } from './clip-page.js';
 import { cpuPageActive } from './cpu-page.js';
+import { brainEnabled, brainLiveActive } from '../brain/live.js';
 import { flagsPageActive } from './flags-page.js';
 import { appState, VIEW_SETS } from '../app/state.js';
 import { setsPageEditable } from './sets-page.js';
@@ -46,6 +47,7 @@ const ICON_CLIP = 2; // Shift+Step 3 opens Clip Params (Track view only)
 const ICON_CPU = 11; // Shift+Step 12 opens the CPU meter (every view)
 const ICON_FLAGS = 1; // Shift+Step 2 opens Settings (every view)
 const ICON_SETS = 0;  // Shift+Step 1 opens Sets (every view)
+const ICON_BRAIN = 3; // Shift+Step 4 toggles Brain Live mode (every view)
 
 let lastLoopMode = false;
 let lastSelector = false;
@@ -121,7 +123,7 @@ function paintTransport(): void {
 /* Step-icon LEDs are CC 16..31 (the printed icons under each step), separate
  * from the step buttons' RGB LEDs at notes 16..31. They show latched feature
  * state, and — while Shift is held — the full set of combinable shortcuts. */
-interface IconCtx { shift: boolean; metro: boolean; fullVel: boolean; mainPage?: boolean; clipPage?: boolean; cpuPage?: boolean; flagsPage?: boolean; setsPage?: boolean; session?: boolean; }
+interface IconCtx { brain?: boolean; shift: boolean; metro: boolean; fullVel: boolean; mainPage?: boolean; clipPage?: boolean; cpuPage?: boolean; flagsPage?: boolean; setsPage?: boolean; session?: boolean; }
 
 export function stepIconColor(idx: number, c: IconCtx): number {
     const active = (idx === ICON_METRO && c.metro) || (idx === ICON_FULLVEL && c.fullVel)
@@ -129,7 +131,8 @@ export function stepIconColor(idx: number, c: IconCtx): number {
                 || (c.clipPage && idx === ICON_CLIP)
                 || (c.cpuPage && idx === ICON_CPU)
                 || (c.flagsPage && idx === ICON_FLAGS)
-                || (c.setsPage && idx === ICON_SETS);
+                || (c.setsPage && idx === ICON_SETS)
+                || (c.brain && idx === ICON_BRAIN);
     if (active) return WHITE_BRIGHT;
     // Clip Params only opens in Track view, so its icon is unavailable in Session.
     const clipAvail = idx === ICON_CLIP && !c.session;
@@ -138,14 +141,14 @@ export function stepIconColor(idx: number, c: IconCtx): number {
                     || ICON_MAIN.includes(idx) || clipAvail
                     // Unlike Clip Params the meter is available in Session view
                     // too: the chains are rendering whichever view is on screen.
-                    || idx === ICON_CPU || idx === ICON_FLAGS || idx === ICON_SETS)) { // shift held → available
+                    || idx === ICON_CPU || idx === ICON_FLAGS || idx === ICON_SETS || idx === ICON_BRAIN)) { // shift held → available
         return WHITE_DIM;
     }
     return WHITE_OFF;
 }
 
 function paintStepIcons(shift: boolean): void {
-    const ctx = { shift, metro: seqState.metro, fullVel: seqState.fullVelocity,
+    const ctx = { brain: brainEnabled(), shift, metro: seqState.metro, fullVel: seqState.fullVelocity,
         mainPage: mainPageActive(), clipPage: clipPageActive(), cpuPage: cpuPageActive(),
         flagsPage: flagsPageActive(), setsPage: appState.currentView === VIEW_SETS,
         session: seqState.sessionMode };
@@ -299,7 +302,7 @@ export function seqLedsTick(
     // and the step row becomes the 16-track selector. Pads paint first for
     // priority within the frame budget.
     if (seqState.sessionMode) {
-        sessionPaintGrid(cachedSetAnimLED, PAD_MIN);
+        if (!brainLiveActive()) sessionPaintGrid(cachedSetAnimLED, PAD_MIN);
         if (songSceneRowActive()) paintSceneRow(); else paintTrackSelector();
         paintTrackButtons();
         paintStepIcons(shiftHeld);
