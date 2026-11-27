@@ -56,7 +56,7 @@ import { textEntry, textEntryActive } from '../renderer/text-entry-lib.js';
 import { openVersionsPage, versionsPageActive, versionsPageBack, versionsPageClick, versionsPageJog }
     from '../seq/versions-page.js';
 import { cpuPageActive } from '../seq/cpu-page.js';
-import { brainBack, brainClick, brainJog, brainKnob, brainLiveActive } from '../brain/live.js';
+import { brainBack, brainClick, brainJog, brainKnob, brainKnobTouch, brainLiveActive } from '../brain/live.js';
 import { closeParamPage, paramPageActive } from '../seq/param-page.js';
 import { CHAIN_SLOTS, MASTER_FX_SLOTS, LAST_CHAIN_INDEX, LAST_MASTER_INDEX,
          LFO_CHAIN_INDEX, MASTER_LFO_INDEX, isLfoSlot, isMasterLfoSlot } from '../chain/config.js';
@@ -357,6 +357,7 @@ export function onMidiMessageInternal(data: number[]): void {
         // page. (The other order let a step hold silently steer the knobs away
         // from the page on screen.)
         if (mixerPageActive()) { mixerKnobTouch(d1, d2 > 0); return; }
+        if (brainLiveActive()) { brainKnobTouch(d1, d2 > 0); return; }
         if (noteViewActive()) return;   // Loop mode's note view: knobs are idle
         if (mainPageActive()) {
             if (d1 < 8) {   // every knob on the page (3 is unused but harmless)
@@ -673,7 +674,7 @@ export function onMidiMessageInternal(data: number[]): void {
             if (k === 0 && clickRowSelected() && clickVolumeTurn(delta)) appState.dirty = true;
             return;
         }
-        if (brainLiveActive()) { brainKnob(k, delta); return; }
+        if (brainLiveActive()) { brainKnob(k, delta, appState.shiftHeld); return; }
         if (cpuPageActive()) {
             // Nothing on this page is editable. Consumed anyway, or a stray
             // turn reaches the module underneath and edits a parameter the user

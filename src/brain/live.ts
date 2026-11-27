@@ -47,9 +47,10 @@ import {
     schedReadout, schedSkip,
 } from './sched.js';
 import {
-    type Ed, cueFieldsText, cueText, edBack, edClick, edDelete, edFix, edJog, edKnob, edNew,
-    edScene, edStep, songRowText, SONG_ROWS,
+    type Ed, cueText, edBack, edClick, edDelete, edFix, edJog, edKnob, edNew,
+    edScene, edStep,
 } from './edit.js';
+import { type Cell, cueCells, songCells } from './knobs.js';
 import { type Device, DEVICES_PATH, clockWanted, devicesParse, sharedChannels } from './devices.js';
 import {
     type CueOut, type CueRamp, cueCancel, cueCompile, cueEnqueue, cueFlush, cueQueueNew, cueRampAt,
@@ -270,8 +271,15 @@ export function brainStep(button: number): void {
 
 export function brainJog(delta: number): void { edJog(ed, brain, delta); appState.dirty = true; }
 
-export function brainKnob(k: number, delta: number): void {
-    if (edKnob(ed, brain, k, delta)) changed();
+export function brainKnob(k: number, delta: number, shift = false): void {
+    if (edKnob(ed, brain, k, delta, Date.now(), shift)) changed();
+    appState.dirty = true;
+}
+
+/** A finger on / off knob `k`: its cell lights while held. */
+export function brainKnobTouch(k: number, down: boolean): void {
+    if (k < 0 || k > 7) return;
+    ed.held = down ? ed.held | (1 << k) : ed.held & ~(1 << k);
     appState.dirty = true;
 }
 
@@ -371,6 +379,8 @@ export interface ListVM {
     big?: string;                // the primary line, in the big face
     right: string;
     rows: string[];
+    cells?: Cell[];              // param-page cells (knob N = cell N), instead of rows
+    lit?: number;                // bitmask of the cells a finger / a recent turn lights
     sel: number;                 // -1 = none highlighted
     detail: string;              // one line under the list
     footer: ('capture' | 'delete')[];
@@ -387,6 +397,7 @@ export interface BrainVM extends Readout {
 
 function listVM(): ListVM | null {
     const song = brain.songs[ed.song];
+    const lit = ed.held | (ed.hot >= 0 && Date.now() - ed.hotAt < 700 ? 1 << ed.hot : 0);
     const r = schedReadout(st, brain, Math.max(lastBar, 0));
     if (ed.mode === 'songs') {
         const rows = brain.songs.map((s, i) => (i + 1) + ' ' + s.name
@@ -400,8 +411,8 @@ function listVM(): ListVM | null {
     if (!song) return null;
     if (ed.mode === 'song') {
         return { title: song.name, right: (ed.song + 1) + '/' + brain.songs.length,
-            rows: SONG_ROWS.map((n, i) => n + ' ' + songRowText(brain, song, i)), sel: ed.row,
-            detail: ed.row === 0 ? 'CLICK = EDIT ORDER' : 'KNOB 1 = CHANGE', footer: ['capture'], confirm: '' };
+            rows: [], cells: songCells(brain, song), lit, sel: -1,
+            detail: 'CLICK=ORDER', footer: ['capture'], confirm: '' };
     }
     if (ed.mode === 'seq') {
         const n = song.order.length, i = ed.cur;
@@ -421,7 +432,8 @@ function listVM(): ListVM | null {
         if (cues.length < 8) rows.push('[ADD]');
         const c = cues[ed.cue];
         return { title: 'CUES SCENE ' + (ed.scene + 1), right: song.name, rows, sel: ed.cue,
-            detail: c ? 'K1 TYPE K2.. ' + cueFieldsText(c, devices) : 'CLICK = ADD CUE',
+            cells: c ? cueCells(c, devices) : undefined, lit,
+            detail: c ? '' : 'CLICK = ADD CUE',
             footer: ['delete'], confirm: '' };
     }
     return null;

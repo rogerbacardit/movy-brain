@@ -13,12 +13,13 @@
  * header with the title, the cursor row inverted, a detail line, then the icon
  * footer of the buttons that work there. */
 
+import type { Cell } from '../brain/knobs.js';
 import type { BrainVM, ListVM } from '../brain/live.js';
 import { fontPrint, fontWidth, FONT_HEIGHT } from '../font/index.js';
 import { fontPrintBig, fontWidthBig } from '../font/big.js';
 import { drawHeader } from './header.js';
 import { drawIconFooter, FOOTER_Y } from './button-icons.js';
-import { W, HEADER_H } from './layout.js';
+import { W, HEADER_H, ROW0_Y, LBL0_Y, ROW1_Y, LBL1_Y, LBL_H } from './layout.js';
 
 const trunc = (s: string, px: number, wf: (s: string) => number = fontWidth): string => {
     while (s.length > 1 && wf(s) > px) s = s.slice(0, -1);
@@ -103,11 +104,45 @@ function renderLive(vm: BrainVM): void {
 const ROW_H = FONT_HEIGHT + 2;
 const LIST_TOP = HEADER_H + 2;
 
+/* One param-page cell: the value above, the label in a band below that
+ * inverts while the knob is touched (Movy's own look). */
+function drawCell(c: Cell, x: number, w: number, valY: number, lblY: number, lit: boolean): void {
+    const big = fontWidthBig(c.value) <= w - 2;
+    const vw = big ? fontWidthBig(c.value) : fontWidth(c.value);
+    const vx = x + ((w - Math.min(vw, w - 2)) >> 1);
+    if (big) fontPrintBig(vx, valY + 2, c.value, 1);
+    else fontPrint(vx, valY + 6, trunc(c.value, w - 2), 1);
+    const label = trunc(c.label, w - 2);
+    const lw = fontWidth(label);
+    if (lit) fill_rect(x + ((w - lw) >> 1) - 1, lblY, lw + 2, LBL_H, 1);
+    fontPrint(x + ((w - lw) >> 1), lblY + 1, label, lit ? 0 : 1);
+}
+
+/** 4+4 grid (the settings page) or one row of up to 5 (cues, under the list). */
+function drawCells(cells: Cell[], lit: number, row1Y?: number): void {
+    if (row1Y !== undefined) {
+        const w = Math.floor(W / 5);
+        cells.forEach((c, i) => drawCell(c, i * w + 1, w - 1, row1Y, row1Y + 15, (lit >> i & 1) === 1));
+        return;
+    }
+    cells.forEach((c, i) => {
+        const r = i >> 2, col = i & 3;
+        drawCell(c, col * 32, 32, r ? ROW1_Y : ROW0_Y, r ? LBL1_Y : LBL0_Y, (lit >> i & 1) === 1);
+    });
+}
+
 function renderList(l: ListVM): void {
     drawHeader(l.title, l.right, true);
+    if (l.cells && l.rows.length === 0) {
+        drawCells(l.cells, l.lit ?? 0);
+        drawIconFooter(l.footer.map((f) => [f, f === 'capture' ? 'RENAME' : 'DEL'] as ['capture' | 'delete', string]));
+        fontPrint(W - fontWidth(l.detail) - 2, FOOTER_Y + 1, l.detail, 1);
+        return;
+    }
     let top = LIST_TOP;
     if (l.big) { fontPrintBig(2, LIST_TOP, trunc(l.big, W - 4, fontWidthBig), 1); top += 14; }
-    const DETAIL_Y = FOOTER_Y - ROW_H - 1;
+    const CELLS_Y = FOOTER_Y - 25;
+    const DETAIL_Y = l.cells ? CELLS_Y - 2 : FOOTER_Y - ROW_H - 1;
     const rows = Math.floor((DETAIL_Y - top) / ROW_H);
     const first = Math.max(0, Math.min(l.sel - Math.floor(rows / 2), l.rows.length - rows));
     for (let i = 0; i < rows && first + i < l.rows.length; i++) {
@@ -115,8 +150,9 @@ function renderList(l: ListVM): void {
         if (sel) fill_rect(0, y - 1, W, ROW_H, 1);
         fontPrint(2, y, trunc(l.rows[first + i], W - 4), sel ? 0 : 1);
     }
-    fill_rect(0, DETAIL_Y - 1, W, 1, 1);
-    fontPrint(2, DETAIL_Y + 2, trunc(l.detail, W - 4), 1);
+    if (!l.cells) fill_rect(0, DETAIL_Y - 1, W, 1, 1);
+    if (!l.cells) fontPrint(2, DETAIL_Y + 2, trunc(l.detail, W - 4), 1);
+    if (l.cells) drawCells(l.cells, l.lit ?? 0, CELLS_Y);
     if (l.confirm) {
         const cy = FOOTER_Y - 3 * ROW_H;
         fill_rect(0, cy - 1, W, 2 * ROW_H + 1, 0);

@@ -72,6 +72,7 @@ export interface BrainSet {
     songs: BrainSong[];
 }
 
+const clampN = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 const clampInt = (v: unknown, lo: number, hi: number, dflt: number): number =>
     typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : dflt;
 
@@ -145,7 +146,7 @@ function parseSong(o: any, i: number): BrainSong | null {
         }
     }
     const end: EndMode = o.end === 'next' || o.end === 'transition' ? o.end : 'stop';
-    const bpm = clampInt(o.bpm, 0, BPM_MAX, 0);
+    const bpm = typeof o.bpm === 'number' && isFinite(o.bpm) ? Math.round(clampN(o.bpm, 0, BPM_MAX) * 10) / 10 : 0;
     return {
         name: typeof o.name === 'string' && o.name ? o.name.slice(0, 12) : 'SONG ' + (i + 1),
         order,

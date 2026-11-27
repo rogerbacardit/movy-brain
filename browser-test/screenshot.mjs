@@ -458,12 +458,14 @@ function applyView(preset) {
             const lists = {
                 brain_songs: { title: 'SONGS', right: '3/8', rows: ['1 NIGHT DRIVE >', '2 SONG 2 NEXT', '3 ENCORE', '[NEW]'], sel: 1,
                     detail: 'PADS 25-32 = ARM', footer: ['capture', 'delete'], confirm: '' },
-                brain_song_edit: { title: 'NIGHT DRIVE', right: '1/3', rows: ['SEQUENCE 12 STEPS', 'BARS 8', 'END TRANSITION', 'TRANS BARS 4', 'BRIDGE 6', 'BPM 124', 'KEY F#M', 'INTRO 1'],
-                    sel: 5, detail: 'KNOB 1 = CHANGE', footer: ['capture'], confirm: '' },
+                brain_song_edit: { title: 'NIGHT DRIVE', right: '1/3', rows: [], sel: -1, lit: 1 << 5, detail: 'CLICK=ORDER',
+                    cells: [['STEPS', '12'], ['BARS', '8'], ['END', 'RAMP'], ['RAMP BARS', '4'], ['BRIDGE', '6'], ['BPM', '124.5'], ['KEY', 'F#M'], ['INTRO', '1']]
+                        .map(([label, value]) => ({ label, value })), footer: ['capture'], confirm: '' },
                 brain_seq: { title: 'NIGHT DRIVE', right: 'PG 1/1', big: 'STEP 3/12', rows: ['SCENE 2  BARS 4 (SONG)', '1 2 [2] 3 4 1 1 2'],
                     sel: -1, detail: 'PAD=ADD K1=MOVE K2=BARS', footer: ['delete'], confirm: '' },
                 brain_cues: { title: 'CUES SCENE 3', right: 'NIGHT DRIVE', rows: ['PC PRO-800 12 B3', 'CC MB 74=90', 'MUTE T3', '[ADD]'], sel: 0,
-                    detail: 'K1 TYPE K2.. DEV PRO-800 PRG 12 BNK 3 LSB --', footer: ['delete'], confirm: '' },
+                    detail: '', lit: 1 << 2,
+                    cells: [['TYPE', 'PC'], ['DEV', 'PRO-800'], ['PRG', '12'], ['BANK', '3'], ['LSB', '--']].map(([label, value]) => ({ label, value })), footer: ['delete'], confirm: '' },
             };
             lastRender = () => renderBrainView({ ...base, list: lists[preset] });
             lastRender(); break;

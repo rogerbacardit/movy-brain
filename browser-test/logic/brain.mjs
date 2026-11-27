@@ -154,15 +154,38 @@ export async function run() {
     E.edScene(ed, eb, 2, true, 0);
     eq('click on [ADD] adds a PC cue', [E.edClick(ed, eb, 0), eb.songs[1].cues[2][0].t].join(), 'true,pc');
     E.edKnob(ed, eb, 2, 5); E.edKnob(ed, eb, 3, 3);
-    eq('cue knobs edit program and bank', [eb.songs[1].cues[2][0].a, eb.songs[1].cues[2][0].b].join(), '5,2');
+    eq('cue knobs edit program and bank (1 detent each)', [eb.songs[1].cues[2][0].a, eb.songs[1].cues[2][0].b].join(), '5,2');
+    E.edKnob(ed, eb, 0, 5);
+    eq('cue type needs 6 detents: 5 do nothing', eb.songs[1].cues[2][0].t, 'pc');
     E.edKnob(ed, eb, 0, 1);
-    eq('knob 1 changes the cue type', eb.songs[1].cues[2][0].t, 'cc');
+    eq('the 6th changes the cue type', eb.songs[1].cues[2][0].t, 'cc');
     eq('cue survives a round trip', M.brainParse(JSON.parse(JSON.stringify(M.brainSerialize(eb)))).songs[1].cues[2].length, 1);
     E.edBack(ed); E.edBack(ed); E.edBack(ed);
     eq('delete a song needs the confirm', [E.edDelete(ed, eb), eb.songs.length, ed.confirm, E.edDelete(ed, eb), eb.songs.length].join(), 'false,2,true,true,1');
     eq('Back at Live is not consumed', [E.edBack(ed), E.edBack(ed)].join(), 'true,false');
     const so = M.newSong('K', [0]);
-    eq('BPM row: below the floor = SET', (E.edKnob({ ...E.edNew(), mode: 'song', row: 5 }, { v: 1, intro: -1, songs: [so] }, 0, 1), so.bpm), 20);
+    const kb = { v: 1, intro: -1, songs: [so] }, ke = { ...E.edNew(), mode: 'song' };
+    const turn = (k, d, now = 0, shift = false) => E.edKnob(ke, kb, k, d, now, shift);
+    eq('BPM knob: up from SET lands on the floor', (turn(5, 1), so.bpm), 20);
+    eq('BPM: 1 per detent', (turn(5, 3), so.bpm), 23);
+    eq('BPM: Shift = 0.1', (turn(5, 2, 0, true), so.bpm), 23.2);
+    eq('BPM: down below the floor = SET', (turn(5, -300), so.bpm), 0);
+    so.bpm = 120;
+    eq('BPM: a fast turn accelerates', (turn(5, 1, 1000), turn(5, 1, 1005), turn(5, 1, 1010), turn(5, 1, 1015), so.bpm), 120 + 1 + 5 + 5 + 5);
+    so.bpm = 120;
+    eq('BPM: a slow turn does not', (turn(5, 1, 5000), turn(5, 1, 5100), turn(5, 1, 5200), so.bpm), 123);
+    eq('song knob 1 = cell 0 does nothing', [turn(0, 9), ke.mode].join(), 'false,song');
+    so.end = 'stop';
+    eq('END needs 6 detents per step', [turn(2, 5), so.end, turn(2, 1), so.end, turn(2, 12), so.end].join(), 'false,stop,true,next,true,stop');
+    eq('END wraps back', (turn(2, -6), so.end), 'transition');
+    so.key = '';
+    eq('KEY: 4 detents per step', [turn(6, 3), so.key, turn(6, 1), so.key].join(), 'false,,true,C');
+    kb.intro = -1;
+    eq('INTRO: 4 detents per step, reversal drops the residue', (turn(7, 3), turn(7, -3), kb.intro, turn(7, 4), kb.intro), 0);
+    eq('BARS: 2 detents per step', (so.bars = 8, turn(1, 1), so.bars, turn(1, 1), so.bars), 9);
+    eq('BRIDGE clamps at the last scene', (turn(4, 4 * 99), so.bridge), 7);
+    eq('a small knob never jumps: 1 step per 4 detents even when fast', (kb.intro = -1, turn(7, 4, 9000), turn(7, 4, 9001), turn(7, 4, 9002), kb.intro), 2);
+    eq('BPM 0.1 survives a round trip', (so.bpm = 124.5, M.brainParse(JSON.parse(JSON.stringify(M.brainSerialize(kb)))).songs[0].bpm), 124.5);
 
     /* ---- devices + cues ---- */
     const devs = D.devicesParse(JSON.stringify({ v: 1, devices: [
