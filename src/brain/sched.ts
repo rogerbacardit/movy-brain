@@ -24,7 +24,7 @@ export const TICKS_PER_BAR = 384;   // mirror of seq-core: 96 PPQN x 16 steps / 
 /* `launch.song` is the song whose section starts (its cues are sent); absent
  * for intro, and for a hold that re-launches the scene already playing. */
 export type BrainAction =
-    | { kind: 'launch'; scene: number; song?: number }
+    | { kind: 'launch'; scene: number; song?: number; fill?: true }
     | { kind: 'bpm'; x100: number }
     | { kind: 'stop' };
 
@@ -51,10 +51,12 @@ export interface Sched {
     lastBar: number;
     /** Setlist: the song armed to start when the current one ends; -1 = none. */
     armed: number;
+    /** Fill: the bar the fill scene plays on (it returns to the section after it); -1 = none. */
+    fillBar: number;
 }
 
 export function schedNew(): Sched {
-    return { phase: 'off', seg: null, queued: null, held: false, skip: false, lastBar: -1, armed: -1 };
+    return { phase: 'off', seg: null, queued: null, held: false, skip: false, lastBar: -1, armed: -1, fillBar: -1 };
 }
 
 const bpmAction = (bpm: number): BrainAction[] =>
@@ -68,7 +70,7 @@ function stepSeg(b: BrainSet, song: number, step: number, startBar: number): Seg
 
 /** Transport (re)started from the top: the intro loops, or the song begins. */
 export function schedPlay(st: Sched, b: BrainSet): BrainAction[] {
-    st.queued = null; st.held = false; st.skip = false; st.lastBar = -1;
+    st.queued = null; st.held = false; st.skip = false; st.lastBar = -1; st.fillBar = -1;
     if (b.songs.length === 0) { st.phase = 'off'; st.seg = null; return []; }
     /* A song picked before Play starts the show; otherwise the intro, or song 1. */
     const first = st.armed >= 0 && st.armed < b.songs.length ? st.armed : 0;
@@ -86,12 +88,12 @@ export function schedPlay(st: Sched, b: BrainSet): BrainAction[] {
 /** Brain switched on (or the transport stopped): wait for Play / Skip. */
 export function schedArm(st: Sched): void {
     st.phase = 'intro'; st.seg = null; st.queued = null;
-    st.held = false; st.skip = false; st.lastBar = -1;
+    st.held = false; st.skip = false; st.lastBar = -1; st.fillBar = -1;
 }
 
 export function schedOff(st: Sched): void {
     st.phase = 'off'; st.seg = null; st.queued = null;
-    st.held = false; st.skip = false; st.lastBar = -1; st.armed = -1;
+    st.held = false; st.skip = false; st.lastBar = -1; st.armed = -1; st.fillBar = -1;
 }
 
 export function schedHold(st: Sched, on: boolean): BrainAction[] {
@@ -115,9 +117,23 @@ export function schedPick(st: Sched, b: BrainSet, song: number, now: boolean): B
         st.armed = st.armed === song ? -1 : song;
         return [];
     }
-    st.armed = song; st.held = false; st.skip = false;
+    st.armed = song; st.held = false; st.skip = false; st.fillBar = -1;
     st.queued = stepSeg(b, song, 0, Math.max(st.lastBar, 0) + 1);
     return [{ kind: 'launch', scene: st.queued.scene, song }];
+}
+
+/** Fill pad: play the song's fill scene for one bar (lands on the next bar line),
+ *  then back to the section. Nothing without a fill, outside a step, during a
+ *  ramp, or while a fill is already in flight. With the next step's launch
+ *  already queued (the last bar), the fill takes that step's first bar. */
+export function schedFill(st: Sched, b: BrainSet): BrainAction[] {
+    const seg = st.seg;
+    if (st.phase !== 'song' || !seg || seg.kind !== 'step' || st.fillBar >= 0) return [];
+    if (st.queued && st.queued.kind !== 'step') return [];
+    const song = b.songs[st.queued ? st.queued.song : seg.song];
+    if (!song || song.fill < 0) return [];
+    st.fillBar = st.lastBar + 1;
+    return [{ kind: 'launch', scene: song.fill, fill: true }];
 }
 
 export function schedSkip(st: Sched): void {
@@ -170,6 +186,18 @@ function advance(st: Sched, b: BrainSet, bar: number, bpmX100: number): BrainAct
 /** A new bar began (`bar` = master tick / TICKS_PER_BAR). `bpmX100` is the
  *  engine's current tempo. Returns what to do now. */
 export function schedBar(st: Sched, b: BrainSet, bar: number, bpmX100: number): BrainAction[] {
+    const out = barCore(st, b, bar, bpmX100);
+    if (st.fillBar < 0 || bar < st.fillBar) return out;
+    /* The fill bar is playing: unless this bar already launches / stops, go
+     * back to the section (a recall, no cues). The fill took one of the
+     * section's bars, so the position and bar count are untouched. */
+    st.fillBar = -1;
+    if (st.phase === 'song' && st.seg && st.seg.kind === 'step' && !out.some((a) => a.kind !== 'bpm'))
+        out.push({ kind: 'launch', scene: st.seg.scene, fill: true });
+    return out;
+}
+
+function barCore(st: Sched, b: BrainSet, bar: number, bpmX100: number): BrainAction[] {
     if (st.phase === 'off' || st.phase === 'ended' || b.songs.length === 0) return [];
     const out: BrainAction[] = [];
     const passed = st.lastBar < 0 ? 0 : Math.max(0, bar - st.lastBar);
@@ -245,6 +273,8 @@ export interface Readout {
     scene: number;       // scene playing, -1 = none
     bars: number;        // length of the segment playing (0 = n/a)
     next: Next;          // what comes after it
+    hasFill: boolean;    // the song has a fill scene
+    filling: boolean;    // a fill is in flight / playing
 }
 
 /** What follows the current segment: for the Live screen's preview. */
@@ -281,5 +311,6 @@ export function schedReadout(st: Sched, b: BrainSet, bar: number): Readout {
         held: st.held, queued: !!st.queued, ramp: !!seg && seg.kind === 'ramp',
         songIdx: song ? (seg ? seg.song : 0) : -1, armed: st.armed, scene: seg ? seg.scene : -1,
         bars: seg ? seg.bars : 0, next: nextOf(st, b),
+        hasFill: !!song && song.fill >= 0, filling: st.fillBar >= 0,
     };
 }

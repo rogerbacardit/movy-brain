@@ -44,14 +44,18 @@ import {
 import {
     type BrainAction, type Readout, TICKS_PER_BAR,
     schedArm, schedBar, schedFix, schedHold, schedNew, schedOff, schedPick, schedPlay, schedRampBpm,
-    schedReadout, schedSkip,
+    schedFill, schedReadout, schedSkip,
 } from './sched.js';
 import {
     type Ed, cueText, edBack, edClick, edDelete, edFix, edJog, edKnob, edNew,
     edScene, edStep,
 } from './edit.js';
-import { type Cell, cueCells, songCells } from './knobs.js';
-import { type Device, DEVICES_PATH, clockWanted, devicesParse, sharedChannels } from './devices.js';
+import { type Cell, cueCells, fillCells, knobsNew, songCells } from './knobs.js';
+import { type Device, DEVICES_PATH, clockWanted, devicesParse, devicesSerialize, sharedChannels } from './devices.js';
+import { type Macro, macroCells, macroMsg, macroText } from './macros.js';
+import { macroTurn } from './macro-knobs.js';
+import { devAdd, devCells, devJog, devKnob, devRemove, devText } from './devedit.js';
+import { PANIC_PADS, panicDue, panicMsgs } from './panic.js';
 import {
     type CueOut, type CueRamp, cueCancel, cueCompile, cueEnqueue, cueFlush, cueQueueNew, cueRampAt,
     msToBoundary,
@@ -59,6 +63,9 @@ import {
 
 const PAD_HOLD = 0;     // bottom-left pad: hold the current scene
 const PAD_SKIP = 1;     // next to it: go to the next step at the next bar
+const PAD_FILL = 2;     // one bar of the song's fill scene, then back to the section
+const MACRO_SHOW_MS = 1500;
+const DEV_SAVE_MS = 400;
 const RAMP_STEP_X100 = 10;   // resend the ramp tempo every 0.1 BPM
 
 let brain: BrainSet = emptyBrain();
@@ -69,14 +76,38 @@ let awaitReset = false;      // a start just happened: ignore the old tick until
 let lastBar = -1;
 let lastRamp = -1;
 const ed: Ed = edNew();
-let devices: Device[] = [];
+const devices: Device[] = [];       // mutated in place (the devices page edits it)
 const cueQ = cueQueueNew();
 let cueRamp: CueRamp | null = null;
 let lastCueRamp = -1;
+const macroAcc = knobsNew();
+const macroPend: (Macro | null)[] = new Array(8).fill(null);   // sent once per tick
+let macroShow = '', macroShowAt = 0;
+const padDown = new Map<number, number>();
+let panicFired = false;
+let devDirtyAt = 0;                  // when the devices page last changed something (0 = clean)
 
 /** devices.json, read when Brain switches on (a hand edit shows on the next entry). */
 function loadDevices(): void {
-    try { devices = devicesParse(platform.readFile(DEVICES_PATH)); } catch { devices = []; }
+    devices.length = 0;
+    try { devices.push(...devicesParse(platform.readFile(DEVICES_PATH))); } catch { /* none */ }
+}
+
+/** The devices page changed something: save devices.json shortly, apply the clock choice. */
+function devFlush(force: boolean): void {
+    if (devDirtyAt === 0 || (!force && Date.now() - devDirtyAt < DEV_SAVE_MS)) return;
+    devDirtyAt = 0;
+    platform.writeFile(DEVICES_PATH, devicesSerialize(devices));
+    if (enabled) seqCmd('clockout ' + (clockWanted(devices) ? 1 : 0));
+}
+
+/** Everything quiet: All Notes / Sound Off on every channel, Stop, back to waiting. */
+function panic(): void {
+    for (const m of panicMsgs()) platform.externalSend(m);
+    seqCmd('stop'); seqState.playing = false;
+    schedArm(st); cueCancel(cueQ); cueRamp = null;
+    seqToast('PANIC');
+    appState.dirty = true;
 }
 
 /* ---- the Set's data ------------------------------------------------------ */
@@ -150,7 +181,7 @@ function run(actions: BrainAction[], boundary: number): void {
     }
     /* A new launch replaces whatever was in flight, cues included: the ones
      * not yet sent are the old launch's, and a recalled launch has none. */
-    if (actions.some((a) => a.kind === 'launch')) cueCancel(cueQ);
+    if (actions.some((a) => a.kind === 'launch' && !a.fill)) cueCancel(cueQ);
     for (const a of actions) {
         if (a.kind === 'launch') {
             seqCmd('scene ' + a.scene);
@@ -190,6 +221,13 @@ export function brainPlay(): boolean {
 export function brainTick(): void {
     if (!enabled) return;
     cueFlush(cueQ, Date.now(), cueSink);
+    devFlush(false);
+    for (let k = 0; k < 8; k++) {
+        const m = macroPend[k];
+        if (m) { macroPend[k] = null; platform.externalSend(macroMsg(m, devices)); }
+    }
+    if (!panicFired && panicDue(padDown, Date.now())) { panicFired = true; panic(); }
+    if (macroShow && Date.now() - macroShowAt > MACRO_SHOW_MS) { macroShow = ''; appState.dirty = true; }
     const playing = seqState.playing;
     if (playing !== wasPlaying) {
         wasPlaying = playing;
@@ -251,8 +289,10 @@ function changed(): void {
 /** A pad press on the Live screen. Always consumed. */
 export function brainPad(padNote: number, padMin: number, shift = false): void {
     const i = padNote - padMin;
+    padDown.set(i, Date.now());
     if (i === PAD_HOLD) run(schedHold(st, !st.held), nextBarAt());
     else if (i === PAD_SKIP) schedSkip(st);
+    else if (i === PAD_FILL) run(schedFill(st, brain), nextBarAt());
     else if (i >= SCENE_PAD0 && i < SCENE_PAD0 + SCENES) {
         if (edScene(ed, brain, i - SCENE_PAD0, shift, liveSong())) changed();
     } else if (i >= SONG_PAD0 && i - SONG_PAD0 < brain.songs.length) {
@@ -263,16 +303,41 @@ export function brainPad(padNote: number, padMin: number, shift = false): void {
     appState.dirty = true;
 }
 
+/** A pad released (the panic combo needs both held). */
+export function brainPadUp(padNote: number, padMin: number): void {
+    padDown.delete(padNote - padMin);
+    if (!PANIC_PADS.some((p) => padDown.has(p))) panicFired = false;
+}
+
 /** A step button (no Shift) on the Live screen. */
 export function brainStep(button: number): void {
     edStep(ed, brain, button);
     appState.dirty = true;
 }
 
-export function brainJog(delta: number): void { edJog(ed, brain, delta); appState.dirty = true; }
+export function brainJog(delta: number): void {
+    if (ed.mode === 'devices') ed.dev = devJog(ed.dev, devices, delta);
+    else edJog(ed, brain, delta);
+    appState.dirty = true;
+}
+
+/** Live: knob `k` turns its macro (a CC to its device), values saved with the song. */
+function liveMacro(k: number, delta: number): void {
+    const song = brain.songs[liveSong()];
+    const m = song && k >= 0 && k < 8 ? macroTurn(macroAcc[k], song.macros[k], delta, Date.now()) : null;
+    if (!song || !m) return;
+    song.macros[k] = m;
+    macroPend[k] = m;
+    macroShow = 'K' + (k + 1) + ' ' + macroText(m, devices); macroShowAt = Date.now();
+    markUiStateDirty();
+}
 
 export function brainKnob(k: number, delta: number, shift = false): void {
-    if (edKnob(ed, brain, k, delta, Date.now(), shift)) changed();
+    if (ed.mode === 'live') liveMacro(k, delta);
+    else if (ed.mode === 'devices') {
+        ed.hot = k; ed.hotAt = Date.now();
+        if (devKnob(ed.acc[k], devices, ed.dev, k, delta, Date.now())) devDirtyAt = Date.now();
+    } else    if (edKnob(ed, brain, k, delta, Date.now(), shift)) changed();
     appState.dirty = true;
 }
 
@@ -285,6 +350,7 @@ export function brainKnobTouch(k: number, down: boolean): void {
 
 /** Back: one level up the editor. False at Live — the caller closes the screen. */
 export function brainBack(): boolean {
+    if (ed.mode === 'devices') devFlush(true);
     const used = edBack(ed);
     if (used) appState.dirty = true;
     return used;
@@ -301,13 +367,22 @@ function deleteNow(): void {
 }
 
 export function brainClick(): void {
-    if (ed.mode === 'songs' && ed.confirm) deleteNow();
+    if (ed.mode === 'devices') { ed.dev = devAdd(devices, ed.dev); devDirtyAt = Date.now(); }
+    else if (ed.mode === 'songs' && ed.confirm) deleteNow();
     else if (edClick(ed, brain, liveSong())) changed();
     appState.dirty = true;
 }
 
 function rename(idx: number): void {
     const song = brain.songs[idx];
+    const dev = ed.mode === 'devices' ? devices[idx] : undefined;
+    if (dev) {
+        const te = textEntry();
+        if (te) te.openTextEntry({ title: '', initialText: dev.name,
+            onConfirm: (text: string) => { const n = text.trim().slice(0, 12); if (n) { dev.name = n; devDirtyAt = Date.now(); } appState.dirty = true; },
+            onCancel: () => { appState.dirty = true; } });
+        return;
+    }
     if (!song) return;
     const te = textEntry();
     if (!te) { seqToast('RENAME NEEDS NEWER SCHWUNG'); return; }
@@ -321,7 +396,9 @@ function rename(idx: number): void {
 
 /** Capture = rename, Delete = delete, on the song (list / settings) or the step / cue. */
 export function brainButton(b: 'capture' | 'delete'): void {
-    if (b === 'delete') deleteNow();
+    if (b === 'delete' && ed.mode === 'devices') { ed.dev = devRemove(devices, ed.dev); devDirtyAt = Date.now(); }
+    else if (b === 'delete') deleteNow();
+    else if (ed.mode === 'devices') rename(ed.dev);
     else if (ed.mode === 'songs') rename(ed.list);
     else if (ed.mode === 'song') rename(ed.song);
     appState.dirty = true;
@@ -335,6 +412,7 @@ const SCENE_DIM = [85, 99, 69, 109];    // the dim track colours, one per scene 
 export function brainPadColor(i: number): number {
     if (i === PAD_HOLD) return st.held ? C_REC_RED : C_DARKGREY;
     if (i === PAD_SKIP) return st.skip || st.queued ? C_GREEN : C_WHITE;
+    if (i === PAD_FILL) return !brain.songs[liveSong()] || brain.songs[liveSong()].fill < 0 ? C_BLACK : st.fillBar >= 0 ? C_GREEN : SCENE_DIM[2];
     const r = schedReadout(st, brain, Math.max(lastBar, 0));
     if (i >= SCENE_PAD0 && i < SCENE_PAD0 + SCENES) {
         const sc = i - SCENE_PAD0;
@@ -393,6 +471,7 @@ export interface BrainVM extends Readout {
     nextText: string;            // name of the next song, for the preview
     armedName: string;           // the song armed to follow, '' = none
     warn: string;                // optional: devices sharing a MIDI channel
+    macroText: string;           // last macro turned ("K3 PRO-800 CC74=90"), '' after a moment
 }
 
 function listVM(): ListVM | null {
@@ -403,16 +482,26 @@ function listVM(): ListVM | null {
         const rows = brain.songs.map((s, i) => (i + 1) + ' ' + s.name
             + (r.armed === i ? ' NEXT' : r.songIdx === i && st.phase === 'song' ? ' >' : ''));
         if (brain.songs.length < 8) rows.push('[NEW]');
+        rows.push('[DEVICES]');
         const del = ed.confirm ? brain.songs[ed.list] : undefined;
         return { title: 'SONGS', right: brain.songs.length + '/8', rows, sel: ed.list,
             detail: 'PADS 25-32 = ARM', footer: ['capture', 'delete'],
             confirm: del ? 'DELETE ' + del.name + '?' : '' };
     }
+    if (ed.mode === 'devices') {
+        const dv = devices[ed.dev];
+        const rows = devices.map(devText);
+        if (devices.length < 16) rows.push('[ADD]');
+        return { title: 'DEVICES', right: devices.length + '/16', rows, sel: ed.dev, lit,
+            cells: dv ? devCells(dv) : undefined, detail: dv ? '' : 'CLICK = ADD DEVICE',
+            footer: ['capture', 'delete'], confirm: '' };
+    }
     if (!song) return null;
     if (ed.mode === 'song') {
-        return { title: song.name, right: (ed.song + 1) + '/' + brain.songs.length,
-            rows: [], cells: songCells(brain, song), lit, sel: -1,
-            detail: 'CLICK=ORDER', footer: ['capture'], confirm: '' };
+        return { title: song.name, right: (ed.song + 1) + '/' + brain.songs.length + ' P' + (ed.page + 1),
+            rows: [], lit, sel: -1, footer: ['capture'], confirm: '',
+            cells: ed.page === 1 ? fillCells(song) : ed.page === 2 ? macroCells(song.macros, devices) : songCells(brain, song),
+            detail: ed.page === 0 ? 'CLICK=ORDER' : 'JOG=PAGE' };
     }
     if (ed.mode === 'seq') {
         const n = song.order.length, i = ed.cur;
@@ -453,5 +542,5 @@ export function buildBrainVM(): BrainVM {
     return { ...schedReadout(st, brain, Math.max(lastBar, 0)),
         bpm: seqState.bpmX100 / 100, playing: seqState.playing, enabled, scenes: SCENES,
         list: listVM(), nextText: nextSongText(), armedName: brain.songs[st.armed]?.name ?? '',
-        warn: shared.length ? 'SHARED CH ' + shared.join(',') : '' };
+        warn: shared.length ? 'SHARED CH ' + shared.join(',') : '', macroText: macroShow };
 }

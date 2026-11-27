@@ -22,7 +22,7 @@ import { recToggle } from '../undo/rec-pass.js';
 import { loopHeld, loopWheel } from './loop-mode.js';
 import { momentaryGesture } from './momentary.js';
 import { sessionPad } from './session.js';
-import { brainLiveActive, brainPad, brainPlay, brainStep } from '../brain/live.js';
+import { brainLiveActive, brainPad, brainPadUp, brainPlay, brainStep } from '../brain/live.js';
 import { requestLoopWindowAdopt, seqState } from './state.js';
 import { anyStepHeld, editNudge, editTranspose, editVelocity } from './step-edit.js';
 import { stepRecArrow, stepRecDown, stepRecEnd, stepRecUp } from './step-rec.js';
@@ -57,6 +57,7 @@ export function seqHandleMidi(data: number[], shiftHeld: boolean): boolean {
     if (!padsPlayNotes()
         && (statusType === 0x90 || statusType === 0x80)
         && d1 >= PAD_MIN && d1 <= PAD_MAX) {
+        if (brainLiveActive() && (statusType === 0x80 || d2 === 0)) { brainPadUp(d1, PAD_MIN); return true; }
         if (statusType === 0x90 && d2 > 0) {
             if (brainLiveActive()) { brainPad(d1, PAD_MIN, shiftHeld); return true; }
             momentaryGesture(); // launching a clip while Session is held = temporary peek

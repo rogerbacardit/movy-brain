@@ -237,4 +237,71 @@ export async function run() {
     eq('Fix clamps a step past the new end', (st.seg.step = 9, S.schedFix(st, b), st.seg.step), 1);
     eq('launch actions carry their song', S.schedPlay(S.schedNew(), b)[0].song, 0);
     eq('readout: next scene / end of set', [S.schedReadout(started(b), b, 0).next.kind, (() => { const t = started(b); t.armed = -1; t.seg.step = 1; return S.schedReadout(t, b, 0).next.kind; })()].join(), 'scene,end');
+
+    /* ---- Fase C: fill ---- */
+    const fb = () => ({ v: 1, intro: -1, songs: [{ ...M.newSong('F', [0, 1, 2]), bars: 4, fill: 5 }] });
+    b = fb(); st = started(b);
+    eq('fill pad launches the fill scene (flagged: no cue cancel)', (drive(st, b, 0, 0), S.schedFill(st, b).map((a) => a.scene + ':' + a.fill).join()), '5:true');
+    eq('a fill in flight ignores a second press', S.schedFill(st, b).length, 0);
+    eq('fill returns to the section the bar after (recall of scene 0)', drive(st, b, 1, 1), '1:L0');
+    eq('and the section keeps its bar count: advance still lands on bar 4', drive(st, b, 2, 4), '3:L1');
+    b = fb(); b.songs[0].fill = -1; st = started(b); drive(st, b, 0, 0);
+    eq('no fill scene: pad does nothing', S.schedFill(st, b).length, 0);
+    b = fb(); st = started(b); drive(st, b, 0, 2);
+    S.schedFill(st, b);
+    eq('fill bar is the last bar of the step: the advance launch wins, no recall', drive(st, b, 3, 3), '3:L1');
+    b = fb(); st = started(b); drive(st, b, 0, 3);   // 3:L1 queued
+    eq('fill with the next step queued takes its first bar', S.schedFill(st, b).map((a) => a.scene).join(), '5');
+    eq('then returns to the new section', drive(st, b, 4, 4), '4:L1');
+    b = fb(); st = started(b); drive(st, b, 0, 0); S.schedFill(st, b); S.schedHold(st, true);
+    eq('hold + fill: returns and holds the countdown', (drive(st, b, 1, 5), S.schedReadout(st, b, 5).remaining), 4);
+    eq('readout flags', (() => { const t = started(fb()); const r = S.schedReadout(t, fb(), 0); return r.hasFill + ',' + r.filling; })(), 'true,false');
+    eq('fill round trips; garbage clamps', M.brainParse(M.brainSerialize(fb())).songs[0].fill + ',' + M.brainParse({ v: 1, songs: [{ order: [0], fill: 99 }] }).songs[0].fill, '5,7');
+
+    /* ---- Fase C: macros ---- */
+    const MA = await import('../../dist/esm/brain/macros.js');
+    const MK = await import('../../dist/esm/brain/macro-knobs.js');
+    const KN = await import('../../dist/esm/brain/knobs.js');
+    const mdevs = [{ name: 'PRO-800', channel: 4, clockOut: true, leadMs: 0, acceptsPc: true }];
+    eq('macros default: 8, all unassigned', MA.macrosNorm(null).map((m) => m.cc).join(), '-1,-1,-1,-1,-1,-1,-1,-1');
+    eq('macros survive save / load with their values', (() => {
+        const o = M.newSong('M', [0]); o.macros[2] = { dev: 0, cc: 74, val: 90 };
+        return JSON.stringify(M.brainParse(JSON.parse(JSON.stringify(M.brainSerialize({ v: 1, intro: -1, songs: [o] })))).songs[0].macros[2]);
+    })(), '{"dev":0,"cc":74,"val":90}');
+    eq('wild macro values clamp', JSON.stringify(MA.macroNorm({ dev: 99, cc: 500, val: -4 })), '{"dev":15,"cc":127,"val":0}');
+    eq('macro packet = CC on the device channel', MA.macroMsg({ dev: 0, cc: 74, val: 90 }, mdevs).join(), '11,179,74,90');
+    const acc = KN.knobsNew();
+    eq('unassigned macro does nothing', MK.macroTurn(acc[0], { dev: 0, cc: -1, val: 0 }, 3, 100), null);
+    eq('assigned macro turns its value', MK.macroTurn(acc[1], { dev: 0, cc: 74, val: 10 }, 1, 100).val, 11);
+    eq('value clamps at 127', MK.macroTurn(acc[2], { dev: 0, cc: 74, val: 127 }, 1, 100), null);
+    eq('assign: turn picks the CC, Shift the device', [MK.macroAssign(acc[3], { dev: 0, cc: -1, val: 0 }, 1, 100, false).cc,
+        MK.macroAssign(acc[4], { dev: 0, cc: 5, val: 0 }, 4, 100, true).dev].join(), '0,1');
+    eq('macro cell shows device + CC, or the knob number when free', MA.macroCells([{ dev: 0, cc: 74, val: 0 }, { dev: 0, cc: -1, val: 0 }], mdevs).map((c) => c.label + '/' + c.value).join(), 'PRO-800/CC74,K2/--');
+
+    /* ---- Fase C: devices page, clock, panic ---- */
+    const DV = await import('../../dist/esm/brain/devices.js');
+    const DE = await import('../../dist/esm/brain/devedit.js');
+    const P = await import('../../dist/esm/brain/panic.js');
+    const dl = [];
+    eq('click on [ADD] makes a device on the next channel', (DE.devAdd(dl, 0), dl[0].name + '/' + dl[0].channel), 'DEV 1/1');
+    const ka = KN.knobsNew();
+    DE.devKnob(ka[0], dl, 0, 0, 8, 100);
+    eq('knob 1 = channel (4 detents per step)', dl[0].channel, 3);
+    DE.devKnob(ka[1], dl, 0, 1, 4, 100);
+    eq('knob 2 = clock_out', dl[0].clockOut, true);
+    DE.devKnob(ka[2], dl, 0, 2, 3, 100);
+    eq('knob 3 = lead_ms in steps of 5', dl[0].leadMs, 15);
+    DE.devKnob(ka[3], dl, 0, 3, -4, 100);
+    eq('knob 4 = accepts_pc', dl[0].acceptsPc, false);
+    eq('edits survive devices.json round trip', JSON.stringify(DV.devicesParse(DV.devicesSerialize(dl))), JSON.stringify(dl));
+    eq('delete removes the device', (DE.devRemove(dl, 0), dl.length), 0);
+    eq('clock: no devices.json = on', DV.clockWanted([]), true);
+    eq('clock: every device clock_out=false disables it entirely', DV.clockWanted([{ ...dl[0], clockOut: false }, { name: 'B', channel: 2, clockOut: false, leadMs: 0, acceptsPc: true }]), false);
+    eq('clock: one wanting it turns the single USB bus on', DV.clockWanted([{ name: 'B', channel: 2, clockOut: true, leadMs: 0, acceptsPc: true }]), true);
+    const msgs = P.panicMsgs();
+    eq('panic = notes off + sound off on 16 channels, then Stop', [msgs.length, msgs[0].join(), msgs[msgs.length - 1].join()].join('|'), '33|11,176,123,0|15,252,0,0');
+    const dn = new Map([[14, 1000]]);
+    eq('panic needs both pads', P.panicDue(dn, 2000), false);
+    dn.set(15, 1100);
+    eq('not before 500 ms of both held', [P.panicDue(dn, 1599), P.panicDue(dn, 1600)].join(), 'false,true');
 }

@@ -17,10 +17,14 @@ import {
     cueAdd, cueDefault, cueRemove, songInsertStep, songMoveStep, songRemoveStep, songStepBarsAdd,
 } from './model.js';
 import { type Device, deviceAt } from './devices.js';
-import { type KnobAcc, cueKnob, knobsNew, songKnob } from './knobs.js';
+import { type KnobAcc, cueKnob, fillKnob, knobsNew, songKnob } from './knobs.js';
+import { macroAssign } from './macro-knobs.js';
 export { CUE_FIELDS } from './knobs.js';
 
-export type Mode = 'live' | 'songs' | 'song' | 'seq' | 'cues';
+export type Mode = 'live' | 'songs' | 'song' | 'seq' | 'cues' | 'devices';
+
+/** Pages of a song's settings (jog turn): 0 = settings, 1 = fill, 2 = knob macros. */
+export const SONG_PAGES = 3;
 
 export interface Ed {
     mode: Mode;
@@ -36,19 +40,23 @@ export interface Ed {
     scene: number;      // cues: scene being edited
     cue: number;        // cues: cursor (== cues.length is the [ADD] row)
     confirm: boolean;   // songs: delete armed
+    page: number;       // song: settings page (SONG_PAGES)
+    dev: number;        // devices: cursor (== devices.length is the [ADD] row; live.ts moves it)
 }
 
 export function edNew(): Ed {
-    return { mode: 'live', from: 'live', list: 0, song: 0, acc: knobsNew(), held: 0, hot: -1, hotAt: 0, cur: 0, scene: 0, cue: 0, confirm: false };
+    return { mode: 'live', from: 'live', list: 0, song: 0, acc: knobsNew(), held: 0, hot: -1, hotAt: 0, cur: 0, scene: 0, cue: 0, confirm: false, page: 0, dev: 0 };
 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
+/** Last row of the song list: songs, [NEW] while there is room, [DEVICES]. */
+export const listMax = (b: BrainSet): number => (b.songs.length >= MAX_SONGS ? b.songs.length : b.songs.length + 1);
 const songOf = (ed: Ed, b: BrainSet): BrainSong | null => b.songs[ed.song] ?? null;
 
 /** Keep every cursor on something that exists (after a delete, a load). */
 export function edFix(ed: Ed, b: BrainSet): void {
     ed.song = clamp(ed.song, 0, Math.max(0, b.songs.length - 1));
-    ed.list = clamp(ed.list, 0, b.songs.length >= MAX_SONGS ? b.songs.length - 1 : b.songs.length);
+    ed.list = clamp(ed.list, 0, listMax(b));
     const s = songOf(ed, b);
     if (!s) { if (ed.mode !== 'live' && ed.mode !== 'songs') ed.mode = 'songs'; return; }
     ed.cur = clamp(ed.cur, 0, s.order.length - 1);
@@ -60,8 +68,9 @@ export function edJog(ed: Ed, b: BrainSet, delta: number): void {
     const s = songOf(ed, b);
     if (ed.mode === 'songs') {
         ed.confirm = false;
-        ed.list = clamp(ed.list + delta, 0, b.songs.length >= MAX_SONGS ? b.songs.length - 1 : b.songs.length);
-    } else if (ed.mode === 'seq' && s) ed.cur = clamp(ed.cur + delta, 0, s.order.length - 1);
+        ed.list = clamp(ed.list + delta, 0, listMax(b));
+    } else if (ed.mode === 'song') ed.page = clamp(ed.page + Math.sign(delta), 0, SONG_PAGES - 1);
+    else if (ed.mode === 'seq' && s) ed.cur = clamp(ed.cur + delta, 0, s.order.length - 1);
     else if (ed.mode === 'cues' && s) {
         const n = s.cues[ed.scene].length;
         ed.cue = clamp(ed.cue + delta, 0, n >= MAX_CUES ? n - 1 : n);
@@ -78,16 +87,17 @@ export function edClick(ed: Ed, b: BrainSet, liveSong: number): boolean {
     }
     if (ed.mode === 'songs') {
         if (ed.confirm) return edDelete(ed, b);
+        if (ed.list === listMax(b)) { ed.mode = 'devices'; ed.dev = 0; return false; }
         let changed = false;
         if (ed.list >= b.songs.length) {
             const n = brainAddSong(b);
             if (n < 0) return false;
             ed.list = n; changed = true;
         }
-        ed.song = ed.list; ed.mode = 'song';
+        ed.song = ed.list; ed.mode = 'song'; ed.page = 0;
         return changed;
     }
-    if (ed.mode === 'song') { ed.mode = 'seq'; ed.cur = 0; return false; }
+    if (ed.mode === 'song') { if (ed.page === 0) { ed.mode = 'seq'; ed.cur = 0; } return false; }
     if (ed.mode === 'cues') {
         const s = songOf(ed, b);
         if (s && ed.cue >= s.cues[ed.scene].length && cueAdd(s, ed.scene, cueDefault('pc'))) return true;
@@ -99,7 +109,7 @@ export function edClick(ed: Ed, b: BrainSet, liveSong: number): boolean {
 export function edBack(ed: Ed): boolean {
     if (ed.confirm) { ed.confirm = false; return true; }
     if (ed.mode === 'live') return false;
-    ed.mode = ed.mode === 'cues' ? ed.from : ed.mode === 'seq' ? 'song' : ed.mode === 'song' ? 'songs' : 'live';
+    ed.mode = ed.mode === 'cues' ? ed.from : ed.mode === 'seq' ? 'song' : ed.mode === 'song' || ed.mode === 'devices' ? 'songs' : 'live';
     return true;
 }
 
@@ -159,7 +169,15 @@ export function edKnob(ed: Ed, b: BrainSet, k: number, delta: number, now = 0, s
     const s = songOf(ed, b);
     if (!s) return false;
     if (k >= 0 && k < 8 && (ed.mode === 'song' || ed.mode === 'cues')) { ed.hot = k; ed.hotAt = now; }
-    if (ed.mode === 'song') return songKnob(ed.acc[k], b, s, k, delta, now, shift);
+    if (ed.mode === 'song') {
+        if (ed.page === 1) return k === 0 && fillKnob(ed.acc[k], s, delta, now);
+        if (ed.page === 2) {
+            const m = macroAssign(ed.acc[k], s.macros[k], delta, now, shift);
+            if (m) s.macros[k] = m;
+            return !!m;
+        }
+        return songKnob(ed.acc[k], b, s, k, delta, now, shift);
+    }
     if (ed.mode === 'seq') {
         if (k === 0) {                       // move the step along the order
             let moved = false;

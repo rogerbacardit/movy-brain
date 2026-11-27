@@ -37,6 +37,7 @@ const PRESETS = [
     'session_preparing', 'session_failed', 'session_failed_mismatch', 'versions_empty',
     'versions_list', 'versions_confirm', 'sets_list', 'sets_long_names', 'sets_confirm',
     'brain_live', 'brain_live_armed', 'brain_live_intro', 'brain_songs', 'brain_song_edit', 'brain_seq', 'brain_cues',
+    'brain_live_fill', 'brain_fill_page', 'brain_macros', 'brain_devices',
     'chain_synth', 'chain_empty', 'chain_jog_toast', 'knobs_jog_toast', 'chain_t2',
     'chain_t4', 'lfo_chain', 'mix_page_chain', 'master_send_slot', 'master_send_empty',
     'lfo_master_chain', 'lfo_assign_toast', 'file_browse',
@@ -98,6 +99,7 @@ const BASE = {
     page_chrome_held: 'switches', page_chrome_flip: 'switches', page_chrome_file: 'wav_sample',
     brain_live: 'test8', brain_live_armed: 'test8', brain_live_intro: 'test8', brain_songs: 'test8',
     brain_song_edit: 'test8', brain_seq: 'test8', brain_cues: 'test8',
+    brain_live_fill: 'test8', brain_fill_page: 'test8', brain_macros: 'test8', brain_devices: 'test8',
     step_indicator: 'test8',
     step_piano_triad: 'test8', step_piano_adjacent: 'test8', step_piano_wide: 'test8',
     step_piano_spread: 'test8', step_piano_empty: 'test8',
@@ -441,17 +443,19 @@ function applyView(preset) {
          * source, the open Set's dot at the end, the icon footer. */
         /* Brain: the Live screen (big song name, BPM / KEY / end tags, step
          * progress, next preview, status pills) and the editor pages. */
-        case 'brain_live': case 'brain_live_armed': case 'brain_live_intro': {
+        case 'brain_live': case 'brain_live_armed': case 'brain_live_intro': case 'brain_live_fill': {
             const song = { ...BM.newSong('NIGHT DRIVE', [0, 1, 1, 2]), key: 'F#m', end: 'transition', transitionBars: 4, bars: 8 };
             const armed = preset === 'brain_live_armed', intro = preset === 'brain_live_intro';
             const vm = { phase: intro ? 'intro' : 'song', song, step: intro ? 0 : 2, total: 4, remaining: 3, held: armed,
                 queued: false, ramp: false, songIdx: 0, armed: armed ? 1 : -1, scene: intro ? 5 : 1, bars: 8,
                 next: intro ? { kind: 'none' } : { kind: 'scene', scene: 1 }, bpm: 124, playing: true, enabled: true,
-                scenes: 8, list: null, nextText: intro ? 'NIGHT DRIVE' : 'SONG 2', armedName: armed ? 'SONG 2' : '', warn: '' };
+                scenes: 8, list: null, nextText: intro ? 'NIGHT DRIVE' : 'SONG 2', armedName: armed ? 'SONG 2' : '', warn: '',
+                ...(preset === 'brain_live_fill' ? { hasFill: true, filling: true, macroText: 'K3 PRO-800 CC74=90' } : {}) };
             lastRender = () => renderBrainView(vm);
             lastRender(); break;
         }
-        case 'brain_songs': case 'brain_song_edit': case 'brain_seq': case 'brain_cues': {
+        case 'brain_songs': case 'brain_song_edit': case 'brain_seq': case 'brain_cues':
+        case 'brain_fill_page': case 'brain_macros': case 'brain_devices': {
             const base = { phase: 'song', song: null, step: 0, total: 0, remaining: 0, held: false, queued: false, ramp: false,
                 songIdx: 0, armed: -1, scene: -1, bars: 0, next: { kind: 'none' }, bpm: 120, playing: false, enabled: true,
                 scenes: 8, nextText: '', armedName: '', warn: '' };
@@ -466,6 +470,14 @@ function applyView(preset) {
                 brain_cues: { title: 'CUES SCENE 3', right: 'NIGHT DRIVE', rows: ['PC PRO-800 12 B3', 'CC MB 74=90', 'MUTE T3', '[ADD]'], sel: 0,
                     detail: '', lit: 1 << 2,
                     cells: [['TYPE', 'PC'], ['DEV', 'PRO-800'], ['PRG', '12'], ['BANK', '3'], ['LSB', '--']].map(([label, value]) => ({ label, value })), footer: ['delete'], confirm: '' },
+                brain_fill_page: { title: 'NIGHT DRIVE', right: '1/3 P2', rows: [], sel: -1, lit: 1, detail: 'JOG=PAGE',
+                    cells: [{ label: 'FILL', value: '8' }], footer: ['capture'], confirm: '' },
+                brain_macros: { title: 'NIGHT DRIVE', right: '1/3 P3', rows: [], sel: -1, lit: 1 << 1, detail: 'JOG=PAGE',
+                    cells: [['PRO-800', 'CC74'], ['PRO-800', 'CC71'], ['MB', 'CC1'], ['K4', '--'], ['K5', '--'], ['K6', '--'], ['K7', '--'], ['K8', '--']]
+                        .map(([label, value]) => ({ label, value })), footer: ['capture'], confirm: '' },
+                brain_devices: { title: 'DEVICES', right: '3/16', rows: ['PRO-800 CH4 CLK', 'MB CH5', 'BASS CH5', '[ADD]'], sel: 0, lit: 1 << 2, detail: '',
+                    cells: [['CH', '4'], ['CLOCK', 'ON'], ['LEAD ms', '35'], ['PC', 'YES']].map(([label, value]) => ({ label, value })),
+                    footer: ['capture', 'delete'], confirm: '' },
             };
             lastRender = () => renderBrainView({ ...base, list: lists[preset] });
             lastRender(); break;

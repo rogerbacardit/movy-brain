@@ -69,6 +69,16 @@ export function songKnob(a: KnobAcc, b: BrainSet, s: BrainSong, k: number, delta
     return true;
 }
 
+/** Fill page, knob 1: the fill scene (-1 = none). */
+export function fillKnob(a: KnobAcc, s: BrainSong, delta: number, now: number): boolean {
+    const n = knobSteps(a, delta, now, 3, 0);
+    if (!n) return false;
+    const v = clamp(s.fill + n, -1, SCENES - 1);
+    if (v === s.fill) return false;
+    s.fill = v;
+    return true;
+}
+
 export interface Cell { label: string; value: string }
 const sceneName = (n: number): string => (n < 0 ? 'OFF' : String(n + 1));
 
@@ -83,6 +93,9 @@ export function songCells(b: BrainSet, s: BrainSong): Cell[] {
         { label: 'INTRO', value: sceneName(b.intro) },
     ];
 }
+
+/** The fill page: one cell. */
+export const fillCells = (s: BrainSong): Cell[] => [{ label: 'FILL', value: sceneName(s.fill) }];
 
 /** Which Cue field each of knobs 2.. edits, per kind. */
 export const CUE_FIELDS: Record<CueKind, ('dev' | 'a' | 'b' | 'c')[]> = {

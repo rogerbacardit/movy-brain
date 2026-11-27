@@ -91,13 +91,14 @@ function renderLive(vm: BrainVM): void {
     fontPrint(W - fontWidth(left) - 2, y4 + 1, left, 1);
     const e = vm.song ? endTag(vm) : '';
     fontPrint(W - fontWidth(e) - 2, 49, e, 1);
-    fontPrint(2, 49, trunc(nextLine(vm), W - 8 - fontWidth(e)), 1);
+    fontPrint(2, 49, trunc(vm.macroText || nextLine(vm), W - 8 - fontWidth(e)), 1);
     /* Footer: pills; inverted = active. */
     const FY = FOOTER_Y - 2;                       /* 9px pills end on the last row */
     fill_rect(0, FY, W, 9, 0);
     let fx = tag(1, FY, '1 HOLD', vm.held) + 3;
     fx = tag(fx, FY, '2 SKIP', vm.queued) + 3;
-    if (vm.armedName) tag(fx, FY, 'ARM ' + trunc(vm.armedName, 40), true);
+    if (vm.hasFill) fx = tag(fx, FY, '3 FILL', vm.filling) + 3;
+    if (vm.armedName) tag(fx, FY, 'ARM ' + trunc(vm.armedName, W - fx - 22), true);
     else if (vm.warn) fontPrint(fx, FY + 2, vm.warn, 1);
 }
 

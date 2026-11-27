@@ -12,6 +12,8 @@
  * half-read. Everything the parser returns is clamped, so the scheduler never
  * has to re-validate. */
 
+import { type Macro, macrosNorm } from './macros.js';
+
 export const BRAIN_VERSION = 1;
 export const SCENES = 8;          // clip slots per track = scenes
 export const MAX_SONGS = 8;
@@ -63,6 +65,10 @@ export interface BrainSong {
     key: string;
     /** Cues per scene (0-7), sent when that section starts. Always SCENES long. */
     cues: Cue[][];
+    /** Scene (0-7) the Fill pad plays for one bar; -1 = no fill. */
+    fill: number;
+    /** Live knobs 1-8: CC destination + last value. Always MACROS long. */
+    macros: Macro[];
 }
 
 export interface BrainSet {
@@ -84,7 +90,7 @@ export function newSong(name: string, order: number[]): BrainSong {
     return {
         name, order: order.slice(0, MAX_ORDER), bars: DEF_BARS, stepBars: [],
         end: 'stop', transitionBars: DEF_TRANSITION_BARS, bridge: -1, bpm: 0, key: '',
-        cues: emptyCues(),
+        cues: emptyCues(), fill: -1, macros: macrosNorm(null),
     };
 }
 
@@ -158,13 +164,15 @@ function parseSong(o: any, i: number): BrainSong | null {
         bpm: bpm > 0 && bpm < BPM_MIN ? BPM_MIN : bpm,
         key: typeof o.key === 'string' && KEYS.includes(o.key) ? o.key : '',
         cues,
+        fill: clampInt(o.fill, -1, SCENES - 1, -1),
+        macros: macrosNorm(o.macros),
     };
 }
 
 /** The JSON-ready form (what ui-state.ts stores). */
 export function brainSerialize(b: BrainSet): BrainSet {
     return { v: BRAIN_VERSION, intro: b.intro, songs: b.songs.map((s) => ({ ...s, order: s.order.slice(), stepBars: s.stepBars.slice(),
-        cues: s.cues.map((l) => l.map((c) => ({ ...c }))) })) };
+        cues: s.cues.map((l) => l.map((c) => ({ ...c }))), macros: s.macros.map((m) => ({ ...m })) })) };
 }
 
 /** Tolerant reader: anything unknown or from a newer version = no songs. */
