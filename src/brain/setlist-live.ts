@@ -8,7 +8,7 @@
  * duplicates a setlist, Move +/- reorder. A click on a song opens that Set's
  * song editor (opening the Set first if it is not the current one). */
 
-import { platform } from '../platform/index.js';
+import { safeRead, safeWrite } from './safe-file.js';
 import { currentSetUuid } from '../seq/set-session.js';
 import { libRefresh, libState } from '../seq/sets-lib.js';
 import { wantSet, wantedSet, takeBarOpen } from '../seq/set-source.js';
@@ -25,7 +25,7 @@ const SAVE_MS = 400;
 /** setlists.json, read when Brain switches on. */
 export function slLoad(): void {
     let o = slParse(null);
-    try { o = slParse(platform.readFile(SETLISTS_PATH)); } catch { /* none */ }
+    try { o = slParse(safeRead(SETLISTS_PATH)); } catch { /* none */ }
     store.active = o.active; store.lists = o.lists;
     infoReset(); plReset(pl); ui.page = 0;
 }
@@ -35,7 +35,7 @@ export function save(): void { ui.dirtyAt = Date.now(); appState.dirty = true; }
 export function slFlush(force: boolean): void {
     if (ui.dirtyAt === 0 || (!force && Date.now() - ui.dirtyAt < SAVE_MS)) return;
     ui.dirtyAt = 0;
-    platform.writeFile(SETLISTS_PATH, slSerialize(store));
+    safeWrite(SETLISTS_PATH, slSerialize(store));
 }
 
 export const slLevel = (): Level => sl.level;

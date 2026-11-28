@@ -51,6 +51,7 @@ import {
     edScene, edStep,
 } from './edit.js';
 import { type Cell, cueCells, fillCells, knobsNew, songCells } from './knobs.js';
+import { safeRead, safeWrite } from './safe-file.js';
 import { type Device, DEVICES_PATH, clockWanted, devicesParse, devicesSerialize, sharedChannels } from './devices.js';
 import { type Macro, macroCells, macroMsg, macroText } from './macros.js';
 import { macroTurn } from './macro-knobs.js';
@@ -98,14 +99,14 @@ let devDirtyAt = 0;                  // when the devices page last changed somet
 /** devices.json, read when Brain switches on (a hand edit shows on the next entry). */
 function loadDevices(): void {
     devices.length = 0;
-    try { devices.push(...devicesParse(platform.readFile(DEVICES_PATH))); } catch { /* none */ }
+    try { devices.push(...devicesParse(safeRead(DEVICES_PATH))); } catch { /* none */ }
 }
 
 /** The devices page changed something: save devices.json shortly, apply the clock choice. */
 function devFlush(force: boolean): void {
     if (devDirtyAt === 0 || (!force && Date.now() - devDirtyAt < DEV_SAVE_MS)) return;
     devDirtyAt = 0;
-    platform.writeFile(DEVICES_PATH, devicesSerialize(devices));
+    safeWrite(DEVICES_PATH, devicesSerialize(devices));
     if (enabled) seqCmd('clockout ' + (clockWanted(devices) ? 1 : 0));
 }
 

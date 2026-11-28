@@ -144,6 +144,29 @@ export async function run() {
         eq('the entry scene rides the bar open', [SRC.barSceneFor('abc'), SRC.barSceneFor('zzz')].join(), '2,-1');
     }
 
+    /* ---- torn writes: setlists.json / devices.json keep a .bak ---- */
+    {
+        const F = await import('../../dist/esm/brain/safe-file.js');
+        const files = new Map();
+        const io = { readFile: (p) => files.get(p) ?? null, writeFile: (p, c) => (files.set(p, c), true) };
+        const P = '/x/setlists.json';
+        F.safeWrite(P, '{"v":1,"n":1}', io);
+        eq('first write has no .bak yet', files.has(P + '.bak'), false);
+        F.safeWrite(P, '{"v":1,"n":2}', io);
+        eq('the next write keeps the previous good copy as .bak', files.get(P + '.bak'), '{"v":1,"n":1}');
+        eq('a good main file is read as is', F.safeRead(P, io), '{"v":1,"n":2}');
+        files.set(P, '{"v":1,"n":3,"songs":[');                   // torn mid-write
+        eq('a torn main file loads the .bak', F.safeRead(P, io), '{"v":1,"n":1}');
+        F.safeWrite(P, '{"v":1,"n":4}', io);
+        eq('a torn main file is never promoted to .bak', files.get(P + '.bak'), '{"v":1,"n":1}');
+        files.delete(P); files.delete(P + '.bak');
+        eq('nothing at all reads as null', F.safeRead(P, io), null);
+        files.set(P, 'xx'); files.set(P + '.bak', 'yy');
+        eq('both unusable: the main text, the parsers decide', F.safeRead(P, io), 'xx');
+        const rt = SL.slParse(F.safeRead('/x/s.json', { readFile: (p) => (p === '/x/s.json' ? '{"v":1,"lis' : SL.slSerialize(st)), writeFile: () => true }));
+        eq('setlists recover from the .bak end to end', rt.lists.length, st.lists.length);
+    }
+
     /* ---- Set switch on the bar ---- */
     SRC.wantSetAtBar('abc');
     eq('a bar open is flagged for that Set only', [SRC.barOpenFor('abc'), SRC.barOpenFor('zzz'), SRC.wantedSet()].join(), 'true,false,abc');
