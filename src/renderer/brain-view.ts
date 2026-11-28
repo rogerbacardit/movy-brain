@@ -101,9 +101,9 @@ const LIST_TOP = HEADER_H + 2;
 /* One param-page cell: the value above, the label in a band below that
  * inverts while the knob is touched (Movy's own look). */
 function drawCell(c: Cell, x: number, w: number, valY: number, lblY: number, lit: boolean): void {
-    const big = fontWidthBig(c.value) <= w - 1;   /* "A#M" is 31px: fits the 32px cell */
+    const big = fontWidthBig(c.value) <= w;   /* "A#m" is 32px: may fill the whole cell */
     const vw = big ? fontWidthBig(c.value) : fontWidth(c.value);
-    const vx = x + ((w - Math.min(vw, w - 1)) >> 1);
+    const vx = x + ((w - Math.min(vw, w)) >> 1);
     if (big) fontPrintBig(vx, valY + 2, c.value, 1);
     else fontPrint(vx, valY + 6, trunc(c.value, w - 2), 1);
     const label = trunc(c.label, w - 2);
