@@ -768,7 +768,7 @@ impl Engine {
             t.active_clip = slot;
             if t.clips[slot].exists() {
                 t.playing_slot = Some(slot);
-                t.pos_tick = t.clips[slot].loop_start_ticks() + since as _;
+                t.pos_tick = t.clips[slot].loop_start_ticks() + since;
                 t.clips[slot].release_pass_flags();
                 t.last_auto_step = -1;
                 t.auto_step = -1;
