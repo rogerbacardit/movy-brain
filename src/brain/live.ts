@@ -327,11 +327,13 @@ export function brainPad(padNote: number, padMin: number, shift = false): void {
         if (edScene(ed, brain, i - SCENE_PAD0, shift, liveSong())) changed();
     } else if ((i === 4 || i === 5) && slPadsOn()) slPage(i === 4 ? -1 : 1);
     else if (i >= SONG_PAD0 && i < SONG_PAD0 + 8 && slPadsOn()) {
-        if (slPadPress(i - SONG_PAD0, shift, st)) run(schedPick(st, brain, 0, shift && seqState.playing), nextBarAt());
+        /* The intro loops forever: a song picked there enters on the next bar. */
+        const now = (shift || st.phase === 'intro') && seqState.playing;
+        if (slPadPress(i - SONG_PAD0, now, st)) run(schedPick(st, brain, 0, now), nextBarAt());
     } else if (i >= SONG_PAD0 && i - SONG_PAD0 < brain.songs.length) {
         const s = i - SONG_PAD0;
         if (ed.mode === 'songs') ed.list = s;
-        run(schedPick(st, brain, s, shift && seqState.playing), nextBarAt());
+        run(schedPick(st, brain, s, (shift || st.phase === 'intro') && seqState.playing), nextBarAt());
     }
     appState.dirty = true;
 }
