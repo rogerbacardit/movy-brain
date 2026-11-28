@@ -575,8 +575,7 @@ function listVM(): ListVM | null {
         if (devices.length < 16) rows.push('[ADD]');
         return { title: 'DEVICES', right: devices.length + '/16', rows: devices.map((d) => d.name).concat(rows.slice(devices.length)),
             sel: ed.dev, lit, view: 'devices', big: dv?.name,
-            cells: dv ? devCells(dv) : undefined, detail: dv ? '' : 'CLICK = ADD DEVICE',
-            footer: ['capture', 'delete'], confirm: '' };
+            cells: dv ? devCells(dv) : undefined, detail: '', footer: [], confirm: '' };
     }
     if (!song) return null;
     if (ed.mode === 'song') {

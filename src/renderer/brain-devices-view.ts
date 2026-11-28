@@ -8,10 +8,10 @@ import type { ListVM } from '../brain/live.js';
 import { fontPrint, fontWidth } from '../font/index.js';
 import { fontPrintBig, fontWidthBig } from '../font/big.js';
 import { drawHeader } from './header.js';
-import { drawIconFooter, FOOTER_Y } from './button-icons.js';
 import { HEADER_H, LBL_H } from './layout.js';
 import { tag } from './brain-tag.js';
 
+const SCREEN_H = 64;   /* no hint footer: the list runs to the bottom edge */
 const LIST_X = 86, LIST_W = 42, ROW_H = 7, TOP = HEADER_H + 2;
 const LEFT_W = 84, CELL_W = 42;
 const LBL_Y = [21, 39], VAL_Y = [28, 46], VAL_H = 9;
@@ -32,8 +32,8 @@ function drawCell(label: string, value: string, x: number, row: number, lit: boo
 
 export function renderDevices(l: ListVM): void {
     drawHeader(l.title, l.right, true);
-    fill_rect(LIST_X - 1, HEADER_H, 1, FOOTER_Y - HEADER_H, 1);
-    const rows = Math.floor((FOOTER_Y - 1 - TOP) / ROW_H);
+    fill_rect(LIST_X - 1, HEADER_H, 1, SCREEN_H - HEADER_H, 1);
+    const rows = Math.floor((SCREEN_H - TOP) / ROW_H);
     const first = Math.max(0, Math.min(l.sel - (rows >> 1), l.rows.length - rows));
     for (let i = 0; i < rows && first + i < l.rows.length; i++) {
         const y = TOP + i * ROW_H, sel = first + i === l.sel;
@@ -43,6 +43,5 @@ export function renderDevices(l: ListVM): void {
     if (l.cells && l.big) {
         fontPrintBig(1, TOP, trunc(l.big, LEFT_W - 2, fontWidthBig), 1);
         l.cells.forEach((c, i) => drawCell(c.label, c.value, 1 + (i & 1) * CELL_W, i >> 1, ((l.lit ?? 0) >> i & 1) === 1));
-    } else fontPrint(2, TOP + 2, 'CLICK = ADD', 1);
-    drawIconFooter(l.footer.map((f) => [f, f === 'capture' ? 'RENAME' : 'DEL'] as ['capture' | 'delete', string]));
+    }
 }

@@ -18,7 +18,7 @@ export function slListVM(live: BrainSet): ListVM | null {
         rows.push('[THIS SET]', '[DEVICES]');
         const del = sl.confirm ? store.lists[sl.cur] : undefined;
         return { title: 'SETLISTS', right: store.lists.length + '/' + MAX_SETLISTS, rows, rowsRight: right, sel: sl.cur,
-            detail: 'COPY=DUPLICATE', footer: ['capture', 'delete'], confirm: del ? 'DELETE ' + del.name + '?' : '' };
+            detail: '', footer: [], confirm: del ? 'DELETE ' + del.name + '?' : '' };
     }
     const l = list();
     if (!l) return null;
@@ -29,9 +29,9 @@ export function slListVM(live: BrainSet): ListVM | null {
         const right = l.songs.map((s) => infoText(s.uuid === cur ? open : infoOf(s.uuid)));
         if (l.songs.length < MAX_SL_SONGS) rows.push('[ADD]');
         return { title: l.name, right: l.songs.length + '/' + MAX_SL_SONGS, rows, rowsRight: right, sel: sl.sel,
-            detail: 'CLICK=EDIT +/-=MOVE', footer: ['delete'], confirm: '' };
+            detail: '', footer: [], confirm: '' };
     }
     const pick = pickRows();
     return { title: 'ADD SET', right: pick.length + ' SETS', rows: pick.map((p) => p.name), sel: sl.pick,
-        detail: 'CLICK=ADD', footer: [], confirm: '' };
+        detail: '', footer: [], confirm: '' };
 }

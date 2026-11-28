@@ -135,7 +135,9 @@ function renderList(l: ListVM): void {
     let top = LIST_TOP;
     if (l.big) { fontPrintBig(2, LIST_TOP, trunc(l.big, W - 4, fontWidthBig), 1); top += 14; }
     const CELLS_Y = FOOTER_Y - 25;
-    const DETAIL_Y = l.cells ? CELLS_Y - 2 : FOOTER_Y - ROW_H - 1;
+    /* Pages with no hints (setlists): the list takes the whole height. */
+    const bare = !l.cells && !l.detail && l.footer.length === 0;
+    const DETAIL_Y = bare ? 64 + 1 : l.cells ? CELLS_Y - 2 : FOOTER_Y - ROW_H - 1;
     const rows = Math.floor((DETAIL_Y - top) / ROW_H);
     const first = Math.max(0, Math.min(l.sel - Math.floor(rows / 2), l.rows.length - rows));
     for (let i = 0; i < rows && first + i < l.rows.length; i++) {
@@ -146,8 +148,8 @@ function renderList(l: ListVM): void {
         fontPrint(2, y, trunc(l.rows[first + i], W - 4 - (rw ? rw + 4 : 0)), sel ? 0 : 1);
         if (rt) fontPrint(W - 2 - rw, y, rt, sel ? 0 : 1);
     }
-    if (!l.cells) fill_rect(0, DETAIL_Y - 1, W, 1, 1);
-    if (!l.cells) fontPrint(2, DETAIL_Y + 2, trunc(l.detail, W - 4), 1);
+    if (!l.cells && !bare) fill_rect(0, DETAIL_Y - 1, W, 1, 1);
+    if (!l.cells && !bare) fontPrint(2, DETAIL_Y + 2, trunc(l.detail, W - 4), 1);
     if (l.cells) drawCells(l.cells, l.lit ?? 0, CELLS_Y);
     if (l.confirm) {
         const cy = FOOTER_Y - 3 * ROW_H;
@@ -156,7 +158,7 @@ function renderList(l: ListVM): void {
         fontPrint(4, cy + 1, trunc(l.confirm, W - 8), 1);
         fontPrint(4, cy + 1 + ROW_H, 'DEL OR CLICK  BACK=NO', 1);
     }
-    drawIconFooter(l.footer.map((f) => [f, f === 'capture' ? 'RENAME' : 'DEL'] as ['capture' | 'delete', string]));
+    if (l.footer.length) drawIconFooter(l.footer.map((f) => [f, f === 'capture' ? 'RENAME' : 'DEL'] as ['capture' | 'delete', string]));
 }
 
 export function renderBrainView(vm: BrainVM): void {

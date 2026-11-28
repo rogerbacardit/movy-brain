@@ -481,13 +481,13 @@ function applyView(preset) {
                 brain_devices: { title: 'DEVICES', right: '3/16', rows: ['PRO-800', 'MB', 'BASS', 'JUNO', 'OBXD', 'DRUMS', 'FX 1', 'FX 2', '[ADD]'], sel: 1, lit: 1 << 2, detail: '',
                     view: 'devices', big: 'MB',
                     cells: [['CH', '5'], ['CLOCK', 'OFF'], ['LEAD ms', '35'], ['PC', 'ON']].map(([label, value]) => ({ label, value })),
-                    footer: ['capture', 'delete'], confirm: '' },
+                    footer: [], confirm: '' },
                 brain_setlists: { title: 'SETLISTS', right: '3/16', rows: ['> TOUR 2026', 'FESTIVAL', 'ACOUSTIC', '[NEW]', '[THIS SET]', '[DEVICES]'],
-                    rowsRight: ['8', '5', '3'], sel: 1, detail: 'COPY=DUPLICATE', footer: ['capture', 'delete'], confirm: '' },
+                    rowsRight: ['8', '5', '3'], sel: 1, detail: '', footer: [], confirm: '' },
                 brain_setlist_songs: { title: 'TOUR 2026', right: '5/32', rows: ['1 NIGHT DRIVE >', '2 SONG 2 NEXT', '3 ENCORE', '4 SLOW ONE', '5 FINALE', '[ADD]'],
-                    rowsRight: ['120 AM', '98 F#M', '-', '72 C', '140 EM'], sel: 2, detail: 'CLICK=EDIT +/-=MOVE', footer: ['delete'], confirm: '' },
+                    rowsRight: ['120 AM', '98 F#M', '-', '72 C', '140 EM'], sel: 2, detail: '', footer: [], confirm: '' },
                 brain_setlist_pick: { title: 'ADD SET', right: '12 SETS', rows: ['2026-10-10_02', 'Night Drive', 'Night Drive Copy', 'Encore', 'Finale'],
-                    sel: 1, detail: 'CLICK=ADD', footer: [], confirm: '' },
+                    sel: 1, detail: '', footer: [], confirm: '' },
             };
             lastRender = () => renderBrainView({ ...base, list: lists[preset] });
             lastRender(); break;
