@@ -43,8 +43,13 @@ const END_MODES = ['stop', 'next', 'transition'] as const;
 /** Detents per step, and fast-turn multiplier, of settings knobs 1-7. */
 const SONG_FEEL: [number, number][] = [[0, 0], [2, 4], [6, 1], [2, 4], [4, 1], [1, 5], [4, 1], [4, 1]];
 
-/** Knob `k` (1-7) of the settings page. 0 (SEQUENCE) is opened with a click. */
-export function songKnob(a: KnobAcc, b: BrainSet, s: BrainSong, k: number, delta: number, now: number, shift: boolean): boolean {
+/** Physical knob -> setting: KEY first, BPM last (the user's layout), the rest in order.
+ *  Settings: 0 STEPS, 1 BARS, 2 END, 3 RAMP BARS, 4 BRIDGE, 5 BPM, 6 KEY, 7 INTRO. */
+export const SONG_LAYOUT: readonly number[] = [6, 0, 1, 2, 3, 4, 7, 5];
+
+/** Physical knob `pk` (0-7) of the settings page. STEPS is opened with a click. */
+export function songKnob(a: KnobAcc, b: BrainSet, s: BrainSong, pk: number, delta: number, now: number, shift: boolean): boolean {
+    const k = SONG_LAYOUT[pk] ?? 0;
     if (k < 1 || k > 7) return false;
     const [per, accel] = SONG_FEEL[k];
     const fine = k === 5 && shift;
@@ -84,7 +89,7 @@ const sceneName = (n: number): string => (n < 0 ? 'OFF' : String(n + 1));
 
 /** The eight cells of the settings page (cell 0 = the order, opened with a click). */
 export function songCells(b: BrainSet, s: BrainSong): Cell[] {
-    return [
+    const cells: Cell[] = [
         { label: 'STEPS', value: String(s.order.length) }, { label: 'BARS', value: String(s.bars) },
         { label: 'END', value: s.end === 'transition' ? 'RAMP' : s.end.toUpperCase() },
         { label: 'RAMP BARS', value: String(s.transitionBars) },
@@ -92,6 +97,7 @@ export function songCells(b: BrainSet, s: BrainSong): Cell[] {
         { label: 'BPM', value: s.bpm > 0 ? String(s.bpm) : 'SET' }, { label: 'KEY', value: s.key || '--' },
         { label: 'INTRO', value: sceneName(b.intro) },
     ];
+    return SONG_LAYOUT.map((k) => cells[k]);
 }
 
 /** The fill page: one cell. */

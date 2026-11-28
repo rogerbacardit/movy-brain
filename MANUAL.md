@@ -1862,15 +1862,15 @@ page. Each page has eight knob cells, K1–K8.
 
 **Page 1**
 
-- **K1 STEPS:** a display. Jog click opens the SEQUENCE page.
-- **K2 BARS:** bars per step.
-- **K3 END:** STOP / NEXT / RAMP.
-- **K4 RAMP BARS:** length of the ramp.
-- **K5 BRIDGE:** the bridge scene.
-- **K6 BPM:** one step per detent, accelerating when turned fast. Shift
+- **K1 KEY:** a display only. It does not transpose anything.
+- **K2 STEPS:** a display. Jog click opens the SEQUENCE page.
+- **K3 BARS:** bars per step.
+- **K4 END:** STOP / NEXT / RAMP.
+- **K5 RAMP BARS:** length of the ramp.
+- **K6 BRIDGE:** the bridge scene.
+- **K7 INTRO:** the intro scene.
+- **K8 BPM:** one step per detent, accelerating when turned fast. Shift
   gives 0.1 steps.
-- **K7 KEY:** a display only. It does not transpose anything.
-- **K8 INTRO:** the intro scene.
 
 **Page 2**
 
@@ -1887,7 +1887,7 @@ take 4, and BARS takes 2.
 
 ### The SEQUENCE page
 
-Jog click on K1 STEPS opens the step list. A **scene pad** (bottom row)
+Jog click on K2 STEPS opens the step list. A **scene pad** (bottom row)
 inserts a step. K1 moves the selected step, K2 sets its bars, and **Delete**
 removes it.
 
@@ -2072,7 +2072,7 @@ only.
 | **Back** (Songs list) | Go up a level. |
 | **Jog turn** (song settings) | Change page (1–3). |
 | **K1 STEPS** (page 1) | Jog click opens the SEQUENCE page. |
-| **K2–K8** (page 1) | Edit BARS, END, RAMP BARS, BRIDGE, BPM, KEY (display only) and INTRO. Shift + K6 gives 0.1 BPM steps. |
+| **K1, K3–K8** (page 1) | Edit KEY (display only), BARS, END, RAMP BARS, BRIDGE, INTRO and BPM. Shift + K8 gives 0.1 BPM steps. |
 | **K1 FILL** (page 2) | Choose the fill scene. |
 | **Knob N** (page 3) | Set macro N's CC number. **Shift + knob N** sets its device. |
 | **Scene pad** (SEQUENCE page) | Insert a step. |

@@ -126,6 +126,7 @@ export async function run() {
     const E = await import('../../dist/esm/brain/edit.js');
     const D = await import('../../dist/esm/brain/devices.js');
     const C = await import('../../dist/esm/brain/cues.js');
+    const K = await import('../../dist/esm/brain/knobs.js');
     const song = M.newSong('E', [0, 1, 2]);
     eq('insert goes after the cursor and returns its index', [M.songInsertStep(song, 0, 5), song.order.join('')].join(), '1,0512');
     eq('insert at -1 goes on top', (M.songInsertStep(song, -1, 7), song.order.join('')), '70512');
@@ -176,7 +177,8 @@ export async function run() {
     eq('Back at Live is not consumed', [E.edBack(ed), E.edBack(ed)].join(), 'true,false');
     const so = M.newSong('K', [0]);
     const kb = { v: 1, intro: -1, songs: [so] }, ke = { ...E.edNew(), mode: 'song' };
-    const turn = (k, d, now = 0, shift = false) => E.edKnob(ke, kb, k, d, now, shift);
+    /* `k` = the setting; the physical knob comes from the layout. */
+    const turn = (k, d, now = 0, shift = false) => E.edKnob(ke, kb, K.SONG_LAYOUT.indexOf(k), d, now, shift);
     eq('BPM knob: up from SET lands on the floor', (turn(5, 1), so.bpm), 20);
     eq('BPM: 1 per detent', (turn(5, 3), so.bpm), 23);
     eq('BPM: Shift = 0.1', (turn(5, 2, 0, true), so.bpm), 23.2);
