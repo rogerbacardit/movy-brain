@@ -1767,6 +1767,8 @@ contents, a parameter the module doesn't publish — can't come back.
 
 ## 6b. Brain — live songs
 
+A standalone guide in English and Spanish: [docs/brain/BRAIN.en.md](docs/brain/BRAIN.en.md) / [docs/brain/BRAIN.es.md](docs/brain/BRAIN.es.md).
+
 The Brain is Movy's live-performance layer. A **song** is an ordered list of
 **scenes**, played one after another without you touching anything, with
 **cues** that send MIDI to your hardware as each section starts. Enter and
