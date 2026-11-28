@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Movy Brain</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#dcdcde; --fg:#1b1b1d; --muted:#55555b; --panel:#efeff1; --line:#b4b4ba;
+  --hdr-bg:#26262a; --hdr-fg:#ececf0; --hdr-line:#44444b;
+  --kbd-bg:#fafafb; --kbd-fg:#1b1b1d; --kbd-line:#8d8d94;
+  --oled-bg:#050506; --oled-fg:#e9f1ff; --oled-dim:#7d8799; --oled-line:#2b3140;
+  --pad-red:#e5484d; --pad-green:#30a46c; --pad-blue:#3e7bfa; --pad-yellow:#e9b200;
+  --focus:#2563eb; --accent:#2563eb; --code-bg:#e3e3e6;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1a1a1d; --fg:#e6e6ea; --muted:#9d9da6; --panel:#242428; --line:#3d3d44;
+    --hdr-bg:#101012; --hdr-fg:#ececf0; --hdr-line:#34343a;
+    --kbd-bg:#35353b; --kbd-fg:#f0f0f4; --kbd-line:#5c5c66;
+    --oled-bg:#050506; --oled-fg:#e9f1ff; --oled-dim:#7d8799; --oled-line:#2b3140;
+    --pad-red:#ff5a5f; --pad-green:#3dd68c; --pad-blue:#5b93ff; --pad-yellow:#f5c518;
+    --focus:#7aa7ff; --accent:#7aa7ff; --code-bg:#2d2d33;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1a1a1d; --fg:#e6e6ea; --muted:#9d9da6; --panel:#242428; --line:#3d3d44;
+  --hdr-bg:#101012; --hdr-fg:#ececf0; --hdr-line:#34343a;
+  --kbd-bg:#35353b; --kbd-fg:#f0f0f4; --kbd-line:#5c5c66;
+  --oled-bg:#050506; --oled-fg:#e9f1ff; --oled-dim:#7d8799; --oled-line:#2b3140;
+  --pad-red:#ff5a5f; --pad-green:#3dd68c; --pad-blue:#5b93ff; --pad-yellow:#f5c518;
+  --focus:#7aa7ff; --accent:#7aa7ff; --code-bg:#2d2d33;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.6 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px;max-width:1120px;margin-inline:auto}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(--hdr-bg);color:var(--hdr-fg);border-bottom:3px solid var(--hdr-line);display:flex;align-items:center;gap:12px;justify-content:space-between;padding:10px 14px;min-height:56px}
+.brand{font:700 18px "Silkscreen",monospace;letter-spacing:.06em;display:flex;align-items:center;gap:10px;min-width:0}
+.pads{display:inline-grid;grid-template-columns:repeat(4,8px);gap:3px}
+.pads i{width:8px;height:8px;display:block}
+.pads i:nth-child(1){background:var(--pad-red)}.pads i:nth-child(2){background:var(--pad-yellow)}.pads i:nth-child(3){background:var(--pad-green)}.pads i:nth-child(4){background:var(--pad-blue)}
+.lang{display:flex;gap:4px}
+.lang button{font:700 13px "Silkscreen",monospace;color:var(--hdr-fg);background:transparent;border:2px solid var(--hdr-line);padding:6px 12px;cursor:pointer;min-height:36px}
+.lang button[aria-pressed="true"]{background:var(--hdr-fg);color:var(--hdr-bg);border-color:var(--hdr-fg)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;padding-top:20px}
+@media(min-width:860px){.layout{grid-template-columns:220px minmax(0,1fr);gap:48px;padding-top:32px}}
+.toc{min-width:0}
+.toc summary{font:700 13px "Silkscreen",monospace;letter-spacing:.08em;cursor:pointer;padding:10px 12px;background:var(--panel);border:1px solid var(--line);list-style:none}
+.toc summary::after{content:" +"}
+.toc[open] summary::after{content:" -"}
+.toc ol{list-style:none;margin:0;padding:8px 0 0;font-size:14px;line-height:1.35}
+.toc a{display:block;padding:6px 12px;color:var(--fg);text-decoration:none;border-left:3px solid var(--line)}
+.toc a:hover{border-left-color:var(--accent);background:var(--panel)}
+.toc a.on{border-left-color:var(--pad-red);font-weight:600}
+@media(min-width:860px){
+  .toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 76px);align-self:start;max-height:calc(100vh - 100px);overflow:auto}
+  .toc summary{pointer-events:none;background:none;border:0;border-bottom:2px solid var(--fg);padding:0 0 8px}
+  .toc summary::after{content:""}
+}
+main{min-width:0;max-width:72ch}
+h1{font:700 clamp(26px,5vw,40px)/1.1 "Silkscreen",monospace;text-wrap:balance;margin:0 0 12px;letter-spacing:.02em}
+h2{font:700 clamp(18px,3vw,23px)/1.2 "Silkscreen",monospace;text-wrap:balance;margin:48px 0 14px;padding-top:14px;border-top:2px solid var(--fg);letter-spacing:.02em}
+h2::before{content:"";display:inline-block;width:12px;height:12px;margin-right:10px;background:var(--pad-blue)}
+section:nth-of-type(4n+1) h2::before{background:var(--pad-red)}
+section:nth-of-type(4n+2) h2::before{background:var(--pad-yellow)}
+section:nth-of-type(4n+3) h2::before{background:var(--pad-green)}
+h3{font:600 17px/1.3 "IBM Plex Sans",sans-serif;text-wrap:balance;margin:28px 0 8px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+p,li{max-width:65ch}
+ul,ol.s{padding-left:1.3em}li{margin:.35em 0}
+.lead{font-size:18px;color:var(--muted)}
+kbd{font:600 .82em "IBM Plex Sans",sans-serif;background:var(--kbd-bg);color:var(--kbd-fg);border:1px solid var(--kbd-line);border-bottom-width:3px;padding:1px 7px;white-space:nowrap;display:inline-block;line-height:1.35;margin-block:1px}
+code{font:.9em ui-monospace,Menlo,monospace;background:var(--code-bg);padding:1px 5px}
+.tw{overflow-x:auto;margin:14px 0 22px;border:1px solid var(--line);background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:15px;min-width:300px}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:700 12px "Silkscreen",monospace;letter-spacing:.08em;background:var(--hdr-bg);color:var(--hdr-fg);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.note{border-left:4px solid var(--pad-yellow);background:var(--panel);padding:10px 14px;margin:16px 0}
+.note p{margin:0}
+.ex{border-left:4px solid var(--pad-green);background:var(--panel);padding:10px 14px;margin:16px 0}
+.ex p{margin:0}
+figure{margin:20px 0;padding:0}
+figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+.knobs{display:block;width:100%;max-width:480px;height:auto;background:var(--hdr-bg)}
+.knobs .ring{fill:var(--hdr-bg);stroke:var(--hdr-fg);stroke-width:3}
+.knobs .tick{stroke:var(--pad-red);stroke-width:4;stroke-linecap:square}
+.knobs .k{fill:var(--hdr-fg);font:700 17px "Silkscreen",monospace;text-anchor:middle}
+.knobs .n{fill:var(--pad-yellow);font:700 14px "Silkscreen",monospace;text-anchor:middle}
+.knobs .lbl{fill:var(--hdr-fg);opacity:.7;font:400 11px "IBM Plex Sans",sans-serif;text-anchor:middle}
+.oled{container-type:inline-size;width:100%;max-width:512px;aspect-ratio:2/1;background:var(--oled-bg);color:var(--oled-fg);border:6px solid var(--hdr-bg);outline:2px solid var(--hdr-line);font-family:"Silkscreen",monospace;padding:2.6cqw 3.2cqw;display:flex;flex-direction:column;justify-content:space-between;font-size:4.4cqw;line-height:1;image-rendering:pixelated}
+.oled .r{display:flex;justify-content:space-between;align-items:center;gap:2cqw;min-width:0}
+.oled .hd{border-bottom:.5cqw solid var(--oled-line);padding-bottom:1.2cqw}
+.oled .dim{color:var(--oled-dim)}
+.oled .song{font-weight:700;font-size:11cqw;letter-spacing:.03em;white-space:nowrap;overflow:hidden}
+.oled .inv{background:var(--oled-fg);color:var(--oled-bg);padding:1cqw 2cqw;font-weight:700}
+.oled .bar{height:3.4cqw;border:.5cqw solid var(--oled-fg);padding:.4cqw}
+.oled .bar i{display:block;height:100%;width:55%;background:var(--oled-fg)}
+.oled .pill{border:.5cqw solid var(--oled-fg);padding:.8cqw 1.8cqw}
+.oled .pill.on{background:var(--oled-fg);color:var(--oled-bg)}
+.oled .pills{display:flex;gap:1.6cqw}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps li{counter-increment:s;position:relative;padding-left:44px;margin:12px 0}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;background:var(--hdr-bg);color:var(--hdr-fg);font:700 14px/30px "Silkscreen",monospace;text-align:center}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><span class="brand"><span class="pads" aria-hidden="true"><i></i><i></i><i></i><i></i></span>MOVY BRAIN</span>
+<div class="lang" role="group" aria-label="Idioma / Language"><button type="button" data-set="es" aria-pressed="true">ES</button><button type="button" data-set="en" aria-pressed="false">EN</button></div></header>
+<div class="layout"><div><details class="toc" data-l="es"><summary>ÍNDICE</summary><ol><li><a href="#es-que">Qué es el Brain</a></li><li><a href="#es-entrar">Entrar y salir del modo Live</a></li><li><a href="#es-pantalla">La pantalla Live</a></li><li><a href="#es-pasos">Canciones, escenas y pasos</a></li><li><a href="#es-editor">El editor de canciones</a></li><li><a href="#es-sequence">La página SEQUENCE</a></li><li><a href="#es-setlists">Setlists (conciertos)</a></li><li><a href="#es-hold">HOLD, SKIP y FILL</a></li><li><a href="#es-finales">Modos de final</a></li><li><a href="#es-cues">Cues</a></li><li><a href="#es-dispositivos">Dispositivos</a></li><li><a href="#es-panico">Pánico</a></li><li><a href="#es-ref">Referencia rápida</a></li></ol></details><details class="toc" data-l="en" hidden><summary>CONTENTS</summary><ol><li><a href="#en-what">What the Brain is</a></li><li><a href="#en-enter">Entering and leaving Live mode</a></li><li><a href="#en-screen">The Live screen</a></li><li><a href="#en-steps">Songs, scenes and steps</a></li><li><a href="#en-editor">The song editor</a></li><li><a href="#en-sequence">The SEQUENCE page</a></li><li><a href="#en-setlists">Setlists (concerts)</a></li><li><a href="#en-hold">HOLD, SKIP and FILL</a></li><li><a href="#en-ends">End modes</a></li><li><a href="#en-cues">Cues</a></li><li><a href="#en-devices">Devices</a></li><li><a href="#en-panic">Panic</a></li><li><a href="#en-ref">Quick reference</a></li></ol></details></div>
+<main><div data-l="es"><h1>Brain de Movy: canciones en directo</h1>
+<p class="lead">Manual del modo Live para tocar tus escenas como canciones y conciertos.</p>
+<section id="es-que"><h2>Qué es el Brain</h2>
+<p>El Brain es la capa de directo de Movy. Con tus <strong>escenas</strong> montas <strong>canciones</strong>. Después Movy las toca una tras otra, así que no tienes que tocar el Move entre secciones. Mientras suena una sección, las <strong>cues</strong> pueden enviar MIDI a tu equipo (sintes, pedales, cajas de ritmos).</p>
+<p>También puedes encadenar canciones en una <strong>setlist</strong> y tocar un concierto entero.</p></section>
+<section id="es-entrar"><h2>Entrar y salir del modo Live</h2>
+<p>Pulsa <kbd>Shift</kbd> + <kbd>Step 4</kbd>. Vuelve a pulsarlo para salir.</p></section>
+<section id="es-pantalla"><h2>La pantalla Live</h2>
+<figure><div class="oled" role="img" aria-label="Live screen: LIVE PLAYING, MY SONG, 120 BPM, KEY Am, SCENE 3 STEP 3/6, NEXT SCENE 2, END NEXT, 1 HOLD, 2 SKIP, ARM"><div class="r hd"><span>LIVE</span><span class="dim">PLAYING</span></div><div class="r"><span class="song">MY SONG</span></div><div class="r"><span class="inv">120 BPM</span><span>KEY Am</span></div><div class="r"><span>SCENE 3</span><span>STEP 3/6</span></div><div class="bar"><i></i></div><div class="r"><span class="dim">NEXT SCENE 2</span></div><div class="r"><span class="dim">END NEXT</span><span class="pills"><span class="pill on">1 HOLD</span><span class="pill">2 SKIP</span><span class="pill">ARM</span></span></div></div><figcaption>Así se ve la pantalla Live en el Move (dibujo orientativo; los textos de ejemplo son inventados).</figcaption></figure>
+<ul>
+<li><strong>Línea grande:</strong> el nombre de la canción. Debajo, el BPM y la tonalidad (KEY).</li>
+<li><strong>Debajo:</strong> la escena actual, el paso como <code>x/total</code>, una barra de progreso con los compases que quedan, y lo que viene después (la siguiente sección o la siguiente canción).</li>
+<li><strong>Fila inferior:</strong> el modo de final de la canción (STOP, NEXT o RAMP) y tres indicadores: <kbd>1 HOLD</kbd>, <kbd>2 SKIP</kbd> y <kbd>ARM</kbd>.</li></ul></section>
+<section id="es-pasos"><h2>Canciones, escenas y pasos</h2>
+<p>Una <strong>escena</strong> es una parte de tu música (estrofa, estribillo, redoble...). Un <strong>paso</strong> es una escena que suena durante un número de compases (BARS). Cuando acaban los compases, la canción pasa al siguiente paso.</p>
+<p>Una canción puede ser cualquier lista de escenas, en cualquier orden y con repeticiones. Puede tener hasta unos 128 pasos.</p>
+<p>Ejemplo (BARS = 8):</p>
+<div class="tw"><table><thead><tr><th>Paso</th><th>Escena</th><th>Dura</th></tr></thead><tbody>
+<tr><td>1</td><td>Intro</td><td>8 compases</td></tr><tr><td>2</td><td>Estrofa</td><td>8 compases</td></tr><tr><td>3</td><td>Estribillo</td><td>8 compases</td></tr><tr><td>4</td><td>Estrofa</td><td>8 compases</td></tr><tr><td>5</td><td>Estribillo</td><td>8 compases</td></tr><tr><td>6</td><td>Puente</td><td>8 compases</td></tr></tbody></table></div>
+<p>Puedes cambiar los compases de cada paso en la página SEQUENCE.</p></section>
+<section id="es-editor"><h2>El editor de canciones</h2>
+<p>Un clic en el <kbd>jog</kbd> en la pantalla Live abre <strong>SETLISTS</strong>. Las canciones del Set abierto están en la fila <kbd>[THIS SET]</kbd>. Abre una canción para editarla.</p>
+<ul>
+<li><kbd>[NEW]</kbd> crea una canción.</li>
+<li><kbd>Capture</kbd> renombra la canción seleccionada.</li>
+<li><kbd>+</kbd> / <kbd>-</kbd> (flechas Arriba / Abajo) mueven la canción un puesto antes o después.</li>
+<li><kbd>Delete</kbd>, pulsado dos veces, la borra.</li>
+<li><kbd>Back</kbd> sube un nivel.</li>
+<li>La fila <kbd>[DEVICES]</kbd> abre la lista de dispositivos.</li></ul>
+<p>Una canción tiene tres páginas. Gira el <kbd>jog</kbd> para cambiar de página. Cada página tiene ocho knobs, de K1 a K8.</p>
+<h3>Página 1</h3>
+<figure><svg class="knobs" viewBox="0 0 480 250" role="img" aria-label="K1 KEY, K2 STEPS, K3 BARS, K4 END, K5 RAMP BARS, K6 BRIDGE, K7 INTRO, K8 BPM"><circle class="ring" cx="60" cy="60" r="30"/><line class="tick" x1="60" y1="60" x2="46" y2="43"/><text class="n" x="60" y="112">K1</text><text class="k" x="60" y="130" style="font-size:17px">KEY</text><circle class="ring" cx="180" cy="60" r="30"/><line class="tick" x1="180" y1="60" x2="170" y2="41"/><text class="n" x="180" y="112">K2</text><text class="k" x="180" y="130" style="font-size:17px">STEPS</text><circle class="ring" cx="300" cy="60" r="30"/><line class="tick" x1="300" y1="60" x2="294" y2="39"/><text class="n" x="300" y="112">K3</text><text class="k" x="300" y="130" style="font-size:17px">BARS</text><circle class="ring" cx="420" cy="60" r="30"/><line class="tick" x1="420" y1="60" x2="418" y2="38"/><text class="n" x="420" y="112">K4</text><text class="k" x="420" y="130" style="font-size:17px">END</text><circle class="ring" cx="60" cy="180" r="30"/><line class="tick" x1="60" y1="180" x2="63" y2="158"/><text class="n" x="60" y="232">K5</text><text class="k" x="60" y="250" style="font-size:14px">RAMP BARS</text><circle class="ring" cx="180" cy="180" r="30"/><line class="tick" x1="180" y1="180" x2="188" y2="159"/><text class="n" x="180" y="232">K6</text><text class="k" x="180" y="250" style="font-size:17px">BRIDGE</text><circle class="ring" cx="300" cy="180" r="30"/><line class="tick" x1="300" y1="180" x2="312" y2="161"/><text class="n" x="300" y="232">K7</text><text class="k" x="300" y="250" style="font-size:17px">INTRO</text><circle class="ring" cx="420" cy="180" r="30"/><line class="tick" x1="420" y1="180" x2="435" y2="164"/><text class="n" x="420" y="232">K8</text><text class="k" x="420" y="250" style="font-size:17px">BPM</text></svg><figcaption>Los ocho knobs de la página 1 (K1 a K8).</figcaption></figure>
+<div class="tw"><table><thead><tr><th>Knob</th><th>Qué hace</th></tr></thead><tbody>
+<tr><td><kbd>K1 KEY</kbd></td><td>Muestra la tonalidad. Es solo informativo y no transpone nada.</td></tr>
+<tr><td><kbd>K2 STEPS</kbd></td><td>Muestra el número de pasos. Clic en el jog abre la página SEQUENCE.</td></tr>
+<tr><td><kbd>K3 BARS</kbd></td><td>Compases por paso.</td></tr>
+<tr><td><kbd>K4 END</kbd></td><td>Modo de final: STOP, NEXT o RAMP.</td></tr>
+<tr><td><kbd>K5 RAMP BARS</kbd></td><td>Duración de la rampa.</td></tr>
+<tr><td><kbd>K6 BRIDGE</kbd></td><td>La escena del puente.</td></tr>
+<tr><td><kbd>K7 INTRO</kbd></td><td>La escena de intro.</td></tr>
+<tr><td><kbd>K8 BPM</kbd></td><td>El tempo de la canción. Si giras rápido, avanza más deprisa. <kbd>Shift</kbd> + <kbd>K8</kbd> va de 0,1 en 0,1 BPM.</td></tr></tbody></table></div>
+<h3>Página 2</h3>
+<ul><li><kbd>K1 FILL</kbd>: la escena de relleno (la usa el pad FILL).</li></ul>
+<h3>Página 3: macros</h3>
+<p>Cada knob envía un número de CC. <kbd>Shift</kbd> + knob elige a qué dispositivo va. En modo Live, los knobs 1 a 8 envían esos CC por el canal de ese dispositivo. Las macros se guardan con cada canción.</p>
+<div class="note"><p><strong>Consejo:</strong> algunos knobs necesitan varios clics por paso. END necesita 6, KEY, BRIDGE e INTRO necesitan 4, y BARS necesita 2.</p></div></section>
+<section id="es-sequence"><h2>La página SEQUENCE</h2>
+<p>Un clic en el <kbd>jog</kbd> sobre <kbd>K2 STEPS</kbd> abre la lista de pasos.</p>
+<ul>
+<li>Un <strong>pad de escena</strong> (fila inferior) añade un paso.</li>
+<li><kbd>K1</kbd> mueve el paso seleccionado.</li>
+<li><kbd>K2</kbd> cambia sus compases.</li>
+<li><kbd>Delete</kbd> lo elimina.</li></ul></section>
+<section id="es-setlists"><h2>Setlists (conciertos)</h2>
+<p>Una <strong>setlist</strong> es un concierto: una lista de Sets de Movy, con una canción por Set. La primera canción del Brain de cada Set aporta las escenas, el BPM, la tonalidad y el modo de final.</p>
+<p>Un clic en el <kbd>jog</kbd> en la pantalla Live abre <strong>SETLISTS</strong>. Se guardan de forma global en <code>setlists.json</code>. La última setlist que abriste es la activa.</p>
+<ul>
+<li><kbd>[NEW]</kbd> crea una setlist. <kbd>Capture</kbd> la renombra. <kbd>Delete</kbd> dos veces la borra. <kbd>Copy</kbd> (el botón de duplicar de la página de Sets) la duplica. <kbd>+</kbd> / <kbd>-</kbd> reordenan.</li>
+<li>Haz clic en una setlist para ver sus canciones, cada una con su BPM y tonalidad. <kbd>[ADD]</kbd> elige un Set de tu lista de Sets. <kbd>Delete</kbd> quita una canción. <kbd>+</kbd> / <kbd>-</kbd> reordenan. Un clic abre el editor de canciones de ese Set.</li>
+<li><kbd>[THIS SET]</kbd> es la lista de canciones del Set abierto. <kbd>[DEVICES]</kbd> es la lista de dispositivos.</li></ul>
+<h3>Tocar un concierto</h3>
+<ol class="steps">
+<li>Pulsa <kbd>Play</kbd>. La escena de intro de la canción se repite hasta que estés listo.</li>
+<li>Con una setlist activa, los <strong>pads de la fila superior son sus canciones</strong>. Hay 8 por página. Los pads 5 y 6 de la fila inferior cambian de página.</li>
+<li>Pulsa un pad para <strong>armar</strong> una canción. Entra cuando acaba la actual. Si es de otro Set, empieza a cargarse al momento.</li>
+<li><kbd>Shift</kbd> + pad cambia en el <strong>siguiente compás</strong>, sin esperar al final.</li>
+<li>Cuando una canción acaba con modo NEXT o RAMP, el siguiente Set se abre en el compás, a su propio tempo, y su canción empieza desde el paso 1. RAMP antes acelera o frena hasta el BPM de la siguiente canción.</li></ol>
+<div class="note"><p>Si la siguiente canción aún no ha cargado, Movy espera. Nunca corta la música.</p></div></section>
+<section id="es-hold"><h2>HOLD, SKIP y FILL</h2>
+<p>Mientras suena una canción, tres pads la dirigen:</p>
+<ul>
+<li><kbd>Pad 1</kbd> <strong>HOLD:</strong> mantiene la sección actual en bucle. La cuenta de compases se congela y se enciende el indicador <kbd>1 HOLD</kbd>. Púlsalo otra vez para soltar. Úsalo para alargar un estribillo cuando el público está arriba, para tocar algo encima o para hablar con el público.</li>
+<li><kbd>Pad 2</kbd> <strong>SKIP:</strong> salta a la siguiente sección en el próximo compás. Úsalo cuando una sección se hace larga. Púlsalo varias veces para saltar varias secciones.</li>
+<li><kbd>Pad 3</kbd> <strong>FILL:</strong> toca un compás de la escena de relleno de la canción (por ejemplo un redoble) y vuelve a tu sección sin perder la cuenta. Úsalo en el último compás antes de un cambio.</li></ul>
+<div class="ex"><p><strong>Ejemplo:</strong> al público le encanta la estrofa, así que pulsas <kbd>HOLD</kbd> para quedarte 8 compases más. Pulsas <kbd>FILL</kbd> para el redoble. Luego <kbd>HOLD</kbd> otra vez para soltar y entrar al estribillo. Si el estribillo se alarga, <kbd>SKIP</kbd> al puente.</p></div></section>
+<section id="es-finales"><h2>Modos de final</h2>
+<p>Qué pasa después del último paso:</p>
+<ul><li><kbd>STOP</kbd> la canción se para.</li><li><kbd>NEXT</kbd> empieza la siguiente canción.</li><li><kbd>RAMP</kbd> el tempo cambia poco a poco durante RAMP BARS y sigue la siguiente canción.</li></ul></section>
+<section id="es-cues"><h2>Cues</h2>
+<p>Una <strong>cue</strong> envía MIDI cuando empieza una sección.</p>
+<ol class="steps">
+<li><kbd>Shift</kbd> + pad de escena abre las cues de esa sección.</li>
+<li><kbd>[ADD]</kbd> crea una cue.</li>
+<li><kbd>K1</kbd> elige el tipo: <strong>PC</strong> (cambio de programa, con bank select), <strong>CC</strong>, <strong>mute</strong> o <strong>tempo</strong>.</li>
+<li><kbd>K2</kbd> a <kbd>K5</kbd> rellenan los campos de ese tipo.</li></ol>
+<p>Cada cue sale un poco antes, según el tiempo de antelación (lead) del dispositivo que la recibe.</p></section>
+<section id="es-dispositivos"><h2>Dispositivos</h2>
+<p>La página <kbd>[DEVICES]</kbd> lista los dispositivos MIDI a los que Movy puede enviar (hasta 16). La lista está a la derecha. Los ajustes del dispositivo seleccionado están a la izquierda.</p>
+<p>El <kbd>jog</kbd> selecciona un dispositivo. <kbd>[ADD]</kbd> añade uno. <kbd>Delete</kbd> lo quita. <kbd>Capture</kbd> lo renombra.</p>
+<div class="tw"><table><thead><tr><th>Knob</th><th>Ajuste</th></tr></thead><tbody>
+<tr><td><kbd>K1 CH</kbd></td><td>Canal MIDI.</td></tr>
+<tr><td><kbd>K2 CLOCK</kbd></td><td>ON: le llegan el reloj MIDI y el Start/Stop.</td></tr>
+<tr><td><kbd>K3 LEAD</kbd></td><td>Con cuántos ms de antelación se envían sus cues.</td></tr>
+<tr><td><kbd>K4 PC</kbd></td><td>ON: acepta cambios de programa.</td></tr></tbody></table></div>
+<p>La lista se guarda en <code>devices.json</code>. Es global, así que te acompaña en todos los Sets. Dos dispositivos pueden compartir canal, y suenan los dos. Movy envía reloj y Start/Stop siempre que algún dispositivo tenga CLOCK en ON.</p></section>
+<section id="es-panico"><h2>Pánico</h2>
+<p>Mantén pulsados los dos últimos pads de la fila inferior (rojos) durante medio segundo. Movy envía All Notes Off y All Sound Off por los 16 canales y se detiene.</p></section>
+<section id="es-ref"><h2>Referencia rápida</h2>
+<div class="tw"><table><thead><tr><th>Control</th><th>Acción</th></tr></thead><tbody>
+<tr><td><kbd>Shift</kbd> + <kbd>Step 4</kbd></td><td>Entrar / salir del modo Live</td></tr>
+<tr><td><kbd>Play</kbd></td><td>Arrancar la canción (suena la intro en bucle)</td></tr>
+<tr><td>Clic en el <kbd>jog</kbd> (pantalla Live)</td><td>Abrir SETLISTS</td></tr>
+<tr><td>Pad de la fila superior</td><td>Armar una canción (entra cuando acaba la actual)</td></tr>
+<tr><td><kbd>Shift</kbd> + pad de la fila superior</td><td>Cambiar de canción en el siguiente compás</td></tr>
+<tr><td>Pads inferiores <kbd>5</kbd> / <kbd>6</kbd></td><td>Página anterior / siguiente de canciones de la setlist</td></tr>
+<tr><td><kbd>Pad 1</kbd> HOLD</td><td>Mantener en bucle la sección actual</td></tr>
+<tr><td><kbd>Pad 2</kbd> SKIP</td><td>Saltar a la siguiente sección</td></tr>
+<tr><td><kbd>Pad 3</kbd> FILL</td><td>Tocar un compás de la escena de relleno</td></tr>
+<tr><td><kbd>Shift</kbd> + pad de escena</td><td>Abrir las cues de esa sección</td></tr>
+<tr><td>Dos últimos pads inferiores (0,5 s)</td><td>Pánico</td></tr>
+<tr><td><kbd>Shift</kbd> + <kbd>K8</kbd></td><td>BPM en pasos de 0,1</td></tr>
+<tr><td><kbd>Capture</kbd> / <kbd>Delete</kbd> / <kbd>+</kbd> <kbd>-</kbd> / <kbd>Back</kbd></td><td>Renombrar / borrar (pulsar dos veces) / reordenar / subir de nivel</td></tr></tbody></table></div></section>
+</div><div data-l="en" hidden><h1>Movy Brain: live songs</h1>
+<p class="lead">Manual for Live mode: play your scenes as songs and concerts.</p>
+<section id="en-what"><h2>What the Brain is</h2>
+<p>The Brain is Movy's live-performance layer. You build <strong>songs</strong> from your <strong>scenes</strong>. Then Movy plays them one after another, so you don't have to touch the Move between sections. While a section plays, <strong>cues</strong> can send MIDI to your hardware (synths, pedals, drum machines).</p>
+<p>You can also chain songs into a <strong>setlist</strong> and play a whole concert.</p></section>
+<section id="en-enter"><h2>Entering and leaving Live mode</h2>
+<p>Press <kbd>Shift</kbd> + <kbd>Step 4</kbd>. Press it again to leave.</p></section>
+<section id="en-screen"><h2>The Live screen</h2>
+<figure><div class="oled" role="img" aria-label="Live screen: LIVE PLAYING, MY SONG, 120 BPM, KEY Am, SCENE 3 STEP 3/6, NEXT SCENE 2, END NEXT, 1 HOLD, 2 SKIP, ARM"><div class="r hd"><span>LIVE</span><span class="dim">PLAYING</span></div><div class="r"><span class="song">MY SONG</span></div><div class="r"><span class="inv">120 BPM</span><span>KEY Am</span></div><div class="r"><span>SCENE 3</span><span>STEP 3/6</span></div><div class="bar"><i></i></div><div class="r"><span class="dim">NEXT SCENE 2</span></div><div class="r"><span class="dim">END NEXT</span><span class="pills"><span class="pill on">1 HOLD</span><span class="pill">2 SKIP</span><span class="pill">ARM</span></span></div></div><figcaption>What the Live screen looks like on the Move (a rough drawing; the sample texts are made up).</figcaption></figure>
+<ul>
+<li><strong>Big line:</strong> the song name. BPM and KEY are under it.</li>
+<li><strong>Below:</strong> the current scene, the step as <code>x/total</code>, a progress bar with the bars left, and what comes next (the next section or the next song).</li>
+<li><strong>Bottom row:</strong> the song's end mode (STOP, NEXT or RAMP) and three pills: <kbd>1 HOLD</kbd>, <kbd>2 SKIP</kbd> and <kbd>ARM</kbd>.</li></ul></section>
+<section id="en-steps"><h2>Songs, scenes and steps</h2>
+<p>A <strong>scene</strong> is a part of your music (verse, chorus, drum roll...). A <strong>step</strong> is one scene played for a number of bars (BARS). When the bars are done, the song moves to the next step.</p>
+<p>A song can be any list of scenes, in any order, with repeats. It can have up to about 128 steps.</p>
+<p>Example (BARS = 8):</p>
+<div class="tw"><table><thead><tr><th>Step</th><th>Scene</th><th>Plays for</th></tr></thead><tbody>
+<tr><td>1</td><td>Intro</td><td>8 bars</td></tr><tr><td>2</td><td>Verse</td><td>8 bars</td></tr><tr><td>3</td><td>Chorus</td><td>8 bars</td></tr><tr><td>4</td><td>Verse</td><td>8 bars</td></tr><tr><td>5</td><td>Chorus</td><td>8 bars</td></tr><tr><td>6</td><td>Bridge</td><td>8 bars</td></tr></tbody></table></div>
+<p>You can change the bars of each step on the SEQUENCE page.</p></section>
+<section id="en-editor"><h2>The song editor</h2>
+<p><kbd>jog</kbd> click on the Live screen opens <strong>SETLISTS</strong>. Your open Set's own songs are in the <kbd>[THIS SET]</kbd> row. Open a song to edit it.</p>
+<ul>
+<li><kbd>[NEW]</kbd> creates a song.</li>
+<li><kbd>Capture</kbd> renames the selected song.</li>
+<li><kbd>+</kbd> / <kbd>-</kbd> (Up / Down arrows) move the song one place earlier or later.</li>
+<li><kbd>Delete</kbd>, pressed twice, deletes it.</li>
+<li><kbd>Back</kbd> goes up one level.</li>
+<li>The <kbd>[DEVICES]</kbd> row opens the device list.</li></ul>
+<p>A song has three pages. Turn the <kbd>jog</kbd> to change page. Each page has eight knobs, K1 to K8.</p>
+<h3>Page 1</h3>
+<figure><svg class="knobs" viewBox="0 0 480 250" role="img" aria-label="K1 KEY, K2 STEPS, K3 BARS, K4 END, K5 RAMP BARS, K6 BRIDGE, K7 INTRO, K8 BPM"><circle class="ring" cx="60" cy="60" r="30"/><line class="tick" x1="60" y1="60" x2="46" y2="43"/><text class="n" x="60" y="112">K1</text><text class="k" x="60" y="130" style="font-size:17px">KEY</text><circle class="ring" cx="180" cy="60" r="30"/><line class="tick" x1="180" y1="60" x2="170" y2="41"/><text class="n" x="180" y="112">K2</text><text class="k" x="180" y="130" style="font-size:17px">STEPS</text><circle class="ring" cx="300" cy="60" r="30"/><line class="tick" x1="300" y1="60" x2="294" y2="39"/><text class="n" x="300" y="112">K3</text><text class="k" x="300" y="130" style="font-size:17px">BARS</text><circle class="ring" cx="420" cy="60" r="30"/><line class="tick" x1="420" y1="60" x2="418" y2="38"/><text class="n" x="420" y="112">K4</text><text class="k" x="420" y="130" style="font-size:17px">END</text><circle class="ring" cx="60" cy="180" r="30"/><line class="tick" x1="60" y1="180" x2="63" y2="158"/><text class="n" x="60" y="232">K5</text><text class="k" x="60" y="250" style="font-size:14px">RAMP BARS</text><circle class="ring" cx="180" cy="180" r="30"/><line class="tick" x1="180" y1="180" x2="188" y2="159"/><text class="n" x="180" y="232">K6</text><text class="k" x="180" y="250" style="font-size:17px">BRIDGE</text><circle class="ring" cx="300" cy="180" r="30"/><line class="tick" x1="300" y1="180" x2="312" y2="161"/><text class="n" x="300" y="232">K7</text><text class="k" x="300" y="250" style="font-size:17px">INTRO</text><circle class="ring" cx="420" cy="180" r="30"/><line class="tick" x1="420" y1="180" x2="435" y2="164"/><text class="n" x="420" y="232">K8</text><text class="k" x="420" y="250" style="font-size:17px">BPM</text></svg><figcaption>The eight knobs of page 1 (K1 to K8).</figcaption></figure>
+<div class="tw"><table><thead><tr><th>Knob</th><th>What it does</th></tr></thead><tbody>
+<tr><td><kbd>K1 KEY</kbd></td><td>Shows the key. It is only a display and does not transpose anything.</td></tr>
+<tr><td><kbd>K2 STEPS</kbd></td><td>Shows the number of steps. Jog click opens the SEQUENCE page.</td></tr>
+<tr><td><kbd>K3 BARS</kbd></td><td>Bars per step.</td></tr>
+<tr><td><kbd>K4 END</kbd></td><td>End mode: STOP, NEXT or RAMP.</td></tr>
+<tr><td><kbd>K5 RAMP BARS</kbd></td><td>Length of the ramp.</td></tr>
+<tr><td><kbd>K6 BRIDGE</kbd></td><td>The bridge scene.</td></tr>
+<tr><td><kbd>K7 INTRO</kbd></td><td>The intro scene.</td></tr>
+<tr><td><kbd>K8 BPM</kbd></td><td>The song tempo. Turn fast to move faster. <kbd>Shift</kbd> + <kbd>K8</kbd> moves in 0.1 BPM.</td></tr></tbody></table></div>
+<h3>Page 2</h3>
+<ul><li><kbd>K1 FILL</kbd>: the fill scene (used by the FILL pad).</li></ul>
+<h3>Page 3: macros</h3>
+<p>Each knob sends a CC number. <kbd>Shift</kbd> + knob picks which device receives it. In Live mode, knobs 1 to 8 send those CCs on that device's channel. Macros are saved with each song.</p>
+<div class="note"><p><strong>Tip:</strong> some knobs need several clicks per step. END needs 6, KEY, BRIDGE and INTRO need 4, and BARS needs 2.</p></div></section>
+<section id="en-sequence"><h2>The SEQUENCE page</h2>
+<p><kbd>jog</kbd> click on <kbd>K2 STEPS</kbd> opens the step list.</p>
+<ul>
+<li>A <strong>scene pad</strong> (bottom row) adds a step.</li>
+<li><kbd>K1</kbd> moves the selected step.</li>
+<li><kbd>K2</kbd> sets its bars.</li>
+<li><kbd>Delete</kbd> removes it.</li></ul></section>
+<section id="en-setlists"><h2>Setlists (concerts)</h2>
+<p>A <strong>setlist</strong> is a concert: a list of Movy Sets, with one song per Set. The Set's first Brain song gives the scenes, BPM, key and end mode.</p>
+<p><kbd>jog</kbd> click on the Live screen opens <strong>SETLISTS</strong>. They are saved globally in <code>setlists.json</code>. The last setlist you opened is the active one.</p>
+<ul>
+<li><kbd>[NEW]</kbd> creates a setlist. <kbd>Capture</kbd> renames it. <kbd>Delete</kbd> twice deletes it. <kbd>Copy</kbd> (the duplicate button of the Sets page) duplicates it. <kbd>+</kbd> / <kbd>-</kbd> reorder.</li>
+<li>Click a setlist to see its songs, each with BPM and key. <kbd>[ADD]</kbd> picks a Set from your Set list. <kbd>Delete</kbd> removes a song. <kbd>+</kbd> / <kbd>-</kbd> reorder. A click opens that Set's song editor.</li>
+<li><kbd>[THIS SET]</kbd> is the song list of the open Set. <kbd>[DEVICES]</kbd> is the device list.</li></ul>
+<h3>Playing a concert</h3>
+<ol class="steps">
+<li>Press <kbd>Play</kbd>. The song's intro scene loops until you are ready.</li>
+<li>With an active setlist, the <strong>top-row pads are its songs</strong>. There are 8 per page. Bottom pads 5 and 6 turn the page.</li>
+<li>Press a pad to <strong>arm</strong> a song. It enters when the current song ends. If it is from another Set, it starts loading right away.</li>
+<li><kbd>Shift</kbd> + pad switches at the <strong>next bar</strong> instead of waiting for the end.</li>
+<li>When a song ends with end mode NEXT or RAMP, the next Set opens on the bar, at its own tempo, and its song starts from step 1. RAMP first speeds up or slows down to the next song's BPM.</li></ol>
+<div class="note"><p>If the next song is not loaded yet, Movy waits. It never stops the music.</p></div></section>
+<section id="en-hold"><h2>HOLD, SKIP and FILL</h2>
+<p>While a song plays, three pads steer it:</p>
+<ul>
+<li><kbd>Pad 1</kbd> <strong>HOLD:</strong> keeps the current section looping. The bar count freezes and the <kbd>1 HOLD</kbd> pill lights. Press again to release. Use it to stretch a chorus when the crowd is up, to play something on top, or to talk to the audience.</li>
+<li><kbd>Pad 2</kbd> <strong>SKIP:</strong> jumps to the next section at the next bar. Use it when a section drags. Press it several times to skip several sections.</li>
+<li><kbd>Pad 3</kbd> <strong>FILL:</strong> plays one bar of the song's fill scene (for example a drum roll), then returns to your section without losing the count. Use it on the last bar before a change.</li></ul>
+<div class="ex"><p><strong>Example:</strong> the crowd loves the verse, so press <kbd>HOLD</kbd> to stay 8 more bars. Press <kbd>FILL</kbd> for the roll. Then <kbd>HOLD</kbd> again to release into the chorus. If the chorus drags, <kbd>SKIP</kbd> to the bridge.</p></div></section>
+<section id="en-ends"><h2>End modes</h2>
+<p>What happens after the last step:</p>
+<ul><li><kbd>STOP</kbd> the song stops.</li><li><kbd>NEXT</kbd> the next song starts.</li><li><kbd>RAMP</kbd> the tempo changes gradually over RAMP BARS, and the next song follows.</li></ul></section>
+<section id="en-cues"><h2>Cues</h2>
+<p>A <strong>cue</strong> sends MIDI when a section starts.</p>
+<ol class="steps">
+<li><kbd>Shift</kbd> + scene pad opens the cues of that section.</li>
+<li><kbd>[ADD]</kbd> creates a cue.</li>
+<li><kbd>K1</kbd> picks the type: <strong>PC</strong> (program change, with bank select), <strong>CC</strong>, <strong>mute</strong> or <strong>tempo</strong>.</li>
+<li><kbd>K2</kbd> to <kbd>K5</kbd> fill in the fields for that type.</li></ol>
+<p>Each cue is sent a little early, by the lead time of the receiving device.</p></section>
+<section id="en-devices"><h2>Devices</h2>
+<p>The <kbd>[DEVICES]</kbd> page lists the MIDI devices Movy can send to (up to 16). The list is on the right. The selected device's settings are on the left.</p>
+<p>Jog selects a device. <kbd>[ADD]</kbd> adds one. <kbd>Delete</kbd> removes it. <kbd>Capture</kbd> renames it.</p>
+<div class="tw"><table><thead><tr><th>Knob</th><th>Setting</th></tr></thead><tbody>
+<tr><td><kbd>K1 CH</kbd></td><td>MIDI channel.</td></tr>
+<tr><td><kbd>K2 CLOCK</kbd></td><td>ON: MIDI clock and Start/Stop go to this device.</td></tr>
+<tr><td><kbd>K3 LEAD</kbd></td><td>How early, in ms, its cues are sent.</td></tr>
+<tr><td><kbd>K4 PC</kbd></td><td>ON: it accepts program changes.</td></tr></tbody></table></div>
+<p>The list is saved in <code>devices.json</code>. It is global, so it follows you across all Sets. Two devices can share a channel, and both will play. Movy sends clock and Start/Stop whenever any device has CLOCK on.</p></section>
+<section id="en-panic"><h2>Panic</h2>
+<p>Hold the last two pads of the bottom row (red) for half a second. Movy sends All Notes Off and All Sound Off on all 16 channels, then stops.</p></section>
+<section id="en-ref"><h2>Quick reference</h2>
+<div class="tw"><table><thead><tr><th>Control</th><th>Action</th></tr></thead><tbody>
+<tr><td><kbd>Shift</kbd> + <kbd>Step 4</kbd></td><td>Enter / leave Live mode</td></tr>
+<tr><td><kbd>Play</kbd></td><td>Start the song (intro loops)</td></tr>
+<tr><td><kbd>jog</kbd> click (Live screen)</td><td>Open SETLISTS</td></tr>
+<tr><td>Top-row pad</td><td>Arm a song (enters when the current one ends)</td></tr>
+<tr><td><kbd>Shift</kbd> + top-row pad</td><td>Switch song at the next bar</td></tr>
+<tr><td>Bottom pads <kbd>5</kbd> / <kbd>6</kbd></td><td>Previous / next page of setlist songs</td></tr>
+<tr><td><kbd>Pad 1</kbd> HOLD</td><td>Keep looping the current section</td></tr>
+<tr><td><kbd>Pad 2</kbd> SKIP</td><td>Jump to the next section</td></tr>
+<tr><td><kbd>Pad 3</kbd> FILL</td><td>Play one bar of the fill scene</td></tr>
+<tr><td><kbd>Shift</kbd> + scene pad</td><td>Open that section's cues</td></tr>
+<tr><td>Last two bottom pads (hold 0.5 s)</td><td>Panic</td></tr>
+<tr><td><kbd>Shift</kbd> + <kbd>K8</kbd></td><td>BPM in 0.1 steps</td></tr>
+<tr><td><kbd>Capture</kbd> / <kbd>Delete</kbd> / <kbd>+</kbd> <kbd>-</kbd> / <kbd>Back</kbd></td><td>Rename / delete (press twice) / reorder / go up</td></tr></tbody></table></div></section>
+</div></main></div></div>
+<script>
+(function(){
+var L=document.querySelectorAll('[data-l]'),B=document.querySelectorAll('[data-set]'),T=document.querySelectorAll('.toc');
+function set(l,save){L.forEach(function(e){e.hidden=e.dataset.l!==l});B.forEach(function(b){b.setAttribute('aria-pressed',b.dataset.set===l)});document.documentElement.lang=l;
+if(save){try{localStorage.setItem('brain-lang',l)}catch(e){}}}
+var s='es';try{var v=localStorage.getItem('brain-lang');if(v==='en'||v==='es')s=v}catch(e){}
+set(s,false);
+B.forEach(function(b){b.addEventListener('click',function(){set(b.dataset.set,true)})});
+var mq=window.matchMedia('(min-width:860px)');
+function fit(){T.forEach(function(d){d.open=mq.matches})}fit();
+if(mq.addEventListener)mq.addEventListener('change',fit);
+T.forEach(function(d){d.addEventListener('click',function(e){if(e.target.tagName==='A'&&!mq.matches)d.open=false})});
+var links=document.querySelectorAll('.toc a');
+if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){links.forEach(function(a){a.classList.toggle('on',a.getAttribute('href')==='#'+x.target.id)})}})},{rootMargin:'-90px 0px -70% 0px'});document.querySelectorAll('main section').forEach(function(x){io.observe(x)})}
+})();
+</script>
+</body>
+</html>
