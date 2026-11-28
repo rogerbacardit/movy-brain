@@ -15,12 +15,21 @@ export const LIBRARY_ROOT = '/data/UserData/UserLibrary/Movy';
 export const LIBRARY_SETS_DIR = LIBRARY_ROOT + '/Sets';
 
 let wanted = '';
+/* A setlist hand-over: this Set is to be opened ON THE BAR (`set open <uuid> bar`). */
+let barOpen = '';
 
 /** A session reset; the suites. */
-export function resetWantedSet(): void { wanted = ''; }
+export function resetWantedSet(): void { wanted = ''; barOpen = ''; }
 
 export function setsDir(): string { return LIBRARY_SETS_DIR; }
 
 /** The library Set the UI wants open; '' until the library has answered. */
 export function wantedSet(): string { return wanted; }
 export function wantSet(id: string): void { wanted = id; }
+
+/** Open `id` like `wantSet`, but quantised to the next bar of a running transport (setlist hand-over). */
+export function wantSetAtBar(id: string): void { wanted = id; barOpen = id; }
+/** openSet asks: is this open the bar-quantised one? */
+export function barOpenFor(id: string): boolean { return barOpen !== '' && barOpen === id; }
+/** brainLoad asks (once per load): was the Set just loaded a bar-quantised hand-over? Clears it. */
+export function takeBarOpen(): boolean { const b = barOpen !== ''; barOpen = ''; return b; }

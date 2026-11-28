@@ -1,0 +1,86 @@
+/* Live setlists — playback: the top-row pads are the active setlist's songs
+ * (8 per page; bottom-row pads 5 / 6 turn the page). See setlist-play.ts for
+ * the arming rules. A song of the open Set is an ordinary Brain song (its first). */
+
+import { seqState } from '../seq/state.js';
+import { currentSetUuid } from '../seq/set-session.js';
+import { wantSetAtBar } from '../seq/set-source.js';
+import { cancelPreload, preloadSet } from '../seq/set-preload.js';
+import { C_BLACK, C_GREEN, C_LIGHTGREY, C_WHITE } from '../seq/colors.js';
+import type { Sched } from './sched.js';
+import { type PlAct, plArm, plCur, plHandoff, plTarget, plTick, plWarm } from './setlist-play.js';
+import { infoOf, nameOf } from './setlist-info.js';
+import { list, pl, ui } from './setlist-state.js';
+import { slFlush } from './setlist-live.js';
+
+const DIM = 99;
+export const PAGE = 8;
+
+export function slPadsOn(): boolean { const l = list(); return !!l && l.songs.length > 0; }
+
+function act(a: PlAct): boolean {
+    if (a.kind === 'preload') preloadSet(a.uuid);
+    else if (a.kind === 'unpreload') cancelPreload();
+    else if (a.kind === 'open') wantSetAtBar(a.uuid);
+    return a.kind === 'local';
+}
+
+/** A pad of the top row (0-7). True = the song is in the open Set: Brain picks its own song 0. */
+export function slPadPress(i: number, shift: boolean, st: Sched): boolean {
+    let local = false;
+    for (const a of plArm(pl, list(), ui.page * PAGE + i, currentSetUuid(), shift, Date.now())) local = act(a) || local;
+    if (pl.armed >= 0) st.armed = -1;
+    return local;
+}
+
+export function slPage(d: number): void {
+    const l = list();
+    if (l) ui.page = Math.max(0, Math.min(Math.floor((l.songs.length - 1) / PAGE), ui.page + d));
+}
+
+/** LED colour of a pad on the Live screen, -1 = not a setlist pad. */
+export function slPadColor(i: number): number {
+    const l = list();
+    if (!l) return -1;
+    if (i === 4 || i === 5) return l.songs.length > PAGE ? C_LIGHTGREY : -1;
+    if (i < 24 || i > 31) return -1;
+    const idx = ui.page * PAGE + i - 24;
+    if (idx >= l.songs.length) return C_BLACK;
+    if (idx === pl.armed) return C_WHITE;
+    return idx === plCur(pl, l, currentSetUuid()) ? C_GREEN : DIM;
+}
+
+/** Before each bar: tell the scheduler whether the next song lives in another Set. */
+export function slSync(st: Sched): void {
+    const l = list(), cur = currentSetUuid();
+    const t = plTarget(pl, l, cur), s = t >= 0 ? l!.songs[t] : null;
+    if (!s || s.uuid === cur) { st.foreign = -1; st.foreignArmed = false; return; }
+    st.foreign = Math.round(infoOf(s.uuid).bpm * 100);
+    st.foreignArmed = pl.armed === t;
+    const w = plWarm(pl, l, cur);
+    if (w) act(w);
+}
+
+/** The scheduler finished the song and the next one is in another Set. */
+export function slHandoff(): void { plHandoff(pl, list(), currentSetUuid(), Date.now()); }
+
+/** Every tick. True = Brain must start the new Set's song from step 1 now. */
+export function slTick(bar: number, playing: boolean): boolean {
+    slFlush(false);
+    const a = plTick(pl, list(), seqState.setPreload, Date.now());
+    if (a) act(a);
+    if (!playing) ui.pendingStart = false;
+    if (ui.pendingStart && bar > ui.entryBar) { ui.pendingStart = false; return true; }
+    return false;
+}
+
+/** Name of the song the next handoff goes to ('' = none). */
+export function slTargetName(): string {
+    const l = list(), t = plTarget(pl, l, currentSetUuid());
+    return t >= 0 ? nameOf(l!.songs[t].uuid, l!.songs[t].name) : '';
+}
+
+export function slArmedName(): string {
+    const l = list(), s = l?.songs[pl.armed];
+    return s ? nameOf(s.uuid, s.name) : '';
+}

@@ -57,6 +57,12 @@ import { macroTurn } from './macro-knobs.js';
 import { devAdd, devCells, devJog, devKnob, devRemove, devText } from './devedit.js';
 import { PANIC_PADS, panicDue, panicMsgs } from './panic.js';
 import {
+    slBackIn, slButtonIn, slClickIn, slDevBack, slEdit, slFlush, slJogIn, slLeaveDevices, slLevel, slLoad, slLoaded,
+    slMoveIn, slOpenTop, slReset, slReturns, slSongBack, slSongOpened, slTakeEdit,
+} from './setlist-live.js';
+import { slArmedName, slHandoff, slPadColor, slPadPress, slPadsOn, slPage, slSync, slTargetName, slTick } from './setlist-pads.js';
+import { slListVM } from './setlist-vm.js';
+import {
     type CueOut, type CueRamp, cueCancel, cueCompile, cueEnqueue, cueFlush, cueQueueNew, cueRampAt,
     msToBoundary,
 } from './cues.js';
@@ -124,6 +130,16 @@ export function brainLoad(o: unknown): void {
     cueCancel(cueQ); cueRamp = null;
     Object.assign(ed, edNew());
     if (enabled) { ensureSong(); schedArm(st); lastBar = -1; seqCmd('clockout ' + (clockWanted(devices) ? 1 : 0)); }
+    slLoaded();
+    if (slTakeEdit()) openSongEditor();
+}
+
+/** The first song of the open Set in the song editor (a setlist click); Back returns to the setlist. */
+function openSongEditor(): void {
+    if (brain.songs.length === 0) return;
+    ed.mode = 'song'; ed.song = 0; ed.page = 0; ed.confirm = false;
+    slSongOpened();
+    appState.dirty = true;
 }
 
 export function brainData(): BrainSet { return brain; }
@@ -153,7 +169,7 @@ export function brainShortcut(): void {
         appState.currentView = closeParamPage();
     } else {
         brainSwitch(true);
-        ed.mode = 'live'; ed.confirm = false;
+        ed.mode = 'live'; ed.confirm = false; slReset();
         openParamPage(VIEW_BRAIN);
     }
     appState.dirty = true;
@@ -164,7 +180,7 @@ function brainSwitch(on: boolean): void {
     enabled = on;
     lastBar = -1; lastRamp = -1; awaitReset = false;
     wasPlaying = seqState.playing;
-    if (on) { loadDevices(); ensureSong(); schedArm(st); } else { schedOff(st); cueCancel(cueQ); cueRamp = null; }
+    if (on) { loadDevices(); slLoad(); ensureSong(); schedArm(st); } else { schedOff(st); cueCancel(cueQ); cueRamp = null; slFlush(true); }
     seqCmd('clockout ' + (on && clockWanted(devices) ? 1 : 0));
 }
 
@@ -190,6 +206,7 @@ function run(actions: BrainAction[], boundary: number): void {
             const song = a.song !== undefined ? brain.songs[a.song] : undefined;
             if (song) cueEnqueue(cueQ, cueCompile(song.cues[a.scene], devices, boundary));
         } else if (a.kind === 'stop') { seqCmd('stop'); seqState.playing = false; }
+        else if (a.kind === 'handoff') slHandoff();
     }
     if (actions.length > 0) appState.dirty = true;
 }
@@ -224,6 +241,7 @@ export function brainTick(): void {
     if (!enabled) return;
     cueFlush(cueQ, Date.now(), cueSink);
     devFlush(false);
+    if (!seqState.playing) slTick(0, false);
     for (let k = 0; k < 8; k++) {
         const m = macroPend[k];
         if (m) { macroPend[k] = null; platform.externalSend(macroMsg(m, devices)); }
@@ -246,8 +264,15 @@ export function brainTick(): void {
         awaitReset = false;
     }
     const bar = Math.floor(tick / TICKS_PER_BAR);
+    if (slTick(bar, true)) {
+        /* A setlist hand-over has swapped in: its song starts from step 1 on the next bar. */
+        schedArm(st); st.lastBar = bar; lastBar = bar;
+        run(schedPick(st, brain, 0, true), nextBarAt());
+        appState.dirty = true;
+    }
     if (bar !== lastBar) {
         lastBar = bar;
+        slSync(st);
         run(schedBar(st, brain, bar, seqState.bpmX100), nextBarAt());
         appState.dirty = true;
     }
@@ -298,6 +323,9 @@ export function brainPad(padNote: number, padMin: number, shift = false): void {
     else if (i === PAD_FILL) run(schedFill(st, brain), nextBarAt());
     else if (i >= SCENE_PAD0 && i < SCENE_PAD0 + SCENES) {
         if (edScene(ed, brain, i - SCENE_PAD0, shift, liveSong())) changed();
+    } else if ((i === 4 || i === 5) && slPadsOn()) slPage(i === 4 ? -1 : 1);
+    else if (i >= SONG_PAD0 && i < SONG_PAD0 + 8 && slPadsOn()) {
+        if (slPadPress(i - SONG_PAD0, shift, st)) run(schedPick(st, brain, 0, shift && seqState.playing), nextBarAt());
     } else if (i >= SONG_PAD0 && i - SONG_PAD0 < brain.songs.length) {
         const s = i - SONG_PAD0;
         if (ed.mode === 'songs') ed.list = s;
@@ -318,8 +346,12 @@ export function brainStep(button: number): void {
     appState.dirty = true;
 }
 
+/** Live with a setlist screen up: the controls are the setlist's, not the Set's. */
+const onSetlist = (): boolean => ed.mode === 'live' && slLevel() !== 'off';
+
 export function brainJog(delta: number): void {
-    if (ed.mode === 'devices') ed.dev = devJog(ed.dev, devices, delta);
+    if (onSetlist()) slJogIn(delta);
+    else if (ed.mode === 'devices') ed.dev = devJog(ed.dev, devices, delta);
     else edJog(ed, brain, delta);
     appState.dirty = true;
 }
@@ -336,6 +368,7 @@ function liveMacro(k: number, delta: number): void {
 }
 
 export function brainKnob(k: number, delta: number, shift = false): void {
+    if (onSetlist()) return;
     if (ed.mode === 'live') liveMacro(k, delta);
     else if (ed.mode === 'devices') {
         ed.hot = k; ed.hotAt = Date.now();
@@ -354,6 +387,9 @@ export function brainKnobTouch(k: number, down: boolean): void {
 /** Back: one level up the editor. False at Live — the caller closes the screen. */
 export function brainBack(): boolean {
     if (ed.mode === 'devices') devFlush(true);
+    if (ed.mode === 'devices' && slDevBack()) { slLeaveDevices(); ed.mode = 'live'; appState.dirty = true; return true; }
+    if (ed.mode === 'song' && slReturns()) { ed.mode = 'live'; slSongBack(); appState.dirty = true; return true; }
+    if (onSetlist()) { slBackIn(); appState.dirty = true; return true; }
     const used = edBack(ed);
     if (used) appState.dirty = true;
     return used;
@@ -369,8 +405,16 @@ function deleteNow(): void {
     if (edDelete(ed, brain)) changed();
 }
 
+function setlistClick(): void {
+    const e = slClickIn();
+    if (e.kind === 'devices') { ed.mode = 'devices'; ed.dev = 0; }
+    else if (e.kind === 'thisSet') { ed.mode = 'songs'; ed.list = liveSong(); ed.confirm = false; }
+    else if (e.kind === 'edit' && slEdit(e.uuid)) openSongEditor();
+}
+
 export function brainClick(): void {
-    if (ed.mode === 'devices') { ed.dev = devAdd(devices, ed.dev); devDirtyAt = Date.now(); }
+    if (ed.mode === 'live') { if (slLevel() === 'off') slOpenTop(); else setlistClick(); }
+    else if (ed.mode === 'devices') { ed.dev = devAdd(devices, ed.dev); devDirtyAt = Date.now(); }
     else if (ed.mode === 'songs' && ed.confirm) deleteNow();
     else if (edClick(ed, brain, liveSong())) changed();
     appState.dirty = true;
@@ -399,6 +443,7 @@ function rename(idx: number): void {
 
 /** Songs list: Move's -/+ move the selected song one place (the setlist order). True = consumed. */
 export function brainMove(dir: number): boolean {
+    if (onSetlist()) return slMoveIn(dir);
     if (ed.mode !== 'songs' || ed.confirm || ed.list >= brain.songs.length) return false;
     const from = ed.list;
     const to = brainMoveSong(brain, from, dir);
@@ -411,8 +456,17 @@ export function brainMove(dir: number): boolean {
 }
 
 /** Capture = rename, Delete = delete, on the song (list / settings) or the step / cue. */
+/** Copy: duplicates the setlist under the cursor. True = consumed. */
+export function brainCopy(): boolean {
+    if (!onSetlist()) return false;
+    slButtonIn('copy');
+    appState.dirty = true;
+    return true;
+}
+
 export function brainButton(b: 'capture' | 'delete'): void {
-    if (b === 'delete' && ed.mode === 'devices') { ed.dev = devRemove(devices, ed.dev); devDirtyAt = Date.now(); }
+    if (onSetlist()) slButtonIn(b);
+    else if (b === 'delete' && ed.mode === 'devices') { ed.dev = devRemove(devices, ed.dev); devDirtyAt = Date.now(); }
     else if (b === 'delete') deleteNow();
     else if (ed.mode === 'devices') rename(ed.dev);
     else if (ed.mode === 'songs') rename(ed.list);
@@ -433,6 +487,8 @@ export function brainPadColor(i: number): number {
     if (i === PAD_FILL) return !brain.songs[liveSong()] || brain.songs[liveSong()].fill < 0 ? C_BLACK : st.fillBar >= 0 ? C_WHITE : C_LIGHTGREY;
     if (i === PANIC_PADS[0] || i === PANIC_PADS[1]) return C_REC_RED;
     const r = schedReadout(st, brain, Math.max(lastBar, 0));
+    const sp = slPadColor(i);
+    if (sp >= 0 && slPadsOn()) return sp;
     if (i >= SCENE_PAD0 && i < SCENE_PAD0 + SCENES) {
         const sc = i - SCENE_PAD0;
         if (ed.mode === 'cues' && ed.scene === sc) return C_REC_RED;
@@ -497,6 +553,7 @@ export interface BrainVM extends Readout {
 }
 
 function listVM(): ListVM | null {
+    if (ed.mode === 'live' && slLevel() !== 'off') return slListVM(brain);
     const song = brain.songs[ed.song];
     const lit = ed.held | (ed.hot >= 0 && Date.now() - ed.hotAt < 700 ? 1 << ed.hot : 0);
     const r = schedReadout(st, brain, Math.max(lastBar, 0));
@@ -558,6 +615,8 @@ function nextSongText(): string {
     const idx = r.phase === 'intro' ? (st.armed >= 0 ? st.armed : 0)
         : r.next.kind === 'song' || r.next.kind === 'ramp' ? r.next.song : -1;
     const s = brain.songs[idx];
+    const r2 = schedReadout(st, brain, Math.max(lastBar, 0));
+    if (r2.next.kind === 'setlist' || (r2.next.kind === 'ramp' && r2.next.song < 0 && st.foreign >= 0)) return slTargetName();
     return s ? s.name : '';
 }
 
@@ -565,6 +624,6 @@ export function buildBrainVM(): BrainVM {
     const shared = sharedChannels(devices);
     return { ...schedReadout(st, brain, Math.max(lastBar, 0)),
         bpm: seqState.bpmX100 / 100, playing: seqState.playing, enabled, scenes: SCENES,
-        list: listVM(), nextText: nextSongText(), armedName: brain.songs[st.armed]?.name ?? '',
+        list: listVM(), nextText: nextSongText(), armedName: brain.songs[st.armed]?.name ?? slArmedName(),
         warn: shared.length ? 'SHARED CH ' + shared.join(',') : '', macroText: macroShow, panic: panicAt > 0 };
 }

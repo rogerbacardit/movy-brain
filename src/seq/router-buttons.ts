@@ -5,7 +5,7 @@
  * behaviour is a gesture in its own right rather than a single dispatch line.
  * Transport, encoders and the arrows stay with the dispatcher. */
 
-import { brainButton, brainLiveActive, brainMove } from '../brain/live.js';
+import { brainButton, brainCopy, brainLiveActive, brainMove } from '../brain/live.js';
 import { appState } from '../app/state.js';
 import { releaseAllLive } from '../keyboard/release.js';
 import { toggleMute, toggleSolo } from '../mixer/track-mutes.js';
@@ -77,6 +77,8 @@ export function seqHandleButtonCc(d1: number, d2: number, shiftHeld: boolean): b
     }
     /* Songs list: Move's + (Up, 55) / - (Down, 54) reorder the selected song. */
     if (brainLiveActive() && d2 > 0 && (d1 === 55 || d1 === 54) && brainMove(d1 === 55 ? -1 : 1)) return true;
+    /* Setlists: Copy duplicates the setlist under the cursor (the Sets page's duplicate idiom). */
+    if (brainLiveActive() && d2 > 0 && d1 === CC_COPY && brainCopy()) return true;
     if (setsPageActive() && d2 > 0 && (d1 === CC_CAPTURE || d1 === CC_COPY || d1 === CC_DELETE)) {
         setsPageButton(d1 === CC_CAPTURE ? 'capture' : d1 === CC_COPY ? 'copy' : 'delete');
         appState.dirty = true;

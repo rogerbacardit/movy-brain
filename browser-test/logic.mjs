@@ -57,6 +57,7 @@ import { run as run_step_piano } from './logic/step-piano.mjs';
 import { run as run_external_midi } from './logic/external-midi.mjs';
 import { run as run_ext_knobs } from './logic/ext-knobs.mjs';
 import { run as run_brain } from './logic/brain.mjs';
+import { run as run_setlists } from './logic/setlists.mjs';
 import { run as run_midi_in } from './logic/midi-in.mjs';
 import { run as run_module_feedback } from './logic/module-feedback.mjs';
 import { run as run_pad_owner } from './logic/pad-owner.mjs';
@@ -157,6 +158,7 @@ const SUITES = [
     run_external_midi,
     run_ext_knobs,
     run_brain,
+    run_setlists,
     run_midi_in,
     run_module_feedback,
     run_pad_owner,

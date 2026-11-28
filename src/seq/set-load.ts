@@ -5,7 +5,7 @@
  * used to let a blank Set land on top of a live pattern. */
 
 import { requestLabelSync } from './engine.js';
-import { setsDir } from './set-source.js';
+import { barOpenFor, setsDir } from './set-source.js';
 import { paramGet, paramSet } from '../host/param.js';
 import { readChainsFile, readUiBlob } from './persist-store.js';
 import { parseChainsFile } from '../track/chains-file.js';
@@ -34,7 +34,7 @@ export function openSet(id: string): void {
      * answers `phase=failed reason=no-setsdir` forever. One extra param write
      * per Set load buys a path that heals itself. */
     paramSet('setsdir', setsDir());
-    paramSet('set', 'open ' + id);
+    paramSet('set', 'open ' + id + (barOpenFor(id) ? ' bar' : ''));
     /* The Set carries its lane labels and assignments, so the automation
      * registry has to be rebuilt from them — without this it stays empty: no
      * dot, no held value, no read-back suppression. */

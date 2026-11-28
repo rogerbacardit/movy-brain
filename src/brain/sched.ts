@@ -26,13 +26,15 @@ export const TICKS_PER_BAR = 384;   // mirror of seq-core: 96 PPQN x 16 steps / 
 export type BrainAction =
     | { kind: 'launch'; scene: number; song?: number; fill?: true }
     | { kind: 'bpm'; x100: number }
-    | { kind: 'stop' };
+    | { kind: 'stop' }
+    /* The song is over and the next one lives in another Set (live-setlist.ts): open it. */
+    | { kind: 'handoff' };
 
 export type Phase = 'off' | 'intro' | 'song' | 'ended';
 
 /** A stretch of the performance: one step of a song, or a transition ramp. */
 interface Seg {
-    kind: 'step' | 'ramp' | 'end';
+    kind: 'step' | 'ramp' | 'end' | 'hand';
     song: number;
     step: number;        // step index; for a ramp, the last step
     scene: number;
@@ -53,10 +55,14 @@ export interface Sched {
     armed: number;
     /** Fill: the bar the fill scene plays on (it returns to the section after it); -1 = none. */
     fillBar: number;
+    /** Setlist: BPM x100 of the next song when it is in ANOTHER Set (0 = unknown tempo), -1 = none. */
+    foreign: number;
+    /** `foreign` was picked by hand (it wins over an end mode of `stop`). */
+    foreignArmed: boolean;
 }
 
 export function schedNew(): Sched {
-    return { phase: 'off', seg: null, queued: null, held: false, skip: false, lastBar: -1, armed: -1, fillBar: -1 };
+    return { phase: 'off', seg: null, queued: null, held: false, skip: false, lastBar: -1, armed: -1, fillBar: -1, foreign: -1, foreignArmed: false };
 }
 
 const bpmAction = (bpm: number): BrainAction[] =>
@@ -161,7 +167,14 @@ function advance(st: Sched, b: BrainSet, bar: number, bpmX100: number): BrainAct
         st.queued = stepSeg(b, nextSong, 0, bar + 1);
         return [{ kind: 'launch', scene: st.queued.scene, song: nextSong }];
     };
+    /* The next song is in another Set: end of the song (or of its ramp) hands over. */
+    const foGo = st.foreign >= 0 && st.armed < 0 && (st.foreignArmed || song.end !== 'stop');
+    const handoff = (): BrainAction[] => {
+        st.queued = { ...seg, kind: 'hand', startBar: bar + 1 };
+        return [{ kind: 'handoff' }];
+    };
     if (seg.kind === 'ramp') {
+        if (foGo) return handoff();
         if (nextSong >= 0) return toNext();
         st.queued = { ...seg, kind: 'end', startBar: bar + 1 };
         return [];
@@ -170,9 +183,10 @@ function advance(st: Sched, b: BrainSet, bar: number, bpmX100: number): BrainAct
     /* An armed song wins over the end mode — except a transition, which still
      * ramps (towards the armed song's tempo) before it enters. */
     if (armed >= 0 && song.end !== 'transition') return toNext();
+    if (foGo && song.end !== 'transition') return handoff();
     if (song.end === 'next' && nextSong >= 0) return toNext();
     if (song.end === 'transition') {
-        const target = nextSong >= 0 ? b.songs[nextSong].bpm * 100 : 0;
+        const target = foGo ? st.foreign : nextSong >= 0 ? b.songs[nextSong].bpm * 100 : 0;
         const from = bpmX100 > 0 ? bpmX100 : song.bpm * 100;
         const scene = song.bridge >= 0 ? song.bridge : seg.scene;
         st.queued = { kind: 'ramp', song: seg.song, step: seg.step, scene, bars: song.transitionBars,
@@ -207,6 +221,7 @@ function barCore(st: Sched, b: BrainSet, bar: number, bpmX100: number): BrainAct
     if (st.queued) {
         const q = st.queued;
         st.queued = null;
+        if (q.kind === 'hand') { st.phase = 'ended'; st.seg = null; return []; }
         if (q.kind === 'end') {
             st.phase = 'ended'; st.seg = null;
             return [{ kind: 'stop' }];
@@ -290,6 +305,7 @@ export type Next =
     | { kind: 'scene'; scene: number }
     | { kind: 'song'; song: number }
     | { kind: 'ramp'; song: number }      // transition (song = target, -1 = none)
+    | { kind: 'setlist' }                 // the next song of the setlist, in another Set
     | { kind: 'end' };
 
 function nextOf(st: Sched, b: BrainSet): Next {
@@ -299,10 +315,12 @@ function nextOf(st: Sched, b: BrainSet): Next {
     if (!song) return { kind: 'none' };
     const armed = st.armed >= 0 && st.armed < b.songs.length ? st.armed : -1;
     const nextSong = armed >= 0 ? armed : seg.song + 1 < b.songs.length ? seg.song + 1 : -1;
-    if (seg.kind === 'ramp') return nextSong >= 0 ? { kind: 'song', song: nextSong } : { kind: 'end' };
+    const foGo = st.foreign >= 0 && st.armed < 0 && (st.foreignArmed || song.end !== 'stop');
+    if (seg.kind === 'ramp') return foGo ? { kind: 'setlist' } : nextSong >= 0 ? { kind: 'song', song: nextSong } : { kind: 'end' };
     if (seg.step + 1 < song.order.length) return { kind: 'scene', scene: song.order[seg.step + 1] };
+    if (foGo && song.end !== 'transition') return { kind: 'setlist' };
     if (armed >= 0 && song.end !== 'transition') return { kind: 'song', song: armed };
-    if (song.end === 'transition') return { kind: 'ramp', song: nextSong };
+    if (song.end === 'transition') return { kind: 'ramp', song: foGo ? -1 : nextSong };
     if (song.end === 'next' && nextSong >= 0) return { kind: 'song', song: nextSong };
     return { kind: 'end' };
 }

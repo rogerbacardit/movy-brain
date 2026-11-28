@@ -538,6 +538,37 @@ _origLog('\nTest: module bitmap frame cost');
     check('an unchanged seq costs no parse', Number(((performance.now() - t1) / 2000).toFixed(4)), 0.02, 'ms');
 }
 
+/* ── Brain setlists: screens, arming tick, Set info cache ────────────────── */
+
+_origLog('\nTest: Brain setlists');
+
+{
+    const { renderBrainView } = await import('../dist/esm/renderer/brain-view.js');
+    const P = await import('../dist/esm/brain/setlist-play.js');
+    const SL = await import('../dist/esm/brain/setlists.js');
+    const rows = []; for (let i = 0; i < 34; i++) rows.push((i + 1) + ' SONG NAME ' + i);
+    const vm = { phase: 'song', song: null, step: 0, total: 0, remaining: 0, held: false, queued: false, ramp: false, songIdx: 0,
+        armed: -1, scene: -1, bars: 0, next: { kind: 'none' }, bpm: 120, playing: false, enabled: true, scenes: 8, nextText: '',
+        armedName: '', warn: '',
+        list: { title: 'TOUR', right: '32/32', rows, rowsRight: rows.map(() => '120 AM'), sel: 20, detail: '', footer: ['delete'], confirm: '' } };
+    fillRectCount = 0;
+    renderBrainView(vm);
+    check('setlist songs screen: fill_rect per frame', fillRectCount, 900);
+    const t0 = performance.now();
+    for (let i = 0; i < 500; i++) renderBrainView(vm);
+    check('setlist songs screen render', Number(((performance.now() - t0) / 500).toFixed(3)), 1.5, 'ms');
+    const st = SL.slStoreNew(); SL.slAdd(st);
+    for (let i = 0; i < 32; i++) SL.slAddSong(st.lists[0], 'u' + i, 'S' + i);
+    const pl = P.plNew(), l = st.lists[0];
+    P.plArm(pl, l, 5, 'u0', false, 0);
+    const t1 = performance.now();
+    for (let i = 0; i < 20000; i++) P.plTick(pl, l, 'u5:0', 10);
+    check('arming tick while waiting costs nothing', Number(((performance.now() - t1) / 20000).toFixed(5)), 0.005, 'ms');
+    const t2 = performance.now();
+    for (let i = 0; i < 5000; i++) SL.slParse(SL.slSerialize(st));
+    check('setlists.json parse + serialise (32 songs)', Number(((performance.now() - t2) / 5000).toFixed(4)), 0.1, 'ms');
+}
+
 /* ── Summary ─────────────────────────────────────────────────────────────── */
 
 _origLog('');

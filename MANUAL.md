@@ -1823,7 +1823,32 @@ The end mode decides what happens after the last step: **STOP**, **NEXT**
 
 ### The song editor
 
-Jog click on the Live screen to open the **Songs** list:
+### Setlists (concerts)
+
+A **setlist** is a concert: an ordered list of Movy Sets, one song per Set
+(the Set's first Brain song supplies its scenes, BPM, key and end mode).
+**Jog click** on the Live screen opens **SETLISTS**, saved globally in
+`setlists.json` next to `devices.json`. The last setlist you opened is the
+active one and is remembered.
+
+- **[NEW]** creates a setlist; **Capture** renames it, **Delete** twice deletes
+  it, **Copy** (the Sets page's duplicate button) duplicates it. **+ / -**
+  reorder. **[THIS SET]** is the old Songs list of the open Set; **[DEVICES]**
+  is the device list.
+- A click opens the setlist's songs, each shown with its BPM and key. **[ADD]**
+  picks a Set from the Set list; **Delete** removes a song; **+ / -** reorder;
+  a click opens that Set's song editor (opening the Set first if needed).
+
+With an active setlist the **top-row pads are its songs** (8 per page; bottom
+pads 5 / 6 turn the page). Arming a song from another Set preloads it at once.
+When the current song ends (end mode NEXT or RAMP, which first accelerates to
+the next song's BPM), the next Set opens **on the bar** at its own tempo and
+its song restarts from step 1. If the preload is not ready it waits, never
+blocking the music. **Shift + pad** switches at the next bar (still preloading
+first). Songs in the same Set work as before.
+
+Jog click on the Live screen opens **SETLISTS**; the open Set's own song
+list is its **[THIS SET]** row:
 
 - **[NEW]** creates a song.
 - **Capture** renames the selected song.
@@ -1876,7 +1901,8 @@ Devices).
 
 ### Devices
 
-The **[DEVICES]** page lists the MIDI devices Movy can send to. Jog selects a
+The **[DEVICES]** page lists the MIDI devices Movy can send to (up to 16) in the
+right third of the screen; the selected device's settings are on the left. Jog selects a
 device, **[ADD]** adds one, **Delete** removes it, and **Capture** renames it.
 Each device has four settings:
 
@@ -1884,6 +1910,8 @@ Each device has four settings:
 - **K2 CLOCK:** whether MIDI clock and Start/Stop go out to it.
 - **K3 LEAD:** how early, in ms, its cues are sent.
 - **K4 PC:** whether it accepts program changes.
+
+CLOCK and PC show **ON** (filled box) or **OFF** (outlined box).
 
 The device list is saved in `devices.json`. It is global, so it is outside any
 Set and follows you across them. Two devices may share a channel; both play.
@@ -2020,13 +2048,17 @@ only.
 | --- | --- |
 | **Shift + Step 4** | Enter or leave Live mode. |
 | **Play** (Live) | Start the song: its intro scene loops. |
-| **Top-row pad** (Live) | Arm that song; it enters when the current one ends. |
+| **Top-row pad** (Live) | Arm that song (a song of the active setlist; another Set is preloaded at once); it enters when the current one ends. |
 | **Shift + top-row pad** (Live) | Arm that song to switch at the next bar. |
 | **Pad 1** (Live) | HOLD the current section. |
 | **Pad 2** (Live) | SKIP to the next section. |
 | **Pad 3** (Live) | FILL: one bar of the song's fill scene, then back. |
 | **Last two pads of the bottom row, red** (hold 500 ms) | Panic: All Notes Off and All Sound Off on 16 channels, then Stop. |
-| **Jog click** (Live) | Open the Songs list. |
+| **Jog click** (Live) | Open SETLISTS. |
+| **Jog / click / Back** (SETLISTS) | Move / open (setlist, song, [NEW], [ADD], [THIS SET], [DEVICES]) / up a level. |
+| **Capture / Delete / Copy** (SETLISTS) | Rename / delete (setlist: twice) / duplicate the setlist. |
+| **+ / -** (SETLISTS) | Move the selected setlist or song earlier / later. |
+| **Bottom pads 5 / 6** (Live, setlist) | Previous / next page of 8 songs. |
 | **Knobs 1–8** (Live) | Send the song's macro CCs on the device's channel. |
 
 ### Song editor (Brain)

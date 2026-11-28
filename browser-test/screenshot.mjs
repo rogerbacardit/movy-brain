@@ -38,6 +38,7 @@ const PRESETS = [
     'versions_list', 'versions_confirm', 'sets_list', 'sets_long_names', 'sets_confirm',
     'brain_live', 'brain_live_armed', 'brain_live_intro', 'brain_songs', 'brain_song_edit', 'brain_seq', 'brain_cues',
     'brain_live_fill', 'brain_fill_page', 'brain_macros', 'brain_devices',
+    'brain_setlists', 'brain_setlist_songs', 'brain_setlist_pick',
     'chain_synth', 'chain_empty', 'chain_jog_toast', 'knobs_jog_toast', 'chain_t2',
     'chain_t4', 'lfo_chain', 'mix_page_chain', 'master_send_slot', 'master_send_empty',
     'lfo_master_chain', 'lfo_assign_toast', 'file_browse',
@@ -100,6 +101,7 @@ const BASE = {
     brain_live: 'test8', brain_live_armed: 'test8', brain_live_intro: 'test8', brain_songs: 'test8',
     brain_song_edit: 'test8', brain_seq: 'test8', brain_cues: 'test8',
     brain_live_fill: 'test8', brain_fill_page: 'test8', brain_macros: 'test8', brain_devices: 'test8',
+    brain_setlists: 'test8', brain_setlist_songs: 'test8', brain_setlist_pick: 'test8',
     step_indicator: 'test8',
     step_piano_triad: 'test8', step_piano_adjacent: 'test8', step_piano_wide: 'test8',
     step_piano_spread: 'test8', step_piano_empty: 'test8',
@@ -455,7 +457,8 @@ function applyView(preset) {
             lastRender(); break;
         }
         case 'brain_songs': case 'brain_song_edit': case 'brain_seq': case 'brain_cues':
-        case 'brain_fill_page': case 'brain_macros': case 'brain_devices': {
+        case 'brain_fill_page': case 'brain_macros': case 'brain_devices':
+        case 'brain_setlists': case 'brain_setlist_songs': case 'brain_setlist_pick': {
             const base = { phase: 'song', song: null, step: 0, total: 0, remaining: 0, held: false, queued: false, ramp: false,
                 songIdx: 0, armed: -1, scene: -1, bars: 0, next: { kind: 'none' }, bpm: 120, playing: false, enabled: true,
                 scenes: 8, nextText: '', armedName: '', warn: '' };
@@ -479,6 +482,12 @@ function applyView(preset) {
                     view: 'devices', big: 'MB',
                     cells: [['CH', '5'], ['CLOCK', 'OFF'], ['LEAD ms', '35'], ['PC', 'ON']].map(([label, value]) => ({ label, value })),
                     footer: ['capture', 'delete'], confirm: '' },
+                brain_setlists: { title: 'SETLISTS', right: '3/16', rows: ['> TOUR 2026', 'FESTIVAL', 'ACOUSTIC', '[NEW]', '[THIS SET]', '[DEVICES]'],
+                    rowsRight: ['8', '5', '3'], sel: 1, detail: 'COPY=DUPLICATE', footer: ['capture', 'delete'], confirm: '' },
+                brain_setlist_songs: { title: 'TOUR 2026', right: '5/32', rows: ['1 NIGHT DRIVE >', '2 SONG 2 NEXT', '3 ENCORE', '4 SLOW ONE', '5 FINALE', '[ADD]'],
+                    rowsRight: ['120 AM', '98 F#M', '-', '72 C', '140 EM'], sel: 2, detail: 'CLICK=EDIT +/-=MOVE', footer: ['delete'], confirm: '' },
+                brain_setlist_pick: { title: 'ADD SET', right: '12 SETS', rows: ['2026-10-10_02', 'Night Drive', 'Night Drive Copy', 'Encore', 'Finale'],
+                    sel: 1, detail: 'CLICK=ADD', footer: [], confirm: '' },
             };
             lastRender = () => renderBrainView({ ...base, list: lists[preset] });
             lastRender(); break;
