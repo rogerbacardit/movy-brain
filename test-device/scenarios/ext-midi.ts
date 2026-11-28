@@ -18,6 +18,7 @@ import { Device } from '../device.js';
 import { Probe } from '../probe.js';
 import * as fixture from '../fixture.js';
 import type { Packet } from '../midi.js';
+import { guardPrefs, writePrefs } from '../prefs-guard.js';
 
 /* Any channel plays; channel 4 proves the engine does not filter on it. */
 const keyOn = (n: number): Packet => [0x29, 0x93, n, 110];
@@ -31,6 +32,16 @@ scenario('ext-midi', async (t) => {
     const probe = new Probe(t.tx);
 
     await fixture.ensure(t.tx, () => dev.open(probe), () => dev.close(probe));
+    /* MIDI IN is machine-level (prefs.json `midiIn`): a rig whose tracks claim
+     * USB-A channels sends the key (channel 4 here) to the claiming track, not
+     * the active one, so E1 would measure the owner's setup. Run on the default
+     * (every track SEL = follows the selection) and put the rig back after.
+     * Prefs are read at open, so write them with movy closed. */
+    const before = await guardPrefs(t, 'ext-midi');
+    if (await t.tx.running()) await dev.close(probe);
+    const prefs = JSON.parse(before || '{}');
+    prefs.midiIn = new Array(16).fill(0);
+    await writePrefs(t.host, JSON.stringify(prefs));
     await dev.deployUi();
     await dev.open(probe);
     t.note('synths', `${fixture.fixtureSynth(0)} / ${fixture.fixtureSynth(1)}`);
