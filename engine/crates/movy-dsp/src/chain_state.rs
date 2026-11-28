@@ -153,7 +153,7 @@ pub fn serialize(slots: &mut ChainSlots) -> String {
 }
 
 /// A nested LFO document as `(lfoN:key, value)` writes, empty values skipped.
-fn lfo_pairs(doc: &str) -> Vec<(String, String)> {
+pub(crate) fn lfo_pairs(doc: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     if doc.is_empty() {
         return out;
@@ -174,6 +174,30 @@ fn lfo_pairs(doc: &str) -> Vec<(String, String)> {
 /// Apply a document read from disk. `false` when it is malformed — the caller
 /// must leave the live set alone rather than clearing it.
 pub fn restore(slots: &mut ChainSlots, doc: &str) -> bool {
+    restore_set(slots, "", doc, None)
+}
+
+/// The records of a chains document, for the planner.
+pub fn to_items(doc: &str) -> Option<Vec<crate::chain_plan::Item>> {
+    let items = parse_items(doc)?;
+    Some(items.chunks(FIELDS).filter_map(|c| {
+        Some(crate::chain_plan::Item {
+            slot: c[0].parse().ok()?, comp: c[1].clone(), module: c[2].clone(),
+            state: c[3].clone(), mix: c[4].clone(), lfo: c[5].clone(),
+        })
+    }).collect())
+}
+
+/// `restore`, for the Set `uuid`, with the serialised chains the engine holds
+/// now (`baseline`) so only the chains that differ are rebuilt. With a loader
+/// the loads run off the audio thread; without one (host tests, no chain host)
+/// they queue as before.
+pub fn restore_set(slots: &mut ChainSlots, uuid: &str, doc: &str, baseline: Option<&str>) -> bool {
+    if slots.can_load_async() {
+        let Some(items) = to_items(doc) else { return false };
+        slots.apply_set(uuid, &items, baseline);
+        return true;
+    }
     let Some(items) = parse_items(doc) else {
         return false;
     };

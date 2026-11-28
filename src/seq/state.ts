@@ -60,6 +60,8 @@ export interface SeqUiState {
     chainPending: number;
     /** The Set whose open found unreadable files (`sbad`), or ''. */
     setBad: string;
+    /** The Set the engine is building ahead, `<uuid>:<ready 0/1>` (`spre`), or ''. */
+    setPreload: string;
     /* CPU meter, exactly as the engine sent them.
      *
      * RAW on purpose: parsed only when the page repaints. 32 numbers split and
@@ -171,6 +173,7 @@ function defaults(): SeqUiState {
         dirty: false,
         chainPending: 0,
         setBad: '',
+        setPreload: '',
         cpuCost: '',
         mixMeter: '',
         cpuWall: '',

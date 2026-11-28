@@ -17,6 +17,10 @@ mod chain_idle;
 mod midi_out;
 mod chain_host;
 mod chain_slots;
+mod spsc;
+mod chain_loader;
+mod chain_stage;
+mod chain_plan;
 mod chain_pin;
 mod chain_colo;
 mod render_plan;
@@ -139,7 +143,7 @@ pub(crate) fn parse_mix(val: &str) -> Option<crate::mixer::TrackMix> {
 }
 
 const DEFAULT_BPM_X100: u32 = 12000;
-const ENGINE_VERSION: &str = "0.104.0";
+const ENGINE_VERSION: &str = "0.105.0";
 
 /* Blocks between autosaves. The callback runs at ~344 Hz, so this is ~2 s —
  * flash on this device is not free and the sequencer is dirty constantly while
@@ -216,6 +220,21 @@ struct Instance {
     set_bad: String,
     /// Next block at which an autosave may run. Rate limits flash writes.
     save_at: u64,
+    /// The Set a `set preload` asked for, and whether its chains document is
+    /// still on its way from the saver thread.
+    pre_uuid: String,
+    pre_waiting: bool,
+    /// The last open asked to land on the next bar (`set open <uuid> bar`).
+    open_bar: bool,
+    /// An applied-on-the-bar Set held back: bytes and the bar it was held in.
+    held_open: Option<((String, String, u32), Option<i64>)>,
+    /// The UI's own `chains` document that arrived during an open: applied once
+    /// the engine's own restore of the Set's chains.json has been planned, so
+    /// the later intent wins without a second round of loads when they agree.
+    held_chains: Option<String>,
+    /// Payload bytes as of an apply whose chains are still being built: the
+    /// last-saved mirror is completed once they are in, not before.
+    last_payload_pending: Option<String>,
 }
 
 impl Instance {
@@ -240,6 +259,12 @@ impl Instance {
             set_bad: String::new(),
             set_applied: 0,
             save_at: 0,
+            pre_uuid: String::new(),
+            pre_waiting: false,
+            open_bar: false,
+            held_open: None,
+            held_chains: None,
+            last_payload_pending: None,
             probe_gen: 0,
         }
     }
@@ -468,8 +493,17 @@ impl Instance {
              * survived and wrote the shrunken set to disk. One document can be
              * acknowledged, and retried whole when it is not. */
             "chains" => {
-                if !self.chains.set_chain_set(val) {
-                    host::log("chains: malformed set document ignored");
+                /* The UI sends its own copy of the Set's chains right after
+                 * `set open`. Normally it is built off-thread at once; but when
+                 * the Set being opened is the preloaded one, the engine's own
+                 * restore of chains.json will swap the finished chains in, and
+                 * this document would only cancel that round. */
+                if self.open_pending && self.chains.can_load_async()
+                    && self.chains.preload_status().starts_with(&format!("{}:", self.set_uuid))
+                {
+                    self.held_chains = Some(val.to_string());
+                } else {
+                    self.apply_chains_doc(val);
                 }
             }
             /* Where the Set files live. The UI owns the path (set-context.ts)
@@ -510,6 +544,9 @@ impl Instance {
                             self.set_uuid = uuid.clone();
                             self.open_pending = true;
                             self.set_bad.clear();
+                            self.held_open = None;
+                            self.held_chains = None;
+                            self.open_bar = val.split_whitespace().any(|t| t == "bar");
                         }
                         /* A rename is "the Set I am holding just got its real
                          * name", so what has to travel is the work IN HAND, not
@@ -518,6 +555,19 @@ impl Instance {
                          * blank is the blank. Saved under the new id here, which
                          * makes the job's own seed the fallback for an engine
                          * holding nothing — a re-`dlopen`ed one. */
+                        /* Preloading is the audio thread's bookkeeping: a new
+                         * request replaces the old one, and the saver only
+                         * reads the files. Never the Set already open. */
+                        set_saver::Job::Preload { uuid } => {
+                            self.chains.cancel_preload();
+                            self.pre_waiting = *uuid != self.set_uuid;
+                            self.pre_uuid = uuid.clone();
+                        }
+                        set_saver::Job::Unpreload => {
+                            self.chains.cancel_preload();
+                            self.pre_waiting = false;
+                            self.pre_uuid.clear();
+                        }
                         set_saver::Job::Rename { to, .. } => {
                             self.set_uuid = to.clone();
                             carry = self.save_in_hand(to.clone(), false);
@@ -550,7 +600,11 @@ impl Instance {
                         if let Some(c) = carry {
                             s.submit(c);
                         }
-                        s.submit(job);
+                        if !matches!(job, set_saver::Job::Unpreload)
+                            && !matches!(&job, set_saver::Job::Preload { uuid } if !self.pre_waiting && *uuid == self.set_uuid)
+                        {
+                            s.submit(job);
+                        }
                     }
                 }
             }
@@ -663,6 +717,9 @@ impl Instance {
                 /* An unreadable open, named by uuid: a status taken before the
                  * next open reached this thread still says which Set it means. */
                 s.push_str(&format!(" sbad={}", if self.set_bad.is_empty() { "-" } else { &self.set_bad }));
+                /* The Set being built ahead of its open: `<uuid>:<ready 0/1>`,
+                 * `-` when none. Same poll, no IPC of its own. */
+                s.push_str(&format!(" spre={}", self.chains.preload_status()));
                 Some(s)
             }
             /* The UI compares this `uuid` against the Set it believes is open
@@ -821,6 +878,11 @@ impl Instance {
     /// The engine's own state as a save of `uuid`, ahead of a job that must
     /// see it on disk. `only_changed`: nothing when it matches the last save.
     fn save_in_hand(&mut self, uuid: String, only_changed: bool) -> Option<set_saver::Job> {
+        /* Chains still being built: the engine holds a mix of two Sets, and the
+         * disk already holds the right one. Writing now would destroy it. */
+        if self.chains.restoring() {
+            return None;
+        }
         let payload = seq_core::persist::serialize(&self.engine);
         let chains = chain_state::serialize(&mut self.chains);
         if only_changed && self.last_saved.as_ref().is_some_and(|(p, c)| *p == payload && *c == chains) {
@@ -832,37 +894,111 @@ impl Instance {
         Some(set_saver::Job::Save { uuid, payload, gen: self.set_gen, chains })
     }
 
+    /// The Set's bytes are in: sequence now, chains off-thread (or swapped in
+    /// from a finished preload).
+    fn apply_loaded(&mut self, payload: String, chains: String, gen: u32) {
+        /* persist::load resets before applying, so a failed open leaves the
+         * previous Set rather than half of the new one. */
+        if seq_core::persist::load(&mut self.engine, &payload) {
+            self.engine.dirty = false;
+        }
+        let uuid = self.set_uuid.clone();
+        let baseline = self.last_saved.as_ref().map(|(_, c)| c.clone());
+        let restored = chain_state::restore_set(&mut self.chains, &uuid, &chains, baseline.as_deref());
+        if !restored && !chains.is_empty() {
+            host::log("set: malformed chains.json ignored");
+        }
+        /* The UI's own document, held only while a preload of this Set was
+         * going: the engine's restore covers it, so it is dropped unless that
+         * restore had nothing to apply. */
+        if let Some(doc) = self.held_chains.take() {
+            if !restored { self.apply_chains_doc(&doc); }
+        }
+        self.set_gen = gen;
+        self.open_pending = false;
+        /* The payload is IN the engine as of this line, so the labels it
+         * carried are answerable now and not before. Bumped even when
+         * `persist::load` refused the bytes: the previous Set then still
+         * stands, and a UI that rebuilds its registry from the labels of
+         * whatever is actually loaded is right either way. */
+        self.set_applied = self.set_applied.wrapping_add(1);
+        /* Taken from the engine, not from the bytes that arrived: what
+         * matters is what a save WOULD write now, and an older file may
+         * spell the same Set differently. While the chains are still being
+         * built they cannot be read back, so the mirror completes later. */
+        let payload_now = seq_core::persist::serialize(&self.engine);
+        if self.chains.restoring() {
+            self.last_payload_pending = Some(payload_now);
+        } else {
+            self.last_payload_pending = None;
+            self.last_saved = Some((payload_now, chain_state::serialize(&mut self.chains)));
+        }
+        self.save_at = self.blocks + SAVE_BLOCKS;
+    }
+
+    /// A chain-set document (3 fields per component): built off-thread when a
+    /// loader exists, queued (one load per block) otherwise.
+    fn apply_chains_doc(&mut self, doc: &str) {
+        if !self.chains.can_load_async() {
+            if !self.chains.set_chain_set(doc) {
+                host::log("chains: malformed set document ignored");
+            }
+            return;
+        }
+        let Some(entries) = chain_doc::decode(doc) else {
+            host::log("chains: malformed set document ignored");
+            return;
+        };
+        let items: Vec<chain_plan::Item> = entries.into_iter().map(|e| chain_plan::Item {
+            slot: e.slot, comp: e.component, module: e.module, ..Default::default()
+        }).collect();
+        let baseline = self.last_saved.as_ref().map(|(_, c)| c.clone());
+        self.chains.apply_set("", &items, baseline.as_deref());
+    }
+
     fn service_set(&mut self) {
         let Some(saver) = &self.saver else { return };
 
         let (loaded, failed) = saver.take_handoff();
+        let preload = if self.pre_waiting { saver.take_preload() } else { None };
+        if let Some((uuid, doc)) = preload {
+            if uuid == self.pre_uuid {
+                self.pre_waiting = false;
+                if let Some(items) = chain_state::to_items(&doc) {
+                    let baseline = self.last_saved.as_ref().map(|(_, c)| c.clone());
+                    self.chains.preload(&uuid, &items, baseline.as_deref());
+                }
+            }
+        }
         if let Some(uuid) = failed {
             self.set_bad = uuid;
+            if let Some(doc) = self.held_chains.take() { self.apply_chains_doc(&doc); }
         }
-        if let Some((payload, chains, gen)) = loaded {
-            /* persist::load resets before applying, so a failed open leaves the
-             * previous Set rather than half of the new one. */
-            if seq_core::persist::load(&mut self.engine, &payload) {
-                self.engine.dirty = false;
+        if let Some(h) = loaded {
+            /* Quantized: a Set whose chains are already built swaps on the next
+             * bar of a running transport, so the change lands in time. */
+            let bar = self.engine.beat_position().map(|b| (b / 4.0) as i64);
+            if self.open_bar && bar.is_some() && self.chains.preload_ready_for(&self.set_uuid) {
+                self.held_open = Some((h, bar));
+            } else {
+                self.apply_loaded(h.0, h.1, h.2);
             }
-            if !chain_state::restore(&mut self.chains, &chains) && !chains.is_empty() {
-                host::log("set: malformed chains.json ignored");
-            }
-            self.set_gen = gen;
-            self.open_pending = false;
-            /* The payload is IN the engine as of this line, so the labels it
-             * carried are answerable now and not before. Bumped even when
-             * `persist::load` refused the bytes: the previous Set then still
-             * stands, and a UI that rebuilds its registry from the labels of
-             * whatever is actually loaded is right either way. */
-            self.set_applied = self.set_applied.wrapping_add(1);
-            /* Taken from the engine, not from the bytes that arrived: what
-             * matters is what a save WOULD write now, and an older file may
-             * spell the same Set differently. */
-            self.last_saved = Some((seq_core::persist::serialize(&self.engine),
-                                    chain_state::serialize(&mut self.chains)));
-            self.save_at = self.blocks + SAVE_BLOCKS;
         }
+        if let Some((h, held_bar)) = self.held_open.take() {
+            let now = self.engine.beat_position().map(|b| (b / 4.0) as i64);
+            if now.is_none() || now != held_bar {
+                self.apply_loaded(h.0, h.1, h.2);
+            } else {
+                self.held_open = Some((h, held_bar));
+            }
+        }
+        /* The mirror, completed once the chains it describes have landed. */
+        if !self.chains.restoring() {
+            if let Some(p) = self.last_payload_pending.take() {
+                self.last_saved = Some((p, chain_state::serialize(&mut self.chains)));
+            }
+        }
+        let Some(saver) = &self.saver else { return };
 
         /* The engine's own dirty flag decides when to save. Nothing reads state
          * out of the engine to find out, which matters because that read used
@@ -871,7 +1007,8 @@ impl Instance {
         /* Not while an open is in flight: see `open_pending`. The flag stays
          * set, so the edit is saved once the Set is in — or dropped by the
          * load, which is right, since it belonged to the Set being left. */
-        if !self.open_pending && self.engine.dirty && self.blocks >= self.save_at {
+        if !self.open_pending && !self.chains.restoring() && self.engine.dirty
+            && self.blocks >= self.save_at {
             let payload = seq_core::persist::serialize(&self.engine);
             let chains = chain_state::serialize(&mut self.chains);
             self.engine.dirty = false;
@@ -911,6 +1048,7 @@ impl Instance {
          * it dlopens — and releasing one per callback is what stops a twelve
          * chain restore stacking into a single block (see load_queue). */
         self.service_set();
+        self.chains.poll_loader();
         self.chains.service_loads();
         self.chains.render(out_audio);
         let chains = &self.chains;
@@ -1411,6 +1549,24 @@ mod tests {
         inst.chains.request_load(1, "synth", "obxd");
         let busy = inst.get_param("status").expect("status");
         assert!(busy.contains(" chpend=2"), "queued loads are reported: {busy}");
+    }
+
+    /* The preload is the engine's own bookkeeping, published on the poll the UI
+     * already makes: `spre=<uuid>:<ready>` while a Set is being built ahead,
+     * `-` otherwise. The saver reads the chains, the audio thread plans. */
+    #[test]
+    fn status_publishes_the_preload_and_a_set_open_cancels_a_stale_one() {
+        let mut inst = Instance::new();
+        assert!(inst.get_param("status").unwrap().contains(" spre=-"));
+        inst.set_param("setsdir", &saver_tmp("preload"));
+        inst.set_param("set", "preload u2");
+        assert!(inst.pre_waiting && inst.pre_uuid == "u2", "the request is remembered");
+        inst.set_param("set", "unpreload");
+        assert!(!inst.pre_waiting && inst.pre_uuid.is_empty());
+        inst.set_param("set", "open u1 bar");
+        assert!(inst.open_bar, "the bar flag rides the open");
+        inst.set_param("set", "open u1");
+        assert!(!inst.open_bar);
     }
 
     /* The page rides the poll the UI already makes. A dedicated get_param would

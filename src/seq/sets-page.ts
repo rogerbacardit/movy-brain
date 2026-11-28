@@ -21,6 +21,7 @@ import { deleteWhenLeft } from './set-lib-session.js';
 import { textEntry } from '../renderer/text-entry-lib.js';
 import { renameInitialText } from './set-names.js';
 import { seqToast } from './render.js';
+import { cancelPreload, noteHighlight, preloadTick } from './set-preload.js';
 
 export const setsPageState = {
     selected: 0,
@@ -36,6 +37,8 @@ let openMade = false;
 /* The open Set to delete once its replacement (being made now) exists. */
 let replaceThenDelete = '';
 let pollIn = 0;
+/* The Set open when the page came up: never worth preloading. */
+let pageOpenId = '';
 
 export function setsPageActive(): boolean { return appState.currentView === VIEW_SETS; }
 
@@ -47,10 +50,12 @@ export function resetSetsPage(): void {
     madeBefore = null;
     openMade = false;
     replaceThenDelete = '';
+    cancelPreload();
 }
 
 export function openSetsPage(openId: string): void {
     resetSetsPage();
+    pageOpenId = openId;
     libRefresh();
     /* Open on the Set that is open — it is what you came to act on. */
     const i = rows().findIndex((r) => r.id === openId);
@@ -61,6 +66,7 @@ export function openSetsPage(openId: string): void {
 /** Per tick while the page is up: read the answer at a cost that does not
  *  scale with frames, and finish whatever was waiting on it. */
 export function setsPageTick(): boolean {
+    preloadTick();
     if (--pollIn > 0) return false;
     pollIn = madeBefore !== null ? 4 : 16;
     if (!libRefresh()) return false;
@@ -100,6 +106,8 @@ export function setsPageJog(delta: number, shift: boolean): void {
     if (setsPageState.confirming) return;
     const step = shift ? 8 : 1;
     setsPageState.selected = Math.max(0, Math.min(rows().length, setsPageState.selected + delta * step));
+    const t = rows()[setsPageState.selected - 1];
+    noteHighlight(t && t.id !== pageOpenId ? t.id : null);
 }
 
 function target(): LibRow | null { return rows()[setsPageState.selected - 1] ?? null; }

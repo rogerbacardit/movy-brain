@@ -13,6 +13,8 @@ use crate::chain_cost::CostMeter;
 use crate::chain_doc;
 use crate::chain_digest::{ChainDigest, STIMULUS};
 use crate::chain_host::{ChainHost, ChainInstance};
+use crate::chain_loader::{Built, Loader};
+use crate::chain_stage::Stage;
 use crate::chain_idle::{IdleGate, Work};
 use crate::chain_pin::PinPolicy;
 use crate::ffi::{MOVE_MIDI_SOURCE_EXTERNAL, MOVE_MIDI_SOURCE_INTERNAL};
@@ -253,7 +255,17 @@ pub struct ChainSlots {
     /// The master chain movy owns (`master_chain`). Its own field for the
     /// reason `sends` is one: `slots` is exactly the tracks.
     master: MasterChain,
+    /// Where module loads happen (`chain_loader`): off the audio thread. `None`
+    /// until the chain host is up, and in host tests.
+    loader: Option<Loader>,
+    /// The one Set being built ahead (preload) or applied (commit).
+    stage: Stage<Built>,
+    /// Replaced instances the worker's retire ring had no room for yet.
+    stash: Vec<ChainInstance>,
 }
+
+#[path = "chain_restore.rs"]
+mod restore;
 
 impl ChainSlots {
     pub fn new() -> Self {
@@ -309,6 +321,9 @@ impl ChainSlots {
             send_loaded: vec![false; SEND_BUSES],
             voice: VoiceSends::new(MOVY_CHAINS),
             master: MasterChain::new(),
+            loader: None,
+            stage: Stage::new(),
+            stash: Vec::with_capacity(32),
         }
     }
 
@@ -354,6 +369,8 @@ impl ChainSlots {
         }
         match ChainHost::load(so_path) {
             Ok(h) => {
+                self.loader = Some(Loader::start(crate::chain_loader::host_builder(
+                    h.handle(), module_dir.to_string())));
                 self.host = Some(h);
                 /* The one place the helpers are spawned (and `chlanes`, a
                  * diagnostic): `configure` is a param set, called once and never
@@ -796,7 +813,7 @@ impl ChainSlots {
     }
 
     pub fn pending_loads(&self) -> usize {
-        self.queue.len()
+        self.queue.len() + self.stage.pending()
     }
 
     /// Release at most ONE queued load. Call once per audio callback: this is
@@ -2083,6 +2100,7 @@ impl ChainSlots {
     /// slots that will not exist.
     pub fn teardown(&mut self) {
         self.queue.clear();
+        self.stage.cancel();
         for d in self.desired.iter_mut() {
             d.clear();
         }

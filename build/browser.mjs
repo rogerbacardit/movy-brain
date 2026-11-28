@@ -303,6 +303,7 @@ await esbuild.build({
         resolve(root, 'src/seq/set-source.ts'),
         resolve(root, 'src/seq/sets-page-vm.ts'),
         resolve(root, 'src/seq/sets-page.ts'),
+        resolve(root, 'src/seq/set-preload.ts'),
         resolve(root, 'src/seq/set-lib-session.ts'),
         resolve(root, 'src/renderer/sets-view.ts'),
         resolve(root, 'src/renderer/button-icons.ts'),

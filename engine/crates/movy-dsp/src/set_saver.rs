@@ -56,6 +56,11 @@ pub enum Job {
     /// a delete can never race an autosave of the same Set.
     Lib(crate::set_lib_jobs::LibCmd),
     Flush,
+    /// Read a Set's chains ahead of its open, for the chain loader to build.
+    /// File work, so it is the saver's; the answer is `take_preload`.
+    Preload { uuid: String },
+    /// Drop a preload. Never reaches the worker: the audio thread acts on it.
+    Unpreload,
 }
 
 enum Msg {
@@ -112,6 +117,8 @@ struct Shared {
     lib: String,
     /// A migration in progress as `done/total`; "" when none is running.
     migp: String,
+    /// `(uuid, chains document)` of a requested preload, for the audio thread.
+    preloaded: Option<(String, String)>,
 }
 
 pub struct Saver {
@@ -155,6 +162,8 @@ pub fn parse_cmd(val: &str, cur: &str) -> Option<Job> {
             Some(Job::Gc { keep, paths: crate::set_gc::GcPaths::from_cmd(&sets, &pages) })
         }
         "flush" => Some(Job::Flush),
+        "preload" => Some(Job::Preload { uuid: it.next()?.to_string() }),
+        "unpreload" => Some(Job::Unpreload),
         "lib" => crate::set_lib_jobs::parse(val.trim_start().strip_prefix("lib")?).map(Job::Lib),
         _ => None,
     }
@@ -500,6 +509,11 @@ fn worker(root: String, shared: Arc<Mutex<Shared>>, rx: std::sync::mpsc::Receive
                 }
             }
             Msg::Work(Job::Flush) => {}
+            Msg::Work(Job::Preload { uuid }) => {
+                let chains = store.read_chains(&uuid).unwrap_or_default();
+                shared.lock().unwrap().preloaded = Some((uuid, chains));
+            }
+            Msg::Work(Job::Unpreload) => {}
         }
     }
 }
@@ -520,6 +534,7 @@ impl Saver {
             migp: String::new(),
             gc: "idle".to_string(),
             lib: String::new(),
+            preloaded: None,
         }));
         let w = Arc::clone(&shared);
         let r = root.to_string();
@@ -608,6 +623,11 @@ impl Saver {
     pub fn take_handoff(&self) -> (Option<(String, String, u32)>, Option<String>) {
         let mut sh = self.shared.lock().unwrap();
         (sh.loaded.take(), sh.failed_open.take())
+    }
+
+    /// A requested preload's chains document, taken once.
+    pub fn take_preload(&self) -> Option<(String, String)> {
+        self.shared.lock().unwrap().preloaded.take()
     }
 
     #[cfg(test)]

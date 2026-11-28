@@ -51,6 +51,13 @@ pub struct ChainHost {
     fx: ChainFxApi,
 }
 
+// SAFETY: the host is a table of function pointers into a dlopen'd module that
+// is never closed; chain modules are already driven from helper threads.
+unsafe impl Send for ChainHost {}
+// SAFETY: an instance is owned by exactly one place at a time (a slot, the
+// loader's worker, or a ring between them), never used from two at once.
+unsafe impl Send for ChainInstance {}
+
 /// Chain-host entry points that are plain exported symbols rather than members
 /// of `plugin_api_v2_t` — the shim resolves the same ones by name. A chain
 /// module without them is not an error: each capability degrades on its own.
@@ -193,6 +200,11 @@ impl ChainHost {
 
         host::log(&format!("chain host loaded from {} (api v{})", so_path, version));
         Ok(Self { api, fx })
+    }
+
+    /// A second handle on the same module, for the loader's worker.
+    pub fn handle(&self) -> ChainHost {
+        ChainHost { api: self.api, fx: self.fx }
     }
 
     /// Create one chain instance. `module_dir` must be SCHWUNG's chain module
