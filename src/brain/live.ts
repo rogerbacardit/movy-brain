@@ -37,7 +37,7 @@ import { textEntry } from '../renderer/text-entry-lib.js';
 import { seqState } from '../seq/state.js';
 import { openParamPage, closeParamPage } from '../seq/param-page.js';
 import { markUiStateDirty } from '../seq/ui-dirty.js';
-import { C_BLACK, C_GREEN, C_REC_RED, C_WHITE, C_DARKGREY } from '../seq/colors.js';
+import { C_BLACK, C_GREEN, C_REC_RED, C_WHITE, C_LIGHTGREY } from '../seq/colors.js';
 import {
     type BrainSet, brainMoveSong, brainParse, brainSerialize, defaultSong, emptyBrain, SCENES, songRename,
 } from './model.js';
@@ -426,9 +426,12 @@ const SCENE_DIM = [85, 99, 69, 109];    // the dim track colours, one per scene 
 
 /** Colour of pad `i` (0-31) on the Live screen. */
 export function brainPadColor(i: number): number {
-    if (i === PAD_HOLD) return st.held ? C_REC_RED : C_DARKGREY;
-    if (i === PAD_SKIP) return st.skip || st.queued ? C_GREEN : C_WHITE;
-    if (i === PAD_FILL) return !brain.songs[liveSong()] || brain.songs[liveSong()].fill < 0 ? C_BLACK : st.fillBar >= 0 ? C_GREEN : SCENE_DIM[2];
+    // HOLD / SKIP / FILL: white, the same dim level idle, full white while active.
+    // FILL is dark when the song has no fill scene. PANIC pads: solid red.
+    if (i === PAD_HOLD) return st.held ? C_WHITE : C_LIGHTGREY;
+    if (i === PAD_SKIP) return st.skip || st.queued ? C_WHITE : C_LIGHTGREY;
+    if (i === PAD_FILL) return !brain.songs[liveSong()] || brain.songs[liveSong()].fill < 0 ? C_BLACK : st.fillBar >= 0 ? C_WHITE : C_LIGHTGREY;
+    if (i === PANIC_PADS[0] || i === PANIC_PADS[1]) return C_REC_RED;
     const r = schedReadout(st, brain, Math.max(lastBar, 0));
     if (i >= SCENE_PAD0 && i < SCENE_PAD0 + SCENES) {
         const sc = i - SCENE_PAD0;
@@ -473,6 +476,7 @@ export interface ListVM {
     big?: string;                // the primary line, in the big face
     right: string;
     rows: string[];
+    rowsRight?: string[];        // right-aligned text per row (songs: BPM + key)
     cells?: Cell[];              // param-page cells (knob N = cell N), instead of rows
     lit?: number;                // bitmask of the cells a finger / a recent turn lights
     sel: number;                 // -1 = none highlighted
@@ -498,10 +502,11 @@ function listVM(): ListVM | null {
     if (ed.mode === 'songs') {
         const rows = brain.songs.map((s, i) => (i + 1) + ' ' + s.name
             + (r.armed === i ? ' NEXT' : r.songIdx === i && st.phase === 'song' ? ' >' : ''));
+        const rowsRight = brain.songs.map((s) => (s.bpm > 0 ? String(Math.round(s.bpm)) : '-') + (s.key ? ' ' + s.key : ''));
         if (brain.songs.length < 8) rows.push('[NEW]');
         rows.push('[DEVICES]');
         const del = ed.confirm ? brain.songs[ed.list] : undefined;
-        return { title: 'SONGS', right: brain.songs.length + '/8', rows, sel: ed.list,
+        return { title: 'SONGS', right: brain.songs.length + '/8', rows, rowsRight, sel: ed.list,
             detail: 'PADS 25-32 = ARM', footer: ['capture', 'delete'],
             confirm: del ? 'DELETE ' + del.name + '?' : '' };
     }

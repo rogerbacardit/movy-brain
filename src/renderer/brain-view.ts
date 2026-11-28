@@ -153,7 +153,10 @@ function renderList(l: ListVM): void {
     for (let i = 0; i < rows && first + i < l.rows.length; i++) {
         const y = top + i * ROW_H, sel = first + i === l.sel;
         if (sel) fill_rect(0, y - 1, W, ROW_H, 1);
-        fontPrint(2, y, trunc(l.rows[first + i], W - 4), sel ? 0 : 1);
+        const rt = l.rowsRight?.[first + i] ?? '';
+        const rw = rt ? fontWidth(rt) : 0;
+        fontPrint(2, y, trunc(l.rows[first + i], W - 4 - (rw ? rw + 4 : 0)), sel ? 0 : 1);
+        if (rt) fontPrint(W - 2 - rw, y, rt, sel ? 0 : 1);
     }
     if (!l.cells) fill_rect(0, DETAIL_Y - 1, W, 1, 1);
     if (!l.cells) fontPrint(2, DETAIL_Y + 2, trunc(l.detail, W - 4), 1);

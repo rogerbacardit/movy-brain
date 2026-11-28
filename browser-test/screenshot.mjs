@@ -460,7 +460,7 @@ function applyView(preset) {
                 songIdx: 0, armed: -1, scene: -1, bars: 0, next: { kind: 'none' }, bpm: 120, playing: false, enabled: true,
                 scenes: 8, nextText: '', armedName: '', warn: '' };
             const lists = {
-                brain_songs: { title: 'SONGS', right: '3/8', rows: ['1 NIGHT DRIVE >', '2 SONG 2 NEXT', '3 ENCORE', '[NEW]'], sel: 1,
+                brain_songs: { title: 'SONGS', right: '3/8', rows: ['1 NIGHT DRIVE >', '2 SONG 2 NEXT', '3 ENCORE', '[NEW]'], rowsRight: ['120 AM', '98 F#M', '-'], sel: 1,
                     detail: 'PADS 25-32 = ARM', footer: ['capture', 'delete'], confirm: '' },
                 brain_song_edit: { title: 'NIGHT DRIVE', right: '1/3', rows: [], sel: -1, lit: 1 << 5, detail: 'CLICK=ORDER',
                     cells: [['STEPS', '12'], ['BARS', '8'], ['END', 'RAMP'], ['RAMP BARS', '4'], ['BRIDGE', '6'], ['BPM', '124.5'], ['KEY', 'F#M'], ['INTRO', '1']]
