@@ -91,12 +91,14 @@ impl Loader {
             .name("movy-chain-loader".into())
             .spawn(move || {
                 crate::threads::leave_audio_core();
+                let mut reaper = Reaper::default();
                 loop {
-                    while let Some(old) = r.pop() {
-                        drop(old);
-                    }
+                    reaper.drain(&r);
                     if let Some(spec) = j.pop() {
                         let mut b = build(spec);
+                        if let Some(inst) = b.inst.as_mut() {
+                            reaper.register(inst, b.mods.iter().map(|(_, m)| m.clone()).collect());
+                        }
                         while let Err(back) = d.push(b) {
                             b = back;
                             if s.load(Ordering::Relaxed) {
@@ -149,6 +151,75 @@ impl Drop for Loader {
     }
 }
 
+/// Worker-side destruction policy for retired instances.
+///
+/// A module's `.so` keeps the host-API pointer of the NEWEST instance it was
+/// initialised with (obxd: `g_host`, logged through in `destroy_instance`), and
+/// that struct is freed with the chain instance that owns it. So the newest
+/// live instance of a module must outlive every older one: it is parked until
+/// it is the only live instance of each of its modules. Retired instances are
+/// processed oldest first, so a batch that retires them all unwinds in order.
+#[derive(Default)]
+struct Reaper {
+    /// module -> creation `seq` of every live (built, not yet destroyed) instance.
+    live: std::collections::HashMap<String, Vec<u64>>,
+    parked: Vec<ChainInstance>,
+}
+
+impl Reaper {
+    /// A freshly built instance, with the modules it loaded.
+    fn register(&mut self, inst: &mut ChainInstance, mods: Vec<String>) {
+        for m in &mods {
+            self.live.entry(m.clone()).or_default().push(inst.seq());
+        }
+        inst.set_mods(mods);
+    }
+
+    fn blocked(&self, inst: &ChainInstance) -> bool {
+        let me = inst.seq();
+        inst.mods().iter().any(|m| {
+            self.live.get(m).is_some_and(|v| v.iter().any(|&s| s < me) && v.iter().all(|&s| s <= me))
+        })
+    }
+
+    /// Take retired instances in, then destroy whatever is allowed to go.
+    fn retire(&mut self, batch: Vec<ChainInstance>) {
+        self.parked.extend(batch);
+        self.parked.sort_by_key(|i| i.seq());
+        let mut i = 0;
+        while i < self.parked.len() {
+            if self.blocked(&self.parked[i]) {
+                i += 1;
+                continue;
+            }
+            let inst = self.parked.remove(i);
+            for m in inst.mods() {
+                if let Some(v) = self.live.get_mut(m) {
+                    v.retain(|&s| s != inst.seq());
+                }
+            }
+            drop(inst);
+            // Destroying one can unblock an older-position entry: rescan.
+            i = 0;
+        }
+    }
+
+    fn drain(&mut self, r: &Ring<ChainInstance>) {
+        let mut batch = Vec::new();
+        while let Some(old) = r.pop() {
+            batch.push(old);
+        }
+        if batch.is_empty() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+        while let Some(old) = r.pop() {
+            batch.push(old);
+        }
+        self.retire(batch);
+    }
+}
+
 /// The real builder: `create_instance`, then each component's module and state.
 pub fn host_builder(host: ChainHost, module_dir: String) -> BuildFn {
     Box::new(move |s: Spec| {
@@ -183,6 +254,72 @@ pub fn host_builder(host: ChainHost, module_dir: String) -> BuildFn {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ffi::plugin_api_v2_t;
+    use core::ffi::c_void;
+    use std::sync::Mutex;
+
+    static ORDER: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+
+    unsafe extern "C" fn note_destroy(i: *mut c_void) {
+        ORDER.lock().unwrap().push(i as usize);
+    }
+
+    fn mk(api: &'static plugin_api_v2_t, tag: usize, module: &str, r: &mut Reaper) -> ChainInstance {
+        let mut c = ChainInstance::for_test(api);
+        c.set_inst_for_test(tag as *mut c_void);
+        r.register(&mut c, vec![module.to_string()]);
+        c
+    }
+
+    fn fake_api() -> &'static plugin_api_v2_t {
+        Box::leak(Box::new(plugin_api_v2_t {
+            api_version: 0, create_instance: None, destroy_instance: Some(note_destroy),
+            on_midi: None, set_param: None, get_param: None, get_error: None, render_block: None,
+        }))
+    }
+
+    fn order() -> Vec<usize> {
+        ORDER.lock().unwrap().clone()
+    }
+
+    /* obxd SIGSEGV: its `g_host` lives inside the newest instance. The tag
+     * ranges keep these tests independent (ORDER is shared): each uses its own. */
+    #[test]
+    fn newest_retired_alone_is_deferred() {
+        let (api, mut r) = (fake_api(), Reaper::default());
+        let a = mk(api, 1001, "obxd", &mut r);
+        let b = mk(api, 1002, "obxd", &mut r);
+        r.retire(vec![b]);
+        assert!(!order().contains(&1002), "the newest waits while an older one lives");
+        assert_eq!(r.parked.len(), 1);
+        let _keep = a;
+    }
+
+    #[test]
+    fn older_retired_later_destroys_both_old_first() {
+        let (api, mut r) = (fake_api(), Reaper::default());
+        let a = mk(api, 2001, "obxd", &mut r);
+        let b = mk(api, 2002, "obxd", &mut r);
+        r.retire(vec![b]);
+        r.retire(vec![a]);
+        let o: Vec<usize> = order().into_iter().filter(|t| (2001..2003).contains(t)).collect();
+        assert_eq!(o, vec![2001, 2002]);
+        assert!(r.parked.is_empty());
+    }
+
+    #[test]
+    fn interleaved_retires_never_free_the_newest_first() {
+        let (api, mut r) = (fake_api(), Reaper::default());
+        let a = mk(api, 3001, "obxd", &mut r);
+        let b = mk(api, 3002, "obxd", &mut r);
+        let c = mk(api, 3003, "obxd", &mut r);
+        let other = mk(api, 3009, "moog", &mut r);
+        r.retire(vec![c, other]);           // newest parked; moog is alone, goes
+        r.retire(vec![a]);                   // oldest goes; b still lives
+        r.retire(vec![b]);                   // now b, then c
+        let o: Vec<usize> = order().into_iter().filter(|t| (3001..3010).contains(t)).collect();
+        assert_eq!(o, vec![3009, 3001, 3002, 3003]);
+    }
 
     fn spec(epoch: u32, slot: usize) -> Spec {
         Spec { epoch, target: Target::Track(slot), comps: vec![], writes: vec![] }

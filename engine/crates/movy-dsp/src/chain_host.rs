@@ -217,7 +217,8 @@ impl ChainHost {
             host::log(&format!("chain create_instance failed for {}", module_dir));
             return None;
         }
-        Some(ChainInstance { inst, api: self.api, fx: self.fx, scratch: vec![0u8; PARAM_BUF] })
+        Some(ChainInstance { inst, api: self.api, fx: self.fx, scratch: vec![0u8; PARAM_BUF], mods: Vec::new(),
+            seq: NEXT_SEQ.fetch_add(1, core::sync::atomic::Ordering::Relaxed) })
     }
 }
 
@@ -248,9 +249,33 @@ pub struct ChainInstance {
     /// from the shim's param handler on the AUDIO thread, where a per-call
     /// allocation of this size would be a real-time hazard.
     scratch: Vec<u8>,
+    /// Creation order, process-wide. A module's `.so` keeps the host-API
+    /// pointer of the LAST instance it was initialised with (obxd: `g_host`,
+    /// used by its destroy to log), and that struct lives inside the chain
+    /// instance that passed it, freed by that instance's destroy. Destroying
+    /// the newest first leaves the older ones logging through freed memory
+    /// (SIGSEGV in obxd's `destroy_instance`), so `chain_loader::Reaper` never destroys the
+    /// newest live instance of a module while an older one lives.
+    seq: u64,
+    /// Module names loaded into this chain (set by the loader once built).
+    mods: Vec<String>,
 }
 
+static NEXT_SEQ: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
 impl ChainInstance {
+    pub(crate) fn seq(&self) -> u64 {
+        self.seq
+    }
+
+    pub(crate) fn mods(&self) -> &[String] {
+        &self.mods
+    }
+
+    pub(crate) fn set_mods(&mut self, mods: Vec<String>) {
+        self.mods = mods;
+    }
+
     /// Set a param on the chain. **Loading keys (`synth:module`, `fx*:module`,
     /// `load_file`) do blocking file I/O inside this call** — that is why they
     /// are released one per audio callback (see `load_queue`).
@@ -432,7 +457,8 @@ impl ChainInstance {
     /// for — the thing `lfo_report`'s bug actually was — without a device or a
     /// real `.so`. `inst` stays null: the fake `get_param` never dereferences it.
     pub(crate) fn for_test(api: &'static plugin_api_v2_t) -> Self {
-        Self { inst: core::ptr::null_mut(), api, fx: ChainFxApi::default(), scratch: vec![0u8; 256] }
+        Self { inst: core::ptr::null_mut(), api, fx: ChainFxApi::default(), scratch: vec![0u8; 256], mods: Vec::new(),
+               seq: NEXT_SEQ.fetch_add(1, core::sync::atomic::Ordering::Relaxed) }
     }
 
     /// A tag the fake vtable can tell instances apart by; never dereferenced.
