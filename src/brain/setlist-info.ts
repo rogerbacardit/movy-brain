@@ -9,7 +9,7 @@
 import { readUiBlob } from '../seq/persist-store.js';
 import { libState } from '../seq/sets-lib.js';
 
-export interface SetInfo { bpm: number; key: string }
+export interface SetInfo { bpm: number; key: string; scene: number }   // scene: song 1's first step, -1 = unknown
 
 const cache = new Map<string, SetInfo>();
 
@@ -20,12 +20,13 @@ export function infoForget(uuid: string): void { cache.delete(uuid); }
 export function infoOf(uuid: string): SetInfo {
     let i = cache.get(uuid);
     if (i) return i;
-    i = { bpm: 0, key: '' };
+    i = { bpm: 0, key: '', scene: -1 };
     try {
         const raw = readUiBlob(uuid);
         const s = raw ? JSON.parse(raw)?.brain?.songs?.[0] : null;
         if (s && typeof s === 'object') {
-            i = { bpm: typeof s.bpm === 'number' && s.bpm > 0 ? s.bpm : 0, key: typeof s.key === 'string' ? s.key.slice(0, 3) : '' };
+            i = { bpm: typeof s.bpm === 'number' && s.bpm > 0 ? s.bpm : 0, key: typeof s.key === 'string' ? s.key.slice(0, 3) : '',
+                scene: Number.isInteger(s.order?.[0]) && s.order[0] >= 0 ? s.order[0] : -1 };
         }
     } catch { /* no info */ }
     cache.set(uuid, i);

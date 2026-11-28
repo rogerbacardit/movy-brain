@@ -143,7 +143,7 @@ pub(crate) fn parse_mix(val: &str) -> Option<crate::mixer::TrackMix> {
 }
 
 const DEFAULT_BPM_X100: u32 = 12000;
-const ENGINE_VERSION: &str = "0.105.0";
+const ENGINE_VERSION: &str = "0.106.0";
 
 /* Blocks between autosaves. The callback runs at ~344 Hz, so this is ~2 s —
  * flash on this device is not free and the sequencer is dirty constantly while
@@ -226,6 +226,9 @@ struct Instance {
     pre_waiting: bool,
     /// The last open asked to land on the next bar (`set open <uuid> bar`).
     open_bar: bool,
+    /// `set open <uuid> bar scene <n>`: the scene that sounds from the swap's
+    /// downbeat (the setlist hand-over's first step), taken once the Set is in.
+    open_scene: Option<usize>,
     /// An applied-on-the-bar Set held back: bytes and the bar it was held in.
     held_open: Option<((String, String, u32), Option<i64>)>,
     /// The UI's own `chains` document that arrived during an open: applied once
@@ -262,6 +265,7 @@ impl Instance {
             pre_uuid: String::new(),
             pre_waiting: false,
             open_bar: false,
+            open_scene: None,
             held_open: None,
             held_chains: None,
             last_payload_pending: None,
@@ -547,6 +551,12 @@ impl Instance {
                             self.held_open = None;
                             self.held_chains = None;
                             self.open_bar = val.split_whitespace().any(|t| t == "bar");
+                            let mut toks = val.split_whitespace();
+                            self.open_scene = toks
+                                .by_ref()
+                                .find(|t| *t == "scene")
+                                .and_then(|_| toks.next())
+                                .and_then(|n| n.parse().ok());
                         }
                         /* A rename is "the Set I am holding just got its real
                          * name", so what has to travel is the work IN HAND, not
@@ -916,6 +926,9 @@ impl Instance {
         }
         self.set_gen = gen;
         self.open_pending = false;
+        if let Some(slot) = self.open_scene.take() {
+            self.engine.launch_scene_now(slot);
+        }
         /* The payload is IN the engine as of this line, so the labels it
          * carried are answerable now and not before. Bumped even when
          * `persist::load` refused the bytes: the previous Set then still
@@ -1567,6 +1580,10 @@ mod tests {
         assert!(inst.open_bar, "the bar flag rides the open");
         inst.set_param("set", "open u1");
         assert!(!inst.open_bar);
+        inst.set_param("set", "open u1 bar scene 3");
+        assert_eq!(inst.open_scene, Some(3), "the entry scene rides the open");
+        inst.set_param("set", "open u1 bar");
+        assert_eq!(inst.open_scene, None);
     }
 
     /* The page rides the poll the UI already makes. A dedicated get_param would

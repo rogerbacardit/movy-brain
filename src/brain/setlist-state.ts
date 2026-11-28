@@ -14,6 +14,7 @@ export const ui = {
     pendingEdit: '',        // open this Set's song editor once it has loaded
     pendingStart: false,    // a hand-over opened on the bar: start Brain once it has swapped
     entryBar: 0,
+    entryScene: -1,         // the scene the engine starts on the swap's downbeat (-1 = none)
 };
 
 export const list = (): Setlist | null => slActive(store);

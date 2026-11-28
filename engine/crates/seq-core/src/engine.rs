@@ -750,6 +750,36 @@ impl Engine {
         }
     }
 
+    /// A scene that sounds NOW instead of on the next bar line: the setlist
+    /// hand-over lands a Set on a bar and its first scene has to be there from
+    /// the downbeat, not a bar later. Each track starts its clip as if the
+    /// launch had resolved on the last bar line (position = loop start plus
+    /// the ticks since it), an empty slot goes quiet. The transport keeps its
+    /// state: a stopped one is left alone.
+    pub fn launch_scene_now(&mut self, slot: usize) {
+        if slot >= CLIPS_PER_TRACK || !self.playing {
+            return;
+        }
+        let since = (self.master_tick % crate::TICKS_PER_BAR as u64) as u32;
+        for t in &mut self.tracks {
+            t.queued_slot = None;
+            t.pending_stop = false;
+            t.pending_select = None;
+            t.active_clip = slot;
+            if t.clips[slot].exists() {
+                t.playing_slot = Some(slot);
+                t.pos_tick = t.clips[slot].loop_start_ticks() + since as _;
+                t.clips[slot].release_pass_flags();
+                t.last_auto_step = -1;
+                t.auto_step = -1;
+                t.auto_cur = [-1; LANES];
+                t.cycle = 1;
+            } else {
+                t.playing_slot = None;
+            }
+        }
+    }
+
     /// Raw index of the first press of the entry now playing.
     pub fn song_pos(&self) -> usize {
         self.song_pos
@@ -5649,6 +5679,19 @@ mod tests {
         assert_eq!(e.tracks[1].playing_slot, Some(5));
     }
 
+
+    #[test]
+    fn a_scene_now_sounds_at_once_and_leaves_a_stopped_transport_alone() {
+        let mut e = engine();
+        e.tracks[0].clips[2].length_steps = 16;
+        e.launch_scene_now(2);
+        assert_eq!(e.tracks[0].playing_slot, None, "stopped: nothing starts");
+        e.play();
+        e.launch_scene_now(2);
+        assert_eq!(e.tracks[0].playing_slot, Some(2), "playing: no bar to wait for");
+        assert_eq!(e.tracks[0].queued_slot, None);
+        assert_eq!(e.tracks[1].playing_slot, None, "an empty slot is quiet");
+    }
 
     #[test]
     fn a_song_parks_on_an_empty_scene_without_stopping_the_transport() {

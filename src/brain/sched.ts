@@ -24,7 +24,7 @@ export const TICKS_PER_BAR = 384;   // mirror of seq-core: 96 PPQN x 16 steps / 
 /* `launch.song` is the song whose section starts (its cues are sent); absent
  * for intro, and for a hold that re-launches the scene already playing. */
 export type BrainAction =
-    | { kind: 'launch'; scene: number; song?: number; fill?: true }
+    | { kind: 'launch'; scene: number; song?: number; fill?: true; now?: true }
     | { kind: 'bpm'; x100: number }
     | { kind: 'stop' }
     /* The song is over and the next one lives in another Set (live-setlist.ts): open it. */
@@ -89,6 +89,19 @@ export function schedPlay(st: Sched, b: BrainSet): BrainAction[] {
     st.armed = -1;
     st.seg = stepSeg(b, first, 0, 0);
     return [{ kind: 'launch', scene: st.seg.scene, song: first }, ...bpmAction(b.songs[first].bpm)];
+}
+
+/** A setlist hand-over swapped in on `bar`: step 1 of the song begins ON this
+ *  bar (the engine launched `launched` with the swap; any other scene is a
+ *  normal launch that lands on the next bar). */
+export function schedEnter(st: Sched, b: BrainSet, bar: number, launched: number): BrainAction[] {
+    schedArm(st);
+    if (b.songs.length === 0) return [];
+    st.phase = 'song'; st.armed = -1; st.lastBar = bar;
+    st.seg = stepSeg(b, 0, 0, bar);
+    const now = st.seg.scene === launched;
+    if (!now) st.seg.startBar = bar + 1;
+    return [{ kind: 'launch', scene: st.seg.scene, song: 0, ...(now ? { now: true as const } : {}) }, ...bpmAction(b.songs[0].bpm)];
 }
 
 /** Brain switched on (or the transport stopped): wait for Play / Skip. */

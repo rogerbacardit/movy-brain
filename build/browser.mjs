@@ -350,6 +350,8 @@ await esbuild.build({
         resolve(root, 'src/brain/setlists.ts'),
         resolve(root, 'src/brain/setlist-nav.ts'),
         resolve(root, 'src/brain/setlist-play.ts'),
+        resolve(root, 'src/brain/setlist-pads.ts'),
+        resolve(root, 'src/brain/setlist-state.ts'),
         resolve(root, 'src/renderer/brain-view.ts'),
         /* A track's MIDI IN and its track menu, driven by midi-in.mjs. */
         resolve(root, 'src/track/midi-in.ts'),

@@ -21,7 +21,7 @@ export function slPadsOn(): boolean { const l = list(); return !!l && l.songs.le
 function act(a: PlAct): boolean {
     if (a.kind === 'preload') preloadSet(a.uuid);
     else if (a.kind === 'unpreload') cancelPreload();
-    else if (a.kind === 'open') wantSetAtBar(a.uuid);
+    else if (a.kind === 'open') { ui.entryScene = infoOf(a.uuid).scene; wantSetAtBar(a.uuid, ui.entryScene); }
     return a.kind === 'local';
 }
 
@@ -70,9 +70,12 @@ export function slTick(bar: number, playing: boolean): boolean {
     const a = plTick(pl, list(), seqState.setPreload, Date.now());
     if (a) act(a);
     if (!playing) ui.pendingStart = false;
-    if (ui.pendingStart && bar > ui.entryBar) { ui.pendingStart = false; return true; }
+    if (ui.pendingStart && bar >= ui.entryBar) { ui.pendingStart = false; return true; }
     return false;
 }
+
+/** The scene the engine started with the last hand-over's swap (-1 = none). */
+export const slEntryScene = (): number => ui.entryScene;
 
 /** Name of the song the next handoff goes to ('' = none). */
 export function slTargetName(): string {

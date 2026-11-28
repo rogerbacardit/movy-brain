@@ -44,7 +44,7 @@ import {
 import {
     type BrainAction, type Readout, TICKS_PER_BAR,
     schedArm, schedBar, schedFix, schedHold, schedNew, schedOff, schedPick, schedPlay, schedRampBpm,
-    schedFill, schedSwap, schedReadout, schedSkip,
+    schedFill, schedSwap, schedReadout, schedSkip, schedEnter,
 } from './sched.js';
 import {
     type Ed, cueText, edBack, edClick, edDelete, edFix, edJog, edKnob, edNew,
@@ -60,7 +60,7 @@ import {
     slBackIn, slButtonIn, slClickIn, slDevBack, slEdit, slFlush, slJogIn, slLeaveDevices, slLevel, slLoad, slLoaded,
     slMoveIn, slOpenTop, slReset, slReturns, slSongBack, slSongOpened, slTakeEdit,
 } from './setlist-live.js';
-import { slArmedName, slHandoff, slPadColor, slPadPress, slPadsOn, slPage, slSync, slTargetName, slTick } from './setlist-pads.js';
+import { slArmedName, slEntryScene, slHandoff, slPadColor, slPadPress, slPadsOn, slPage, slSync, slTargetName, slTick } from './setlist-pads.js';
 import { slListVM } from './setlist-vm.js';
 import {
     type CueOut, type CueRamp, cueCancel, cueCompile, cueEnqueue, cueFlush, cueQueueNew, cueRampAt,
@@ -202,7 +202,7 @@ function run(actions: BrainAction[], boundary: number): void {
     if (actions.some((a) => a.kind === 'launch' && !a.fill)) cueCancel(cueQ);
     for (const a of actions) {
         if (a.kind === 'launch') {
-            seqCmd('scene ' + a.scene);
+            if (!a.now) seqCmd('scene ' + a.scene);
             const song = a.song !== undefined ? brain.songs[a.song] : undefined;
             if (song) cueEnqueue(cueQ, cueCompile(song.cues[a.scene], devices, boundary));
         } else if (a.kind === 'stop') { seqCmd('stop'); seqState.playing = false; }
@@ -265,9 +265,10 @@ export function brainTick(): void {
     }
     const bar = Math.floor(tick / TICKS_PER_BAR);
     if (slTick(bar, true)) {
-        /* A setlist hand-over has swapped in: its song starts from step 1 on the next bar. */
-        schedArm(st); st.lastBar = bar; lastBar = bar;
-        run(schedPick(st, brain, 0, true), nextBarAt());
+        /* A setlist hand-over has swapped in: step 1 of its song sounds from this very bar
+         * (the engine launched it with the swap), so the bars count from here. */
+        lastBar = bar;
+        run(schedEnter(st, brain, bar, slEntryScene()), Date.now());
         appState.dirty = true;
     }
     if (bar !== lastBar) {

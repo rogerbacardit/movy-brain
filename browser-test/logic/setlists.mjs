@@ -125,6 +125,25 @@ export async function run() {
     eq('...and from the last step', (drive(s, one('next'), 1, 1), S.schedReadout(s, one('next'), 1).next.kind), 'setlist');
     eq('after the hand-over the scheduler is ended, no stop issued', (drive(s, one('next'), 2, 3), s.phase), 'ended');
 
+    /* ---- entering a song from another Set: step 1 begins ON the entry bar ---- */
+    {
+        const b = one('stop'); const e = S.schedNew();
+        const acts = S.schedEnter(e, b, 7, 0);
+        eq('entry: step 1 starts on the entry bar, launched by the engine with the swap',
+            [e.seg.step, e.seg.startBar, acts[0].scene, acts[0].now === true].join(), '0,7,0,true');
+        eq('entry: its bars count from the entry bar (1-bar step: step 2 is issued on the next bar)',
+            drive(e, b, 8, 8), '8:L1');
+        const e2 = S.schedNew();
+        eq('entry with an unlaunched scene falls back to a normal launch a bar later',
+            [S.schedEnter(e2, b, 7, -1)[0].now === true, e2.seg.startBar].join(), 'false,8');
+        const PADS = await import('../../dist/esm/brain/setlist-pads.js');
+        const ST = await import('../../dist/esm/brain/setlist-state.js');
+        ST.ui.pendingStart = true; ST.ui.entryBar = 7;
+        eq('Brain starts on the entry bar itself, not the one after', [PADS.slTick(7, true), PADS.slTick(8, true)].join(), 'true,false');
+        SRC.wantSetAtBar('abc', 2);
+        eq('the entry scene rides the bar open', [SRC.barSceneFor('abc'), SRC.barSceneFor('zzz')].join(), '2,-1');
+    }
+
     /* ---- Set switch on the bar ---- */
     SRC.wantSetAtBar('abc');
     eq('a bar open is flagged for that Set only', [SRC.barOpenFor('abc'), SRC.barOpenFor('zzz'), SRC.wantedSet()].join(), 'true,false,abc');
