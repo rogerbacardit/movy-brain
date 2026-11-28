@@ -1792,8 +1792,27 @@ While a song runs, three pads steer it:
 - **Pad 3 (FILL)** plays one bar of the song's fill scene, then returns to
   the section.
 
-**Panic:** hold the last two pads of the bottom row (pads 7 and 8) for 500 ms. Movy sends All Notes Off and All
+**Panic:** hold the last two pads of the bottom row (red) for 500 ms. Movy sends All Notes Off and All
 Sound Off on all 16 channels, then stops.
+
+### When to use HOLD, SKIP and FILL
+
+- **HOLD** freezes the bar count: the current section loops as long as you
+  want, and the **1 HOLD** pill lights. Press it again to release; the count
+  resumes. Use it to stretch a chorus when the crowd is up, to buy time if
+  you're playing something on top, or to keep a loop going while you talk to
+  the audience.
+- **SKIP** jumps to the next section at the next bar, without waiting for the
+  current one to end. Use it when a section drags or isn't landing, to shorten
+  a song on the fly. Press it several times to skip several sections.
+- **FILL** plays one bar of the song's fill scene (e.g. a drum roll) at the
+  next bar, then returns to the section you were in without losing the count.
+  Use it on the last bar before a change (e.g. before the chorus) to build
+  tension, to vary a long section, or together with HOLD.
+
+For example: in the verse the crowd responds, so **HOLD** to stay 8 more bars.
+**FILL** for the roll, and right after release, **HOLD** to enter the chorus.
+If the chorus drags, **SKIP** to the bridge.
 
 ### Songs and scenes
 
@@ -2006,7 +2025,7 @@ only.
 | **Pad 1** (Live) | HOLD the current section. |
 | **Pad 2** (Live) | SKIP to the next section. |
 | **Pad 3** (Live) | FILL: one bar of the song's fill scene, then back. |
-| **Pads 7 + 8, bottom row** (hold 500 ms) | Panic: All Notes Off and All Sound Off on 16 channels, then Stop. |
+| **Last two pads of the bottom row, red** (hold 500 ms) | Panic: All Notes Off and All Sound Off on 16 channels, then Stop. |
 | **Jog click** (Live) | Open the Songs list. |
 | **Knobs 1–8** (Live) | Send the song's macro CCs on the device's channel. |
 
