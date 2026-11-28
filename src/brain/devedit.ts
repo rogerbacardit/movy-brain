@@ -52,7 +52,7 @@ export function devKnob(a: KnobAcc, d: Device[], cur: number, k: number, delta: 
 
 export function devCells(dev: Device): Cell[] {
     return [{ label: 'CH', value: String(dev.channel) }, { label: 'CLOCK', value: dev.clockOut ? 'ON' : 'OFF' },
-        { label: 'LEAD ms', value: String(dev.leadMs) }, { label: 'PC', value: dev.acceptsPc ? 'YES' : 'NO' }];
+        { label: 'LEAD ms', value: String(dev.leadMs) }, { label: 'PC', value: dev.acceptsPc ? 'ON' : 'OFF' }];
 }
 
 export function devText(dev: Device): string {

@@ -475,8 +475,9 @@ function applyView(preset) {
                 brain_macros: { title: 'NIGHT DRIVE', right: '1/3 P3', rows: [], sel: -1, lit: 1 << 1, detail: 'JOG=PAGE',
                     cells: [['PRO-800', 'CC74'], ['PRO-800', 'CC71'], ['MB', 'CC1'], ['K4', '--'], ['K5', '--'], ['K6', '--'], ['K7', '--'], ['K8', '--']]
                         .map(([label, value]) => ({ label, value })), footer: ['capture'], confirm: '' },
-                brain_devices: { title: 'DEVICES', right: '3/16', rows: ['PRO-800 CH4 CLK', 'MB CH5', 'BASS CH5', '[ADD]'], sel: 0, lit: 1 << 2, detail: '',
-                    cells: [['CH', '4'], ['CLOCK', 'ON'], ['LEAD ms', '35'], ['PC', 'YES']].map(([label, value]) => ({ label, value })),
+                brain_devices: { title: 'DEVICES', right: '3/16', rows: ['PRO-800', 'MB', 'BASS', 'JUNO', 'OBXD', 'DRUMS', 'FX 1', 'FX 2', '[ADD]'], sel: 1, lit: 1 << 2, detail: '',
+                    view: 'devices', big: 'MB',
+                    cells: [['CH', '5'], ['CLOCK', 'OFF'], ['LEAD ms', '35'], ['PC', 'ON']].map(([label, value]) => ({ label, value })),
                     footer: ['capture', 'delete'], confirm: '' },
             };
             lastRender = () => renderBrainView({ ...base, list: lists[preset] });

@@ -18,6 +18,8 @@ import type { BrainVM, ListVM } from '../brain/live.js';
 import { fontPrint, fontWidth, FONT_HEIGHT } from '../font/index.js';
 import { fontPrintBig, fontWidthBig } from '../font/big.js';
 import { drawHeader } from './header.js';
+import { tag, outline } from './brain-tag.js';
+import { renderDevices } from './brain-devices-view.js';
 import { drawIconFooter, FOOTER_Y } from './button-icons.js';
 import { W, HEADER_H, LBL_H } from './layout.js';
 
@@ -40,21 +42,6 @@ function state(vm: BrainVM): string {
     if (vm.queued) return 'NEXT >>';
     if (vm.phase === 'intro') return vm.playing ? 'INTRO' : 'PRESS PLAY';
     return vm.playing ? 'PLAYING' : 'STOPPED';
-}
-
-/** Text on an inverted box; returns the x after it. */
-/* h = font + 4: 1px border, 1px air above and below the text. */
-function tag(x: number, y: number, text: string, on: boolean, h = FONT_HEIGHT + 4): number {
-    const w = fontWidth(text) + 4;
-    if (on) fill_rect(x, y, w, h, 1);
-    else outline(x, y, w, h);
-    fontPrint(x + 2, y + ((h - FONT_HEIGHT) >> 1), text, on ? 0 : 1);
-    return x + w;
-}
-
-function outline(x: number, y: number, w: number, h: number): void {
-    fill_rect(x, y, w, 1, 1); fill_rect(x, y + h - 1, w, 1, 1);
-    fill_rect(x, y, 1, h, 1); fill_rect(x + w - 1, y, 1, h, 1);
 }
 
 const endTag = (vm: BrainVM): string => {
@@ -139,6 +126,7 @@ function drawCells(cells: Cell[], lit: number, row1Y?: number): void {
 }
 
 function renderList(l: ListVM): void {
+    if (l.view === 'devices') { renderDevices(l); return; }
     drawHeader(l.title, l.right, true);
     if (l.cells && l.rows.length === 0) {
         drawCells(l.cells, l.lit ?? 0);   /* Capture/jog hints live in the manual */

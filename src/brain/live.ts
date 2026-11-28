@@ -483,6 +483,7 @@ export interface ListVM {
     detail: string;              // one line under the list
     footer: ('capture' | 'delete')[];
     confirm: string;             // non-empty = a delete is armed
+    view?: 'devices';            // a page with its own layout (renderer/brain-devices-view.ts)
 }
 
 export interface BrainVM extends Readout {
@@ -514,7 +515,8 @@ function listVM(): ListVM | null {
         const dv = devices[ed.dev];
         const rows = devices.map(devText);
         if (devices.length < 16) rows.push('[ADD]');
-        return { title: 'DEVICES', right: devices.length + '/16', rows, sel: ed.dev, lit,
+        return { title: 'DEVICES', right: devices.length + '/16', rows: devices.map((d) => d.name).concat(rows.slice(devices.length)),
+            sel: ed.dev, lit, view: 'devices', big: dv?.name,
             cells: dv ? devCells(dv) : undefined, detail: dv ? '' : 'CLICK = ADD DEVICE',
             footer: ['capture', 'delete'], confirm: '' };
     }
