@@ -196,6 +196,7 @@ const { editStepDown, resetStepEdit } = await import('../dist/esm/seq/step-edit.
 const { renderFlagsView } = await import('../dist/esm/renderer/flags-view.js');
 const { renderBrainView } = await import('../dist/esm/renderer/brain-view.js');
 const BM = await import('../dist/esm/brain/model.js');
+const BK = await import('../dist/esm/brain/knobs.js');
 const { renderSetsView }  = await import('../dist/esm/renderer/sets-view.js');
 const { buildSetsPageVM } = await import('../dist/esm/seq/sets-page-vm.js');
 const { renderCpuView }   = await import('../dist/esm/renderer/cpu-view.js');
@@ -465,9 +466,11 @@ function applyView(preset) {
             const lists = {
                 brain_songs: { title: 'SONGS', right: '3/8', rows: ['1 NIGHT DRIVE >', '2 SONG 2 NEXT', '3 ENCORE', '[NEW]'], rowsRight: ['120 AM', '98 F#M', '-'], sel: 1,
                     detail: 'PADS 25-32 = ARM', footer: ['capture', 'delete'], confirm: '' },
-                brain_song_edit: { title: 'NIGHT DRIVE', right: '1/3', rows: [], sel: -1, lit: 1 << 5, detail: 'CLICK=ORDER',
-                    cells: [['STEPS', '12'], ['BARS', '8'], ['END', 'RAMP'], ['RAMP BARS', '4'], ['BRIDGE', '6'], ['BPM', '124.5'], ['KEY', 'F#M'], ['INTRO', '1']]
-                        .map(([label, value]) => ({ label, value })), footer: ['capture'], confirm: '' },
+                /* Real device cells: songCells() applies SONG_LAYOUT (K1 KEY ... K8 BPM). */
+                brain_song_edit: { title: 'NIGHT DRIVE', right: '1/3', rows: [], sel: -1, lit: 1, detail: 'CLICK=ORDER',
+                    cells: BK.songCells({ intro: 0 }, { ...BM.newSong('NIGHT DRIVE', [0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3]),
+                        bars: 8, end: 'transition', transitionBars: 4, bridge: 5, bpm: 124.5, key: 'F#m' })
+                        .map((c) => ({ ...c, value: c.value.toUpperCase() })), footer: ['capture'], confirm: '' },
                 brain_seq: { title: 'NIGHT DRIVE', right: 'PG 1/1', big: 'STEP 3/12', rows: ['SCENE 2  BARS 4 (SONG)', '1 2 [2] 3 4 1 1 2'],
                     sel: -1, detail: 'PAD=ADD K1=MOVE K2=BARS', footer: ['delete'], confirm: '' },
                 brain_cues: { title: 'CUES SCENE 3', right: 'NIGHT DRIVE', rows: ['PC PRO-800 12 B3', 'CC MB 74=90', 'MUTE T3', '[ADD]'], sel: 0,

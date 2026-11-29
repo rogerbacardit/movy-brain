@@ -60,16 +60,18 @@ Una canción tiene tres páginas. Gira el jog para cambiar de página. Cada pág
 
 ![Los ocho knobs de la página 1 (K1 a K8), tal como se ven en el Move.](../assets/brain_song_edit.png)
 
-| Knob | Qué hace |
-|------|----------|
-| K1 KEY | Muestra la tonalidad. Es solo informativo y no transpone nada. |
-| K2 STEPS | Muestra el número de pasos. Clic en el jog abre la página SEQUENCE. |
-| K3 BARS | Compases por paso. |
-| K4 END | Modo de final: STOP, NEXT o RAMP. |
-| K5 RAMP BARS | Duración de la rampa. |
-| K6 BRIDGE | La escena del puente. |
-| K7 INTRO | La escena de intro. |
-| K8 BPM | El tempo de la canción. Si giras rápido, avanza más deprisa. **Shift + K8** va de 0,1 en 0,1 BPM. |
+| Knob | Qué ves | Qué significa |
+|---|---|---|
+| K1 KEY | `F#M` | La canción está en fa# menor. Solo informativo: no se transpone nada. |
+| K2 STEPS | `12` | La canción tiene 12 pasos (secciones). Clic en el jog para editarlos. |
+| K3 BARS | `8` | Cada paso dura 8 compases antes de pasar al siguiente. |
+| K4 END | `RAMP` | Al terminar la canción, hace una rampa hacia la siguiente. Otros valores: STOP, NEXT. |
+| K5 RAMP BARS | `4` | Esa rampa dura 4 compases. |
+| K6 BRIDGE | `6` | La escena que suena durante la rampa: la escena 6 (LAST mantiene la escena del último paso). |
+| K7 INTRO | `1` | La escena que se repite desde Play hasta que empieza la primera canción: la escena 1 (común a todo el Set). |
+| K8 BPM | `124.5` | El tempo de la canción. Mantén Shift al girar K8 para pasos de 0,1. |
+
+Gira un knob para cambiar su valor; tócalo para ver su nombre resaltado.
 
 **Página 2**
 

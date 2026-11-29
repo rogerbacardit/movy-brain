@@ -60,16 +60,18 @@ A song has three pages. Turn the jog to change page. Each page has eight knobs, 
 
 ![The eight knobs of page 1 (K1 to K8), as shown on the Move.](../assets/brain_song_edit.png)
 
-| Knob | What it does |
-|------|--------------|
-| K1 KEY | Shows the key. It is only a display and does not transpose anything. |
-| K2 STEPS | Shows the number of steps. Jog click opens the SEQUENCE page. |
-| K3 BARS | Bars per step. |
-| K4 END | End mode: STOP, NEXT or RAMP. |
-| K5 RAMP BARS | Length of the ramp. |
-| K6 BRIDGE | The bridge scene. |
-| K7 INTRO | The intro scene. |
-| K8 BPM | The song tempo. Turn fast to move faster. **Shift + K8** moves in 0.1 BPM. |
+| Knob | What you see | What it means |
+|---|---|---|
+| K1 KEY | `F#M` | The song is in F# minor. Information only: nothing is transposed. |
+| K2 STEPS | `12` | The song has 12 steps (sections). Click the jog to edit them. |
+| K3 BARS | `8` | Each step lasts 8 bars before the song moves on. |
+| K4 END | `RAMP` | When the song ends, it ramps into the next one. Other values: STOP, NEXT. |
+| K5 RAMP BARS | `4` | That ramp lasts 4 bars. |
+| K6 BRIDGE | `6` | The scene that plays during the ramp: scene 6 (LAST keeps the last step's scene). |
+| K7 INTRO | `1` | The scene that loops from Play until the first song starts: scene 1 (shared by the whole Set). |
+| K8 BPM | `124.5` | The song tempo. Hold Shift while turning K8 for 0.1 steps. |
+
+Turn a knob to change its value; touch it to see its name highlighted.
 
 **Page 2**
 
