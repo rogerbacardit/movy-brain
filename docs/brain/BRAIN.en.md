@@ -16,6 +16,8 @@ Press **Shift + Step 4**. Press it again to leave.
 
 ![Live screen](../assets/brain_live.png)
 
+![The Live screen on the intro scene, waiting for you to start.](../assets/brain_intro.png)
+
 - **Big line:** the song name. BPM and KEY are under it.
 - **Below:** the current scene, the step as `x/total`, a progress bar with the bars left, and what comes next (the next section or the next song).
 - **Bottom row:** the song's end mode (STOP, NEXT or RAMP) and three pills: **1 HOLD**, **2 SKIP** and **ARM**.
@@ -41,6 +43,8 @@ You can change the bars of each step on the SEQUENCE page.
 
 ## The song editor
 
+![The Set's song list.](../assets/brain_songs.png)
+
 Jog click on the Live screen opens **SETLISTS**. Your open Set's own songs are in the **[THIS SET]** row. Open a song to edit it.
 
 - **[NEW]** creates a song.
@@ -53,6 +57,8 @@ Jog click on the Live screen opens **SETLISTS**. Your open Set's own songs are i
 A song has three pages. Turn the jog to change page. Each page has eight knobs, K1 to K8.
 
 **Page 1**
+
+![The eight knobs of page 1 (K1 to K8), as shown on the Move.](../assets/brain_song_edit.png)
 
 | Knob | What it does |
 |------|--------------|
@@ -67,15 +73,21 @@ A song has three pages. Turn the jog to change page. Each page has eight knobs, 
 
 **Page 2**
 
+![Page 2: the fill scene (FILL).](../assets/brain_fill_page.png)
+
 - **K1 FILL:** the fill scene (used by the FILL pad).
 
 **Page 3: macros**
+
+![Page 3: the macros (one CC per knob).](../assets/brain_macros.png)
 
 Each knob sends a CC number. **Shift + knob** picks which device receives it. In Live mode, knobs 1 to 8 send those CCs on that device's channel. Macros are saved with each song.
 
 Tip: some knobs need several clicks per step. END needs 6, KEY, BRIDGE and INTRO need 4, and BARS needs 2.
 
 ## The SEQUENCE page
+
+![The SEQUENCE page: the steps of the song.](../assets/brain_seq.png)
 
 Jog click on **K2 STEPS** opens the step list.
 
@@ -85,6 +97,12 @@ Jog click on **K2 STEPS** opens the step list.
 - **Delete** removes it.
 
 ## Setlists (concerts)
+
+![The setlists list.](../assets/brain_setlists.png)
+
+![A setlist's songs, with BPM and key.](../assets/brain_setlist_songs.png)
+
+![Picking a Set from your library with [ADD].](../assets/brain_setlist_pick.png)
 
 A **setlist** is a concert: a list of Movy Sets, with one song per Set. The Set's first Brain song gives the scenes, BPM, key and end mode.
 
@@ -96,6 +114,8 @@ Jog click on the Live screen opens **SETLISTS**. They are saved globally in `set
 
 ### Playing a concert
 
+![An armed song (ARM SONG 2) will start when the current one ends.](../assets/brain_armed.png)
+
 1. Press **Play**. The song's intro scene loops until you are ready.
 2. With an active setlist, the **top-row pads are its songs**. There are 8 per page. Bottom pads 5 and 6 turn the page.
 3. Press a pad to **arm** a song. It enters when the current song ends. If it is from another Set, it starts loading right away.
@@ -105,6 +125,8 @@ Jog click on the Live screen opens **SETLISTS**. They are saved globally in `set
 If the next song is not loaded yet, Movy waits. It never stops the music.
 
 ## HOLD, SKIP and FILL
+
+![The Live screen while the FILL pad plays.](../assets/brain_fill.png)
 
 While a song plays, three pads steer it:
 
@@ -124,6 +146,8 @@ What happens after the last step:
 
 ## Cues
 
+![A scene's cues.](../assets/brain_cues.png)
+
 A **cue** sends MIDI when a section starts.
 
 1. **Shift + scene pad** opens the cues of that section.
@@ -134,6 +158,8 @@ A **cue** sends MIDI when a section starts.
 Each cue is sent a little early, by the lead time of the receiving device.
 
 ## Devices
+
+![The device list.](../assets/brain_devices.png)
 
 The **[DEVICES]** page lists the MIDI devices Movy can send to (up to 16). The list is on the right. The selected device's settings are on the left.
 

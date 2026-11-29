@@ -16,6 +16,8 @@ Pulsa **Shift + Step 4**. Vuelve a pulsarlo para salir.
 
 ![Pantalla Live](../assets/brain_live.png)
 
+![Pantalla Live en la escena de intro, esperando a que empieces.](../assets/brain_intro.png)
+
 - **Línea grande:** el nombre de la canción. Debajo, el BPM y la tonalidad (KEY).
 - **Debajo:** la escena actual, el paso como `x/total`, una barra de progreso con los compases que quedan, y lo que viene después (la siguiente sección o la siguiente canción).
 - **Fila inferior:** el modo de final de la canción (STOP, NEXT o RAMP) y tres indicadores: **1 HOLD**, **2 SKIP** y **ARM**.
@@ -41,6 +43,8 @@ Puedes cambiar los compases de cada paso en la página SEQUENCE.
 
 ## El editor de canciones
 
+![La lista de canciones del Set.](../assets/brain_songs.png)
+
 Un clic en el jog en la pantalla Live abre **SETLISTS**. Las canciones del Set abierto están en la fila **[THIS SET]**. Abre una canción para editarla.
 
 - **[NEW]** crea una canción.
@@ -53,6 +57,8 @@ Un clic en el jog en la pantalla Live abre **SETLISTS**. Las canciones del Set a
 Una canción tiene tres páginas. Gira el jog para cambiar de página. Cada página tiene ocho knobs, de K1 a K8.
 
 **Página 1**
+
+![Los ocho knobs de la página 1 (K1 a K8), tal como se ven en el Move.](../assets/brain_song_edit.png)
 
 | Knob | Qué hace |
 |------|----------|
@@ -67,15 +73,21 @@ Una canción tiene tres páginas. Gira el jog para cambiar de página. Cada pág
 
 **Página 2**
 
+![Página 2: la escena de relleno (FILL).](../assets/brain_fill_page.png)
+
 - **K1 FILL:** la escena de relleno (la usa el pad FILL).
 
 **Página 3: macros**
+
+![Página 3: los macros (un CC por knob).](../assets/brain_macros.png)
 
 Cada knob envía un número de CC. **Shift + knob** elige a qué dispositivo va. En modo Live, los knobs 1 a 8 envían esos CC por el canal de ese dispositivo. Las macros se guardan con cada canción.
 
 Consejo: algunos knobs necesitan varios clics por paso. END necesita 6, KEY, BRIDGE e INTRO necesitan 4, y BARS necesita 2.
 
 ## La página SEQUENCE
+
+![La página SEQUENCE: los pasos de la canción.](../assets/brain_seq.png)
 
 Un clic en el jog sobre **K2 STEPS** abre la lista de pasos.
 
@@ -85,6 +97,12 @@ Un clic en el jog sobre **K2 STEPS** abre la lista de pasos.
 - **Delete** lo elimina.
 
 ## Setlists (conciertos)
+
+![La lista de setlists.](../assets/brain_setlists.png)
+
+![Las canciones de una setlist, con BPM y tonalidad.](../assets/brain_setlist_songs.png)
+
+![Elegir un Set de tu biblioteca con [ADD].](../assets/brain_setlist_pick.png)
 
 Una **setlist** es un concierto: una lista de Sets de Movy, con una canción por Set. La primera canción del Brain de cada Set aporta las escenas, el BPM, la tonalidad y el modo de final.
 
@@ -96,6 +114,8 @@ Un clic en el jog en la pantalla Live abre **SETLISTS**. Se guardan de forma glo
 
 ### Tocar un concierto
 
+![Una canción armada (ARM SONG 2) entrará cuando acabe la actual.](../assets/brain_armed.png)
+
 1. Pulsa **Play**. La escena de intro de la canción se repite hasta que estés listo.
 2. Con una setlist activa, los **pads de la fila superior son sus canciones**. Hay 8 por página. Los pads 5 y 6 de la fila inferior cambian de página.
 3. Pulsa un pad para **armar** una canción. Entra cuando acaba la actual. Si es de otro Set, empieza a cargarse al momento.
@@ -105,6 +125,8 @@ Un clic en el jog en la pantalla Live abre **SETLISTS**. Se guardan de forma glo
 Si la siguiente canción aún no ha cargado, Movy espera. Nunca corta la música.
 
 ## HOLD, SKIP y FILL
+
+![Pantalla Live mientras suena el pad FILL.](../assets/brain_fill.png)
 
 Mientras suena una canción, tres pads la dirigen:
 
@@ -124,6 +146,8 @@ Qué pasa después del último paso:
 
 ## Cues
 
+![Las cues de una escena.](../assets/brain_cues.png)
+
 Una **cue** envía MIDI cuando empieza una sección.
 
 1. **Shift + pad de escena** abre las cues de esa sección.
@@ -134,6 +158,8 @@ Una **cue** envía MIDI cuando empieza una sección.
 Cada cue sale un poco antes, según el tiempo de antelación (lead) del dispositivo que la recibe.
 
 ## Dispositivos
+
+![La lista de dispositivos.](../assets/brain_devices.png)
 
 La página **[DEVICES]** lista los dispositivos MIDI a los que Movy puede enviar (hasta 16). La lista está a la derecha. Los ajustes del dispositivo seleccionado están a la izquierda.
 
