@@ -28,6 +28,7 @@
 #include "signals.h"
 #include "spi.h"
 #include "testbus.h"
+#include "webparam.h"
 #include "ui.h"
 #include "unified_log.h"
 #include "vtable.h"
@@ -137,12 +138,14 @@ static int run(void) {
     snprintf(path, sizeof path, "%s/dsp.so", g_mh_module_dir);
     engine_load(path, g_mh_module_dir);
     testbus_start();
+    webparam_start();   /* after engine_load: requests need the param queue serviced */
 
     snprintf(path, sizeof path, "%s/ui.js", g_mh_module_dir);
     int rc = ui_run(path);
 
     g_mh_quit = 1;
     if (surface_fallback_at()) mh_log("fallback exit: Shift + volume touch + jog click");
+    webparam_stop();
     audio_stop();
     engine_unload();
     /* SPI stays ours through an accepted shutdown: the hold is what the user

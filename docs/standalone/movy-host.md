@@ -215,6 +215,17 @@ launcher creates is made usable by the other uid:
 
 A root dev run otherwise locks every later ableton run out.
 
+## Web param bridge
+
+`host/webparam.c` stands in for the shim's param servicing. It creates
+`/dev/shm/schwung-param` (0666, `shadow_param_t`) and a thread polls it every
+5 ms: request_type 1 (set) and 2 (get) go through `pq_set` / `pq_get` (500 ms
+bound, never the audio thread) and are answered with response_id,
+response_ready and result_len as the shim does. So a module web page's
+`schwungRemote.setParam("ch<N>:synth:import", ...)` reaches the sound
+generator on Movy track N+1. The slot field is ignored; bulk requests (3, 4)
+answer error 22.
+
 ## Upstream
 
 U6 [schwung#635](https://github.com/charlesvestal/schwung/pull/635)
