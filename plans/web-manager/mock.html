@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Movy Brain Web Manager Mock</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#000;color:#eee;font:13px/1.3 -apple-system,system-ui,sans-serif}
+.m{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.wrap{max-width:430px;margin:0;min-height:100vh;padding:14px 16px 28px;background:#000}
+header{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid #222;font:600 11px ui-monospace,Menlo,monospace;letter-spacing:.14em;color:#ddd}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#fff;margin-right:6px;box-shadow:0 0 6px #fff;vertical-align:1px}
+.conn{color:#999;font-weight:500;letter-spacing:.06em}
+nav{display:flex;gap:6px;margin:12px 0 14px}
+nav a{flex:1;text-align:center;padding:7px 0;border:1px solid #2a2a2e;border-radius:6px;color:#8a8a92;text-decoration:none;font:600 10px ui-monospace,Menlo,monospace;letter-spacing:.1em}
+nav a.on{background:#eee;color:#000;border-color:#eee}
+h1{font:700 22px ui-monospace,Menlo,monospace;letter-spacing:.04em;margin:0 0 2px}
+.sub{color:#777;font:500 11px ui-monospace,Menlo,monospace;letter-spacing:.08em;margin-bottom:12px}
+.sec{font:600 10px ui-monospace,Menlo,monospace;letter-spacing:.14em;color:#777;margin:18px 2px 6px}
+.card{background:#111113;border:1px solid #222;border-radius:10px;overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid #1e1e21}
+.row:first-child{border-top:0}
+.grip{color:#555;font-size:16px;width:10px;text-align:center}
+.idx{font:600 11px ui-monospace,Menlo,monospace;color:#666;width:18px}
+.nm{flex:1;min-width:0}
+.nm b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm small{display:block;color:#777;font:500 10px ui-monospace,Menlo,monospace;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{text-align:right;font:600 11px ui-monospace,Menlo,monospace;color:#bbb;line-height:1.5;white-space:nowrap}
+.meta span{color:#666;font-weight:500}
+.now{background:#eee;color:#000}
+.now .grip,.now .idx,.now .meta,.now .meta span,.now .nm small{color:#000}
+.now .nm small{color:#333}
+.btn{display:block;width:100%;margin-top:12px;padding:12px;border:1px dashed #444;border-radius:10px;background:none;color:#ddd;font:600 12px ui-monospace,Menlo,monospace;letter-spacing:.08em;text-align:center}
+.foot{color:#555;font:500 10px ui-monospace,Menlo,monospace;letter-spacing:.04em;margin-top:10px;text-align:center}
+.field{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-top:1px solid #1e1e21;min-height:44px}
+.field:first-child{border-top:0}
+.field label{font:600 10px ui-monospace,Menlo,monospace;letter-spacing:.12em;color:#777}
+.field .v{font:600 15px ui-monospace,Menlo,monospace;color:#fff}
+.seg{display:flex;border:1px solid #333;border-radius:7px;overflow:hidden}
+.seg div{padding:6px 9px;font:600 10px ui-monospace,Menlo,monospace;letter-spacing:.08em;color:#777}
+.seg .on{background:#eee;color:#000}
+.tog{width:36px;height:20px;border-radius:10px;background:#333;position:relative;flex:none}
+.tog:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#777}
+.tog.on{background:#eee}
+.tog.on:after{left:18px;background:#000}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper i,.arr i,.bt{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:6px;border:1px solid #333;background:#000;color:#eee;font:600 13px ui-monospace,Menlo,monospace;font-style:normal}
+.stepper b{min-width:34px;text-align:center;font:600 13px ui-monospace,Menlo,monospace}
+.sw{width:12px;height:12px;border-radius:3px;flex:none}
+.arr{display:flex;gap:6px}
+.sel{background:#000;color:#eee;border:1px solid #333;border-radius:6px;padding:6px 6px;font:500 11px ui-monospace,Menlo,monospace;width:124px}
+.trk{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid #1e1e21}
+.trk:first-child{border-top:0}
+.trk .n{font:700 11px ui-monospace,Menlo,monospace;color:#666;width:12px}
+.trk .t{flex:1;min-width:0}
+.trk .t b{display:block;font:600 13px ui-monospace,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk .t small{display:block;color:#888;font:500 10px ui-monospace,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.trk .ctl{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.screen{display:none}
+body[data-s="setlist"] #setlist,body[data-s="song"] #song,body[data-s="presets"] #presets{display:block}
+</style>
+</head>
+<body data-s="setlist">
+<div class="wrap">
+
+<header><span>MOVY BRAIN · LIVE</span><span class="conn"><i class="dot"></i>connected</span></header>
+<nav>
+  <a href="#setlist" data-s="setlist">SETLIST</a>
+  <a href="#song" data-s="song">SONG</a>
+  <a href="#presets" data-s="presets">PRESETS</a>
+</nav>
+
+<!-- 1. SETLIST -->
+<section id="setlist" class="screen">
+  <h1>PRUEBA</h1>
+  <div class="sub m">5 SONGS · ~24 MIN · EDITS PUSH LIVE</div>
+  <div class="card">
+    <div class="row"><span class="grip">≡</span><span class="idx">1</span>
+      <div class="nm"><b>ENTRADA</b><small>Movy Set: NOCHE · intro</small></div>
+      <div class="meta">118.0 <span>BPM</span><br>Fm</div></div>
+    <div class="row"><span class="grip">≡</span><span class="idx">2</span>
+      <div class="nm"><b>NOCHE</b><small>Movy Set: NOCHE</small></div>
+      <div class="meta">124.0 <span>BPM</span><br>A#m</div></div>
+    <div class="row now"><span class="grip">≡</span><span class="idx">3</span>
+      <div class="nm"><b>PUENTE <span class="m" style="font-size:9px;background:#000;color:#eee;padding:2px 5px;border-radius:3px;letter-spacing:.1em;vertical-align:2px">PLAYING</span></b><small>PLAYING · STEP 3/6 · Movy Set: PUENTE 2</small></div>
+      <div class="meta">128.0 <span>BPM</span><br>D#m</div></div>
+    <div class="row"><span class="grip">≡</span><span class="idx">4</span>
+      <div class="nm"><b>RAMPA</b><small>Movy Set: RAMP 8</small></div>
+      <div class="meta">132.0 <span>BPM</span><br>G#m</div></div>
+    <div class="row"><span class="grip">≡</span><span class="idx">5</span>
+      <div class="nm"><b>CIERRE</b><small>Movy Set: CIERRE</small></div>
+      <div class="meta">120.0 <span>BPM</span><br>A#m</div></div>
+  </div>
+  <button class="btn">+ Add song (pick Movy Set)</button>
+  <div class="foot">drag ≡ to reorder</div>
+</section>
+
+<!-- 2. SONG -->
+<section id="song" class="screen">
+  <h1>NOCHE</h1>
+  <div class="sub m">SONG 2 OF 5 · IN SETLIST PRUEBA</div>
+
+  <div class="sec">SONG</div>
+  <div class="card">
+    <div class="field"><label>NAME</label><span class="v">NOCHE</span></div>
+    <div class="field"><label>BPM</label><span class="v">124.0</span></div>
+    <div class="field"><label>KEY</label><span class="v">A#m</span></div>
+    <div class="field"><label>END</label>
+      <div class="seg"><div>STOP</div><div>NEXT</div><div class="on">RAMP</div></div></div>
+    <div class="field"><label>RAMP BARS</label>
+      <div class="stepper"><i>−</i><b>8</b><i>+</i></div></div>
+    <div class="field"><label>INTRO</label><span class="tog on"></span></div>
+    <div class="field"><label>BRIDGE</label><span class="tog"></span></div>
+  </div>
+
+  <div class="sec">STEPS · 6</div>
+  <div class="card">
+    <div class="row"><span class="idx">01</span><span class="sw" style="background:#ff4d4d"></span>
+      <div class="nm"><b>KICK ONLY</b><small>scene pad A1</small></div>
+      <div class="stepper"><i>−</i><b>8</b><i>+</i></div></div>
+    <div class="row"><span class="idx">02</span><span class="sw" style="background:#ffa31a"></span>
+      <div class="nm"><b>BUILD</b><small>scene pad A2</small></div>
+      <div class="stepper"><i>−</i><b>4</b><i>+</i></div></div>
+    <div class="row"><span class="idx">03</span><span class="sw" style="background:#ffe14d"></span>
+      <div class="nm"><b>DROP A</b><small>scene pad A3</small></div>
+      <div class="stepper"><i>−</i><b>8</b><i>+</i></div></div>
+    <div class="row"><span class="idx">04</span><span class="sw" style="background:#4dd2ff"></span>
+      <div class="nm"><b>BREAK</b><small>scene pad B1</small></div>
+      <div class="stepper"><i>−</i><b>4</b><i>+</i></div></div>
+    <div class="row"><span class="idx">05</span><span class="sw" style="background:#7d6bff"></span>
+      <div class="nm"><b>DROP B</b><small>scene pad B2</small></div>
+      <div class="stepper"><i>−</i><b>8</b><i>+</i></div></div>
+    <div class="row"><span class="idx">06</span><span class="sw" style="background:#ff6bd6"></span>
+      <div class="nm"><b>OUTRO</b><small>scene pad B3</small></div>
+      <div class="stepper"><i>−</i><b>4</b><i>+</i></div></div>
+  </div>
+  <button class="btn">+ Add step</button>
+</section>
+
+<!-- 3. PRESETS -->
+<section id="presets" class="screen">
+  <h1>SET NOCHE</h1>
+  <div class="sub m">TRACKS 1–8 · PRESETS LIVE ON MOVE</div>
+  <div class="card">
+    <div class="trk"><span class="n">1</span><span class="sw" style="background:#ff4d4d"></span>
+      <div class="t"><b>OB-Xd</b><small>Brass Pad</small></div>
+      <div class="ctl"><div class="arr"><i>◀</i><i>▶</i></div><select class="sel"><option>Brass Pad</option><option>Warm Strings</option></select></div></div>
+    <div class="trk"><span class="n">2</span><span class="sw" style="background:#ffa31a"></span>
+      <div class="t"><b>Dexed</b><small>E.Piano 80s</small></div>
+      <div class="ctl"><div class="arr"><i>◀</i><i>▶</i></div><select class="sel"><option>E.Piano 80s</option><option>Glass Keys</option></select></div></div>
+    <div class="trk"><span class="n">3</span><span class="sw" style="background:#ffe14d"></span>
+      <div class="t"><b>minijv</b><small>Saw Lead</small></div>
+      <div class="ctl"><div class="arr"><i>◀</i><i>▶</i></div><select class="sel"><option>Saw Lead</option><option>Acid Squelch</option></select></div></div>
+    <div class="trk"><span class="n">4</span><span class="sw" style="background:#4dd2ff"></span>
+      <div class="t"><b>Drums</b><small>909 Kit</small></div>
+      <div class="ctl"><div class="arr"><i>◀</i><i>▶</i></div><select class="sel"><option>909 Kit</option><option>Dusty Kit</option></select></div></div>
+    <div class="trk"><span class="n">5</span><span class="sw" style="background:#7d6bff"></span>
+      <div class="t"><b>Wavetable</b><small>Glass Keys</small></div>
+      <div class="ctl"><div class="arr"><i>◀</i><i>▶</i></div><select class="sel"><option>Glass Keys</option><option>Pad Air</option></select></div></div>
+    <div class="trk"><span class="n">6</span><span class="sw" style="background:#ff6bd6"></span>
+      <div class="t"><b>Sampler</b><small>Vox Chop</small></div>
+      <div class="ctl"><div class="arr"><i>◀</i><i>▶</i></div><select class="sel"><option>Vox Chop</option><option>Stab Hit</option></select></div></div>
+    <div class="trk"><span class="n">7</span><span class="sw" style="background:#9be58a"></span>
+      <div class="t"><b>Perc</b><small>Shaker Loop</small></div>
+      <div class="ctl"><div class="arr"><i>◀</i><i>▶</i></div><select class="sel"><option>Shaker Loop</option><option>Rim Tick</option></select></div></div>
+    <div class="trk"><span class="n">8</span><span class="sw" style="background:#f2f2f2"></span>
+      <div class="t"><b>Bass</b><small>Sub Sine</small></div>
+      <div class="ctl"><div class="arr"><i>◀</i><i>▶</i></div><select class="sel"><option>Sub Sine</option><option>Reese Mid</option></select></div></div>
+  </div>
+  <div class="foot">◀ ▶ step preset · dropdown picks directly</div>
+</section>
+
+</div>
+<script>
+(function(){
+  var ok=['setlist','song','presets'];
+  function show(){
+    var s=(location.hash||'').slice(1);
+    if(ok.indexOf(s)<0) s='setlist';
+    document.body.setAttribute('data-s',s);
+    var links=document.querySelectorAll('nav a');
+    for(var i=0;i<links.length;i++){
+      links[i].classList.toggle('on',links[i].getAttribute('data-s')===s);
+    }
+  }
+  window.addEventListener('hashchange',show);
+  show();
+})();
+</script>
+</body>
+</html>
