@@ -14,6 +14,8 @@ Pulsa **Shift + Step 4**. Vuelve a pulsarlo para salir.
 
 ## La pantalla Live
 
+![Pantalla Live](../assets/brain_live.png)
+
 - **Línea grande:** el nombre de la canción. Debajo, el BPM y la tonalidad (KEY).
 - **Debajo:** la escena actual, el paso como `x/total`, una barra de progreso con los compases que quedan, y lo que viene después (la siguiente sección o la siguiente canción).
 - **Fila inferior:** el modo de final de la canción (STOP, NEXT o RAMP) y tres indicadores: **1 HOLD**, **2 SKIP** y **ARM**.

@@ -14,6 +14,8 @@ Press **Shift + Step 4**. Press it again to leave.
 
 ## The Live screen
 
+![Live screen](../assets/brain_live.png)
+
 - **Big line:** the song name. BPM and KEY are under it.
 - **Below:** the current scene, the step as `x/total`, a progress bar with the bars left, and what comes next (the next section or the next song).
 - **Bottom row:** the song's end mode (STOP, NEXT or RAMP) and three pills: **1 HOLD**, **2 SKIP** and **ARM**.
