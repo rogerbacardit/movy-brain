@@ -150,15 +150,17 @@ figcaption{font-size:14px;color:var(--muted);margin-top:8px}
 <p>Una canción tiene tres páginas. Gira el <kbd>jog</kbd> para cambiar de página. Cada página tiene ocho knobs, de K1 a K8.</p>
 <h3>Página 1</h3>
 <figure><div class="shot"><img src="img/brain_song_edit.png" alt="Los ocho knobs de la página 1 (K1 a K8), tal como se ven en el Move." width="512" height="256" style="image-rendering:pixelated;width:100%;max-width:512px;height:auto;border-radius:6px"></div><figcaption>Los ocho knobs de la página 1 (K1 a K8), tal como se ven en el Move.</figcaption></figure>
-<div class="tw"><table><thead><tr><th>Knob</th><th>Qué hace</th></tr></thead><tbody>
-<tr><td><kbd>K1 KEY</kbd></td><td>Muestra la tonalidad. Es solo informativo y no transpone nada.</td></tr>
-<tr><td><kbd>K2 STEPS</kbd></td><td>Muestra el número de pasos. Clic en el jog abre la página SEQUENCE.</td></tr>
-<tr><td><kbd>K3 BARS</kbd></td><td>Compases por paso.</td></tr>
-<tr><td><kbd>K4 END</kbd></td><td>Modo de final: STOP, NEXT o RAMP.</td></tr>
-<tr><td><kbd>K5 RAMP BARS</kbd></td><td>Duración de la rampa.</td></tr>
-<tr><td><kbd>K6 BRIDGE</kbd></td><td>La escena del puente.</td></tr>
-<tr><td><kbd>K7 INTRO</kbd></td><td>La escena de intro.</td></tr>
-<tr><td><kbd>K8 BPM</kbd></td><td>El tempo de la canción. Si giras rápido, avanza más deprisa. <kbd>Shift</kbd> + <kbd>K8</kbd> va de 0,1 en 0,1 BPM.</td></tr></tbody></table></div>
+<div class="tw"><table><thead><tr><th>Knob</th><th>Qué ves</th><th>Qué significa</th></tr></thead><tbody>
+<tr><td><kbd>K1 KEY</kbd></td><td><b>F#M</b></td><td>La canción está en fa# menor. Solo informativo: no se transpone nada.</td></tr>
+<tr><td><kbd>K2 STEPS</kbd></td><td><b>12</b></td><td>La canción tiene 12 pasos (secciones). Clic en el jog para editarlos.</td></tr>
+<tr><td><kbd>K3 BARS</kbd></td><td><b>8</b></td><td>Cada paso dura 8 compases antes de pasar al siguiente.</td></tr>
+<tr><td><kbd>K4 END</kbd></td><td><b>RAMP</b></td><td>Al terminar la canción, hace una rampa hacia la siguiente. Otros valores: STOP, NEXT.</td></tr>
+<tr><td><kbd>K5 RAMP BARS</kbd></td><td><b>4</b></td><td>Esa rampa dura 4 compases.</td></tr>
+<tr><td><kbd>K6 BRIDGE</kbd></td><td><b>6</b></td><td>La escena que suena durante la rampa: la escena 6 (LAST mantiene la escena del último paso).</td></tr>
+<tr><td><kbd>K7 INTRO</kbd></td><td><b>1</b></td><td>La escena que se repite desde Play hasta que empieza la primera canción: la escena 1 (común a todo el Set).</td></tr>
+<tr><td><kbd>K8 BPM</kbd></td><td><b>124.5</b></td><td>El tempo de la canción. Mantén Shift al girar K8 para pasos de 0,1.</td></tr>
+</tbody></table></div>
+<p>Gira un knob para cambiar su valor; tócalo para ver su nombre resaltado.</p>
 <h3>Página 2</h3>
 <figure><div class="shot"><img src="img/brain_fill_page.png" alt="Página 2: la escena de relleno (FILL)." width="512" height="256" style="image-rendering:pixelated;width:100%;max-width:512px;height:auto;border-radius:6px"></div><figcaption>Página 2: la escena de relleno (FILL).</figcaption></figure>
 <ul><li><kbd>K1 FILL</kbd>: la escena de relleno (la usa el pad FILL).</li></ul>
@@ -274,15 +276,17 @@ figcaption{font-size:14px;color:var(--muted);margin-top:8px}
 <p>A song has three pages. Turn the <kbd>jog</kbd> to change page. Each page has eight knobs, K1 to K8.</p>
 <h3>Page 1</h3>
 <figure><div class="shot"><img src="img/brain_song_edit.png" alt="The eight knobs of page 1 (K1 to K8), as shown on the Move." width="512" height="256" style="image-rendering:pixelated;width:100%;max-width:512px;height:auto;border-radius:6px"></div><figcaption>The eight knobs of page 1 (K1 to K8), as shown on the Move.</figcaption></figure>
-<div class="tw"><table><thead><tr><th>Knob</th><th>What it does</th></tr></thead><tbody>
-<tr><td><kbd>K1 KEY</kbd></td><td>Shows the key. It is only a display and does not transpose anything.</td></tr>
-<tr><td><kbd>K2 STEPS</kbd></td><td>Shows the number of steps. Jog click opens the SEQUENCE page.</td></tr>
-<tr><td><kbd>K3 BARS</kbd></td><td>Bars per step.</td></tr>
-<tr><td><kbd>K4 END</kbd></td><td>End mode: STOP, NEXT or RAMP.</td></tr>
-<tr><td><kbd>K5 RAMP BARS</kbd></td><td>Length of the ramp.</td></tr>
-<tr><td><kbd>K6 BRIDGE</kbd></td><td>The bridge scene.</td></tr>
-<tr><td><kbd>K7 INTRO</kbd></td><td>The intro scene.</td></tr>
-<tr><td><kbd>K8 BPM</kbd></td><td>The song tempo. Turn fast to move faster. <kbd>Shift</kbd> + <kbd>K8</kbd> moves in 0.1 BPM.</td></tr></tbody></table></div>
+<div class="tw"><table><thead><tr><th>Knob</th><th>What you see</th><th>What it means</th></tr></thead><tbody>
+<tr><td><kbd>K1 KEY</kbd></td><td><b>F#M</b></td><td>The song is in F# minor. Information only: nothing is transposed.</td></tr>
+<tr><td><kbd>K2 STEPS</kbd></td><td><b>12</b></td><td>The song has 12 steps (sections). Click the jog to edit them.</td></tr>
+<tr><td><kbd>K3 BARS</kbd></td><td><b>8</b></td><td>Each step lasts 8 bars before the song moves on.</td></tr>
+<tr><td><kbd>K4 END</kbd></td><td><b>RAMP</b></td><td>When the song ends, it ramps into the next one. Other values: STOP, NEXT.</td></tr>
+<tr><td><kbd>K5 RAMP BARS</kbd></td><td><b>4</b></td><td>That ramp lasts 4 bars.</td></tr>
+<tr><td><kbd>K6 BRIDGE</kbd></td><td><b>6</b></td><td>The scene that plays during the ramp: scene 6 (LAST keeps the last step's scene).</td></tr>
+<tr><td><kbd>K7 INTRO</kbd></td><td><b>1</b></td><td>The scene that loops from Play until the first song starts: scene 1 (shared by the whole Set).</td></tr>
+<tr><td><kbd>K8 BPM</kbd></td><td><b>124.5</b></td><td>The song tempo. Hold Shift while turning K8 for 0.1 steps.</td></tr>
+</tbody></table></div>
+<p>Turn a knob to change its value; touch it to see its name highlighted.</p>
 <h3>Page 2</h3>
 <figure><div class="shot"><img src="img/brain_fill_page.png" alt="Page 2: the fill scene (FILL)." width="512" height="256" style="image-rendering:pixelated;width:100%;max-width:512px;height:auto;border-radius:6px"></div><figcaption>Page 2: the fill scene (FILL).</figcaption></figure>
 <ul><li><kbd>K1 FILL</kbd>: the fill scene (used by the FILL pad).</li></ul>
