@@ -34,11 +34,28 @@ let toastIn = 0;
 let toastPrefix = '';
 function announceKit(prefix: string): void { toastPrefix = prefix; toastIn = TOAST_WAIT; }
 
+/* And the header names the kit for a few seconds, in the place that names the pad
+ * (see app/tick.ts `schwungChromeFor`). A kit has dozens of pads, so the pad name
+ * said nothing about which kit had just loaded. */
+const HEADER_MS = 4000;
+const HEADER_CHARS = 17;                 /* what fits beside the "T1" and the pad icon */
+let headerText = '';
+let headerUntil = 0;
+export function kitHeaderLabel(): string { return headerText; }
+function showKitInHeader(name: string): void {
+    headerText = name.slice(0, HEADER_CHARS);
+    headerUntil = Date.now() + HEADER_MS;
+    appState.dirty = true;
+}
+
 export function kitToastTick(): void {
+    if (headerText && Date.now() > headerUntil) { headerText = ''; appState.dirty = true; }
     if (toastIn <= 0 || --toastIn > 0) return;
     const t = target();
     const at = t ? t.page.presetPeek() : null;
-    seqToast((toastPrefix + (at && at.name ? at.name : '?')).slice(0, 26));
+    const name = at && at.name ? at.name : '';
+    seqToast((toastPrefix + (name || '?')).slice(0, 26));
+    if (name) showKitInHeader(name);
 }
 
 /* One favourite per FAV_DETENTS of the encoder's values (it sends a few per click). */
@@ -101,6 +118,7 @@ export function kitFavToggle(): void {
     store = toggleFavorite(favs(), t.id, keyOf(at.bank, at.index, at.name));
     mlog('kits: fav saved=' + saveFavorites(store, (p, d) => platform.writeFile(p, d)));
     seqToast(`FAV ${isFavorite(store, t.id, keyOf(at.bank, at.index, at.name)) ? '+' : '-'} ${at.name}`.slice(0, 26));
+    showKitInHeader(at.name);
 }
 
 /** Turn encoder 2: the next or previous favourite of this module. */

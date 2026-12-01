@@ -56,7 +56,7 @@ import { renderFileBrowseView } from '../renderer/file-browse-view.js';
 import { updateKnobLEDsFrom, updateSingleKnobLED } from '../renderer/knob-leds.js';
 import { twisterOutFlush } from '../midi/ext-out.js';
 import { twisterFollowRest } from '../midi/ext-follow.js';
-import { kitToastTick } from '../midi/ext-kits.js';
+import { kitToastTick, kitHeaderLabel } from '../midi/ext-kits.js';
 import { seqEngineTick, takeLabelSync, requestLabelSync } from '../seq/engine.js';
 import { drumSyncTick, resetDrumSync } from '../seq/drum-sync.js';
 import { bindLanes } from '../seq/lane-mapping.js';
@@ -286,7 +286,10 @@ export function schwungChromeFor(owner: PageOwner, body: (() => void) | undefine
     /* A HELD STEP TAKES THE JOG CLICK before Schwung's ladder sees it (the
      * router's held-step branch sits above the page's door), so a footer naming
      * a click would describe a press that cannot happen. */
-    return chrome.footer && anyStepHeld() ? { ...chrome, footer: null } : chrome;
+    const base = chrome.footer && anyStepHeld() ? { ...chrome, footer: null } : chrome;
+    /* The kit just loaded by a Twister gesture names the header for a few seconds. */
+    const kit = kitHeaderLabel();
+    return kit ? { ...base, pageLabel: kit } : base;
 }
 
 /*

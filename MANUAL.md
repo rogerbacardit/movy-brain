@@ -898,6 +898,10 @@ the encoders that do something and follow the parameter they edit.
   list — for DR32 that is its drum-kit list, for other modules their presets.
   Random loads **one** preset in one step, so spinning through the list is never
   needed to audition something new.
+- **You see which kit loaded.** A moment after a jump, the screen's header shows the
+  **kit's name** for about four seconds (in place of the pad name) and a short toast
+  repeats it (`KIT …`, `FAV …`). Marking or unmarking a favourite toasts at once
+  (`FAV + name` / `FAV - name`).
 - **Favourites are kept per module** in `/data/UserData/movy-favorites.json`, outside
   Movy's own files, so updating Movy or Schwung does not touch them. A favourite
   remembers the bank, the position and the name of the preset; if a module update
