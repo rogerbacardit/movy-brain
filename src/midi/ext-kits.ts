@@ -11,6 +11,7 @@
 
 import { pageOwnerOf } from '../app/page-owner.js';
 import { appState } from '../app/state.js';
+import { mlog } from '../log.js';
 import { platform } from '../platform/index.js';
 import { knobModel } from './router.js';
 import { extBaseForget } from './ext-param.js';
@@ -38,43 +39,57 @@ interface Target { page: NonNullable<ReturnType<typeof pageOwnerOf>['page']>; re
 function target(): Target | null {
     const model = knobModel();
     const owner = pageOwnerOf(model);
-    if (!owner.page) return null;
+    if (!owner.page) { mlog('kits: no page under the knobs (module still loading, or none)'); return null; }
     const id = (model as { moduleId?: string }).moduleId || (owner.ref ? owner.ref.componentKey : '');
+    if (!id) mlog('kits: page found but no module id');
     return id ? { page: owner.page, ref: owner.ref, id } : null;
 }
 
 const landed = (t: Target): void => { extBaseForget(t.ref); appState.dirty = true; };
 
-/** Push encoder 3: a random kit of the current bank; with Shift, of a random bank. */
+/** Push encoder 3: a random kit of the current bank; with Shift — or when the bank
+ *  has nothing to draw from, like DR32's one-kit "Init" — of another bank. */
 export function kitRandom(anyBank: boolean): void {
     const t = target();
     const at = t ? t.page.presetPeek() : null;
-    if (!t || !at || at.count < 1) return;
-    let bank = at.bank;
-    let count = at.count;
-    if (anyBank && at.banks.length > 1) {
-        bank = at.banks[pickRandomIndex(at.banks.length, at.banks.indexOf(at.bank ?? -1))];
-        /* The new bank's size is not known until it is selected; the module
-         * clamps an index past its end, so draw from the old count. */
-        count = Math.max(count, 1);
+    mlog(`kits: random module=${t ? t.id : '-'} door=${at ? `bank=${at.bank} banks=${at.banks.length} index=${at.index}/${at.count} name=${at.name}` : 'NONE (module has no preset list)'}`);
+    if (!t || !at) return;
+    const others = at.banks.filter((b) => b !== at.bank);
+    if ((anyBank || at.count <= 1) && others.length > 0) {
+        const bank = others[Math.floor(Math.random() * others.length)];
+        if (!t.page.presetJump(0, bank)) return;
+        /* The new bank's size is only known once it is selected. If it came back
+         * (the module answers a frame later at times), draw inside it; if not, the
+         * next press does, because the list is then the new bank's. */
+        const now = t.page.presetPeek();
+        if (now && now.bank === bank && now.count > 1) {
+            const index = pickRandomIndex(now.count, 0);
+            if (index > 0) t.page.presetJump(index, null);
+        }
+        mlog(`kits: random -> bank ${bank}, size ${now ? now.count : '?'}`);
+        landed(t);
+        return;
     }
-    const index = pickRandomIndex(count, bank === at.bank ? at.index : -1);
-    if (index >= 0 && t.page.presetJump(index, bank === at.bank ? null : bank)) landed(t);
+    if (at.count < 1) return;
+    const index = pickRandomIndex(at.count, at.index);
+    if (index >= 0 && t.page.presetJump(index, null)) landed(t);
 }
 
 /** Push encoder 2: add the kit now loaded to the favourites, or take it out. */
 export function kitFavToggle(): void {
     const t = target();
     const at = t ? t.page.presetPeek() : null;
+    mlog(`kits: fav module=${t ? t.id : '-'} door=${at ? `index=${at.index}/${at.count} name=${JSON.stringify(at.name)}` : 'NONE (module has no preset list)'}`);
     if (!t || !at || !at.name) return;
     store = toggleFavorite(favs(), t.id, keyOf(at.bank, at.index, at.name));
-    saveFavorites(store, (p, d) => platform.writeFile(p, d));
+    mlog('kits: fav saved=' + saveFavorites(store, (p, d) => platform.writeFile(p, d)));
 }
 
 /** Turn encoder 2: the next or previous favourite of this module. */
 export function kitFavTurn(delta: number): void {
     const steps = countDetents(favAccum, 0, delta, FAV_DETENTS);
     if (!steps) return;
+    mlog('kits: favTurn steps=' + steps);
     const t = target();
     const at = t ? t.page.presetPeek() : null;
     if (!t || !at) return;
