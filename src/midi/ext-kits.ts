@@ -12,6 +12,7 @@
 import { pageOwnerOf } from '../app/page-owner.js';
 import { appState } from '../app/state.js';
 import { mlog } from '../log.js';
+import { seqToast } from '../seq/render.js';
 import { platform } from '../platform/index.js';
 import { knobModel } from './router.js';
 import { extBaseForget } from './ext-param.js';
@@ -24,6 +25,21 @@ import {
 /* The file is read once and kept: a toggle is rare and a read is a host call. */
 let store: FavStore | null = null;
 const favs = (): FavStore => store ?? (store = loadFavorites((p) => platform.readFile(p)));
+
+/* The name of the kit now loaded, as a toast. The module names a kit only once it
+ * has loaded it, so the toast waits a few ticks (~0.35 s at ~196 ticks/s) before
+ * it asks. Called from the tick (app/tick.ts). */
+const TOAST_WAIT = 70;
+let toastIn = 0;
+let toastPrefix = '';
+function announceKit(prefix: string): void { toastPrefix = prefix; toastIn = TOAST_WAIT; }
+
+export function kitToastTick(): void {
+    if (toastIn <= 0 || --toastIn > 0) return;
+    const t = target();
+    const at = t ? t.page.presetPeek() : null;
+    seqToast((toastPrefix + (at && at.name ? at.name : '?')).slice(0, 26));
+}
 
 /* One favourite per FAV_DETENTS of the encoder's values (it sends a few per click). */
 const FAV_DETENTS = 6;
@@ -68,11 +84,12 @@ export function kitRandom(anyBank: boolean): void {
         }
         mlog(`kits: random -> bank ${bank}, size ${now ? now.count : '?'}`);
         landed(t);
+        announceKit('KIT ');
         return;
     }
     if (at.count < 1) return;
     const index = pickRandomIndex(at.count, at.index);
-    if (index >= 0 && t.page.presetJump(index, null)) landed(t);
+    if (index >= 0 && t.page.presetJump(index, null)) { landed(t); announceKit('KIT '); }
 }
 
 /** Push encoder 2: add the kit now loaded to the favourites, or take it out. */
@@ -83,6 +100,7 @@ export function kitFavToggle(): void {
     if (!t || !at || !at.name) return;
     store = toggleFavorite(favs(), t.id, keyOf(at.bank, at.index, at.name));
     mlog('kits: fav saved=' + saveFavorites(store, (p, d) => platform.writeFile(p, d)));
+    seqToast(`FAV ${isFavorite(store, t.id, keyOf(at.bank, at.index, at.name)) ? '+' : '-'} ${at.name}`.slice(0, 26));
 }
 
 /** Turn encoder 2: the next or previous favourite of this module. */
@@ -98,5 +116,5 @@ export function kitFavTurn(delta: number): void {
     const key = stepFavorite(list, isFavorite(favs(), t.id, here) ? here : null, steps > 0 ? 1 : -1);
     if (!key) return;
     const [bank, index] = key.split('|');
-    if (t.page.presetJump(parseInt(index, 10), bank === '' ? null : parseInt(bank, 10))) landed(t);
+    if (t.page.presetJump(parseInt(index, 10), bank === '' ? null : parseInt(bank, 10))) { landed(t); announceKit('FAV '); }
 }

@@ -56,6 +56,7 @@ import { renderFileBrowseView } from '../renderer/file-browse-view.js';
 import { updateKnobLEDsFrom, updateSingleKnobLED } from '../renderer/knob-leds.js';
 import { twisterOutFlush } from '../midi/ext-out.js';
 import { twisterFollowRest } from '../midi/ext-follow.js';
+import { kitToastTick } from '../midi/ext-kits.js';
 import { seqEngineTick, takeLabelSync, requestLabelSync } from '../seq/engine.js';
 import { drumSyncTick, resetDrumSync } from '../seq/drum-sync.js';
 import { bindLanes } from '../seq/lane-mapping.js';
@@ -683,6 +684,7 @@ function tickBody(): void {
     }
 
     seqToastTick();
+    kitToastTick();
     /* Wall-clock, unlike the toast's tick counter — see quant-overlay.ts. The
      * expiry sets appState.dirty itself, so the view underneath repaints once. */
     quantOverlayTickAt(Date.now());
