@@ -31,6 +31,7 @@ export const EXT_KNOBS = 8;
 
 export const TW_KNOB_BASE = 8;     /* Twister CC 8-15 -> knobs 1-8 */
 export const TW_JOG = 0;
+export const TW_FAV = 1;      /* encoder 2: turn = walk favourite kits, push = toggle favourite */
 export const TW_PRESET = 2;
 export const TW_BACK = 3;
 /* The Twister sends a value per small step, the Move jog one per detent; one
@@ -38,12 +39,15 @@ export const TW_BACK = 3;
 export const TW_JOG_STEPS = 10;
 
 /** Twister encoders that do something — the ones whose rings are lit. */
-export const TW_ASSIGNED: readonly number[] = [TW_JOG, TW_PRESET, TW_BACK,
+export const TW_ASSIGNED: readonly number[] = [TW_JOG, TW_FAV, TW_PRESET, TW_BACK,
     8, 9, 10, 11, 12, 13, 14, 15];
 
 export type ExtAction =
     | { kind: 'cc'; cc: number; value: number }   /* replay as a Move control */
     | { kind: 'preset'; delta: number }           /* step the preset list */
+    | { kind: 'random' }                          /* push encoder 3: random kit/preset */
+    | { kind: 'fav' }                             /* push encoder 2: toggle favourite */
+    | { kind: 'favTurn'; delta: number }          /* turn encoder 2: next/previous favourite */
     /* A Twister knob (0-7): the signed steps AND where the ring now sits, so
      * the dispatch can pick per parameter — steps for a continuous one, the
      * position for an enum or a short range (midi/ext-param.ts). */
@@ -85,6 +89,8 @@ export function extKnobActions(st: ExtKnobState, ch: number, d1: number, d2: num
         const v = d2 > 0 ? 127 : 0;
         if (d1 === TW_JOG) return [cc(MoveMainButton, v)];
         if (d1 === TW_BACK) return [cc(MoveBack, v)];
+        if (v && d1 === TW_PRESET) return [{ kind: 'random' }];
+        if (v && d1 === TW_FAV) return [{ kind: 'fav' }];
         if (v && d1 >= TW_KNOB_BASE && d1 < TW_KNOB_BASE + EXT_KNOBS) {
             return [{ kind: 'reset', knob: d1 - TW_KNOB_BASE }];
         }
@@ -101,6 +107,10 @@ export function extKnobActions(st: ExtKnobState, ch: number, d1: number, d2: num
     if (d1 === TW_PRESET) {
         const d = absDelta(st, 'tw' + d1, d2);
         return d ? [{ kind: 'preset', delta: d }] : [];
+    }
+    if (d1 === TW_FAV) {
+        const d = absDelta(st, 'tw' + d1, d2);
+        return d ? [{ kind: 'favTurn', delta: d }] : [];
     }
     if (d1 >= TW_KNOB_BASE && d1 < TW_KNOB_BASE + EXT_KNOBS) {
         const d = absDelta(st, 'tw' + d1, d2);

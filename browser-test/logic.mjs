@@ -99,6 +99,7 @@ import { run as run_step_params_source } from './logic/step-params-source.mjs';
 import { run as run_own_component_source } from './logic/own-component-source.mjs';
 import { run as run_font_parity } from './logic/font-parity.mjs';
 import { run as run_env_identity } from './logic/env-identity.mjs';
+import { run as run_kit_favorites } from './logic/kit-favorites.mjs';
 
 /* Awaited one at a time: the suites share the mock device globals, and the
  * expected output is a fixed transcript, so they must not interleave. */
@@ -199,6 +200,7 @@ const SUITES = [
     run_step_params_source,
     run_own_component_source,
     run_font_parity,
+    run_kit_favorites,
 ];
 
 /* Between suites, drop the port cache: a suite that leaves ports bound to its

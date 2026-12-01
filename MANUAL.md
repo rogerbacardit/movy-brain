@@ -37,6 +37,7 @@ official docs first:
 4. [Keyboard & drums](#4-keyboard--drums)
    - [Muting one voice](#muting-one-voice)
    - [External MIDI keyboard](#external-midi-keyboard)
+   - [External knob controller (Midi Fighter Twister)](#external-knob-controller-midi-fighter-twister)
 5. [The sequencer (aligned with Move)](#5-the-sequencer-aligned-with-move)
 6. [Beyond Move: Step, Clip & Set parameters](#6-beyond-move-step-clip--set-parameters)
    - [CPU meter](#cpu-meter--shift--step-12)
@@ -878,6 +879,31 @@ into Move's **USB-A** port and it plays the **selected track**, just like the pa
   the track you left, so it isn't left bent.
 - Nothing else is used yet. Other CCs, aftertouch and clock are ignored, and
   there is no custom CC mapping.
+
+### External knob controller (Midi Fighter Twister)
+
+A factory-default **Midi Fighter Twister** on the USB-A port (a powered hub is
+fine) drives the knobs of the **selected track's module**. Its rings light on
+the encoders that do something and follow the parameter they edit.
+
+| Twister encoder | Turn | Push |
+| --- | --- | --- |
+| **1** | The jog wheel (geared down: one page per ten values) | Jog click |
+| **2** | Next / previous **favourite kit** of the module | **Favourite**: add the loaded kit to your favourites, or take it out |
+| **3** | Previous / next **preset** of the module, from any page — no need to open the preset page | **Random**: load a random preset of the current bank. With **Shift** held, of a random bank too |
+| **4** | — | Back |
+| **9–16** | Knobs 1–8 | Back to the value the preset loaded with |
+
+- **Kits and presets are one list.** Encoders 2 and 3 work on the module's preset
+  list — for DR32 that is its drum-kit list, for other modules their presets.
+  Random loads **one** preset in one step, so spinning through the list is never
+  needed to audition something new.
+- **Favourites are kept per module** in `/data/UserData/movy-favorites.json`, outside
+  Movy's own files, so updating Movy or Schwung does not touch them. A favourite
+  remembers the bank, the position and the name of the preset; if a module update
+  reorders its list, a favourite may land on a different preset.
+- A controller using Schwung's convention (CC 71–78 relative, or CC 102–109
+  absolute, on any channel) also edits knobs 1–8.
 
 ## 5. The sequencer (aligned with Move)
 

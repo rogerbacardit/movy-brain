@@ -23,7 +23,7 @@ import type { PageSeat } from './schwung-page-seat.js';
  * than reimplemented: one rule for "how much raw CC is one click", stated once
  * (`seq/detent.ts`). */
 import { countDetents } from '../seq/detent.js';
-import { createPresetKnob } from './schwung-preset-knob.js';
+import { createPresetKnob, type PresetPeek } from './schwung-preset-knob.js';
 
 export interface PageInput {
     /** `shift` only means something on a preset door: it steps the bank. */
@@ -41,6 +41,9 @@ export interface PageInput {
     presetKnobLevel(): number | null;
     /** Step the preset list from any page — see PresetKnob.stepAnywhere. */
     presetStep(delta: number): boolean;
+    /** Where the preset list stands / write a position — see PresetKnob. */
+    presetPeek(): PresetPeek | null;
+    presetJump(index: number, bank?: number | null): boolean;
 }
 
 export function createPageInput(ctl: any, lib: any, port: PageParamSource,
@@ -165,6 +168,8 @@ export function createPageInput(ctl: any, lib: any, port: PageParamSource,
         knobTouch: (slot: number, down: boolean) => { ctl.onKnobTouch(slot, down); },
         presetKnobLevel: preset.level,
         presetStep: (delta: number) => preset.stepAnywhere(delta),
+        presetPeek: () => preset.peek(),
+        presetJump: (index: number, bank?: number | null) => preset.jump(index, bank),
         /*
          * The whole ladder, Schwung's. The old binding was `ctl.onClick()` with
          * no slot and the return discarded, which silently dropped three

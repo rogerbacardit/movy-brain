@@ -31,6 +31,7 @@
  * binding and the surface it publishes.
  */
 
+import type { PresetPeek } from './schwung-preset-knob.js';
 import type { PageParamSource, SourcePicker } from './schwung-page-source.js';
 import type { PageAutomation } from '../types/page-automation.js';
 import type { AutomationView } from '../types/viewmodel.js';
@@ -112,6 +113,8 @@ export interface SchwungPage {
     knobTurn(slot: number, delta: number, shift?: boolean): void;
     /** Step the preset list from any page (an external controller's encoder). */
     presetStep(delta: number): boolean;
+    presetPeek(): PresetPeek | null;
+    presetJump(index: number, bank?: number | null): boolean;
     knobTouch(slot: number, down: boolean): void;
     /** Jog click. Returns a host intent ("open") when Schwung asks for one. */
     click(shift?: boolean): SchwungIntent | null;
@@ -261,6 +264,8 @@ export function createSchwungPage(
         regularKnobAt: (slot: number) => regularKnob(ctl.metaAt ? ctl.metaAt(slot) : null, lib),
         knobTurn: input.knobTurn,
         presetStep: input.presetStep,
+        presetPeek: input.presetPeek,
+        presetJump: input.presetJump,
         knobTouch: input.knobTouch,
         click: input.click,
         back: input.back,
