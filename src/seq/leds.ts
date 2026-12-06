@@ -10,7 +10,7 @@ import {
 import { mainPageActive } from './main-page.js';
 import { clipPageActive } from './clip-page.js';
 import { cpuPageActive } from './cpu-page.js';
-import { brainEnabled, brainLiveActive, brainStepLeds } from '../brain/live.js';
+import { brainArrowLed, brainEnabled, brainLiveActive, brainStepLeds } from '../brain/live.js';
 import { flagsPageActive } from './flags-page.js';
 import { appState, VIEW_SETS } from '../app/state.js';
 import { setsPageEditable } from './sets-page.js';
@@ -192,7 +192,10 @@ function paintAffordances(view: number, barOffset: number, maxOff: number, shift
     const paint = (cc: number, color: number): void => cachedSetButtonLED(cc, screenButtonColor(cc, color, screen));
     paint(CC_BACK, backLedColor(view));
     // While step recording the arrows belong to the head, not to bar navigation.
-    if (stepRecActive()) {
+    if (brainLiveActive()) {
+        paint(CC_LEFT, brainArrowLed(-1, shiftHeld));
+        paint(CC_RIGHT, brainArrowLed(1, shiftHeld));
+    } else if (stepRecActive()) {
         const blink = blinkPhase();
         const canLeft = stepRecCanGoLeft();
         paint(CC_LEFT, stepRecArrowColor(-1, canLeft, blink));

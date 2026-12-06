@@ -60,7 +60,8 @@ function nextLine(vm: BrainVM): string {
 }
 
 function renderLive(vm: BrainVM): void {
-    drawHeader('LIVE', state(vm), true);
+    /* The pad rows' pages: S = scenes (< >), G = songs (Shift + < >, shown when there are several). */
+    drawHeader('LIVE S' + ((vm.scenePage ?? 0) + 1) + (vm.songPages > 1 ? ' G' + (vm.songPage + 1) : ''), state(vm), true);
     const name = vm.song ? vm.song.name : 'NO SONG';
     fontPrintBig(2, 10, trunc(name, W - 4, fontWidthBig), 1);
     /* Secondary: tempo in a box, key, how the song ends. */

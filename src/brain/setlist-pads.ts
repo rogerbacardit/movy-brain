@@ -38,6 +38,9 @@ export function slPage(d: number): void {
     if (l) ui.page = Math.max(0, Math.min(Math.floor((l.songs.length - 1) / PAGE), ui.page + d));
 }
 
+export const slPageNow = (): number => ui.page;
+export function slPages(): number { const l = list(); return l ? Math.max(1, Math.ceil(l.songs.length / PAGE)) : 1; }
+
 /** LED colour of a pad on the Live screen, -1 = not a setlist pad. */
 export function slPadColor(i: number): number {
     const l = list();
