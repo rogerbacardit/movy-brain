@@ -59,6 +59,10 @@ import { safeRead, safeWrite } from './safe-file.js';
 import { type Device, DEVICES_PATH, clockWanted, devicesParse, devicesSerialize, sharedChannels } from './devices.js';
 import { type Macro, macroCells, macroMsg, macroText } from './macros.js';
 import { macroTurn } from './macro-knobs.js';
+import {
+    KOFX_PAD0, KOFX_MODES, kofxActive, kofxData, kofxEnter, kofxKnob, kofxLoad, kofxOnChange, kofxPadColor, kofxPadDown,
+    kofxPadUp, kofxSerialize, kofxTick, kofxVM, type KofxVM,
+} from './kofx.js';
 import { devAdd, devCells, devJog, devKnob, devRemove, devText } from './devedit.js';
 import { PANIC_PADS, panicDue, panicMsgs } from './panic.js';
 import {
@@ -128,11 +132,12 @@ function panic(): void {
 /* ---- the Set's data ------------------------------------------------------ */
 
 /** What ui-state.ts saves in the Set. */
-export function brainToJson(): BrainSet { return brainSerialize(brain); }
+export function brainToJson(): BrainSet & { kofx: unknown } { return { ...brainSerialize(brain), kofx: kofxSerialize(kofxData()) }; }
 
 /** A Set was opened (or reset): adopt its songs. A running Brain starts over. */
 export function brainLoad(o: unknown): void {
     brain = o === undefined ? emptyBrain() : brainParse(o);
+    kofxLoad(o === undefined ? undefined : (o as any)?.kofx);
     st.armed = -1; songPage = 0;
     cueCancel(cueQ); cueRamp = null;
     Object.assign(ed, edNew());
@@ -187,7 +192,7 @@ function brainSwitch(on: boolean): void {
     enabled = on;
     lastBar = -1; lastRamp = -1; awaitReset = false;
     wasPlaying = seqState.playing;
-    if (on) { loadDevices(); slLoad(); ensureSong(); schedArm(st); } else { schedOff(st); cueCancel(cueQ); cueRamp = null; slFlush(true); }
+    if (on) { loadDevices(); slLoad(); ensureSong(); schedArm(st); kofxOnChange(markUiStateDirty); kofxEnter(); } else { schedOff(st); cueCancel(cueQ); cueRamp = null; slFlush(true); }
     seqCmd('clockout ' + (on && clockWanted(devices) ? 1 : 0));
 }
 
@@ -247,6 +252,8 @@ export function brainPlay(): boolean {
 export function brainTick(): void {
     if (!enabled) return;
     cueFlush(cueQ, Date.now(), cueSink);
+    const kmsg = kofxTick(seqState.chainPending);
+    if (kmsg) seqToast(kmsg);
     devFlush(false);
     if (!seqState.playing) slTick(0, false);
     for (let k = 0; k < 8; k++) {
@@ -326,6 +333,8 @@ function changed(): void {
 /** A pad press on the Live screen. Always consumed. */
 export function brainPad(padNote: number, padMin: number, shift = false): void {
     const i = padNote - padMin;
+    /* KO FX first: the only work before its param write is the index. */
+    if (i >= KOFX_PAD0 && i < KOFX_PAD0 + KOFX_MODES) { kofxPadDown(i - KOFX_PAD0); appState.dirty = true; return; }
     padDown.set(i, Date.now());
     if (i === PAD_HOLD) run(schedHold(st, !st.held), nextBarAt());
     else if (i === PAD_SKIP) schedSkip(st);
@@ -377,6 +386,8 @@ export function brainArrowLed(dir: number, shift: boolean): number {
 
 /** A pad released (the panic combo needs both held). */
 export function brainPadUp(padNote: number, padMin: number): void {
+    const k = padNote - padMin - KOFX_PAD0;
+    if (k >= 0 && k < KOFX_MODES) { kofxPadUp(k); appState.dirty = true; return; }
     padDown.delete(padNote - padMin);
     if (!PANIC_PADS.some((p) => padDown.has(p))) panicFired = false;
 }
@@ -409,6 +420,7 @@ function liveMacro(k: number, delta: number): void {
 }
 
 export function brainKnob(k: number, delta: number, shift = false): void {
+    if (kofxKnob(k, delta)) { appState.dirty = true; return; }
     if (onSetlist()) return;
     if (ed.mode === 'live') liveMacro(k, delta);
     else if (ed.mode === 'devices') {
@@ -527,6 +539,8 @@ export function brainPadColor(i: number): number {
     if (i === PAD_SKIP) return st.skip || st.queued ? C_WHITE : C_LIGHTGREY;
     if (i === PAD_FILL) return !brain.songs[liveSong()] || brain.songs[liveSong()].fill < 0 ? C_BLACK : st.fillBar >= 0 ? C_WHITE : C_LIGHTGREY;
     if (i === PANIC_PADS[0] || i === PANIC_PADS[1]) return C_REC_RED;
+    const kc = kofxPadColor(i);
+    if (kc >= 0) return kc;
     const r = schedReadout(st, brain, Math.max(lastBar, 0));
     const sp = slPadColor(i);
     if (sp >= 0 && slPadsOn()) return sp;
@@ -592,6 +606,7 @@ export interface BrainVM extends Readout {
     armedName: string;           // the song armed to follow, '' = none
     warn: string;                // optional: devices sharing a MIDI channel
     panic: boolean;              // full white screen, PANIC!!! centred
+    kofx: KofxVM | null;         // the KO FX held on pads 9-16 (null = none)
     macroText: string;           // last macro turned ("K3 PRO-800 CC74=90"), '' after a moment
 }
 
@@ -669,5 +684,5 @@ export function buildBrainVM(): BrainVM {
         scenePage, scenePages: SCENES / SCENE_PAGE,
         songPage: slPadsOn() ? slPageNow() : songPage, songPages: slPadsOn() ? slPages() : pageCount(brain.songs.length, SONG_PAGE),
         list: listVM(), nextText: nextSongText(), armedName: brain.songs[st.armed]?.name ?? slArmedName(),
-        warn: shared.length ? 'SHARED CH ' + shared.join(',') : '', macroText: macroShow, panic: panicAt > 0 };
+        warn: shared.length ? 'SHARED CH ' + shared.join(',') : '', macroText: macroShow, panic: panicAt > 0, kofx: kofxVM() };
 }

@@ -59,9 +59,22 @@ function nextLine(vm: BrainVM): string {
     return '';
 }
 
+/* KO FX held on the third pad row: the mode in the big face, K1-K8 as 4+4 cells. */
+function renderKofx(vm: BrainVM): void {
+    const k = vm.kofx!;
+    fontPrintBig(2, 10, 'KO ' + k.name, 1);
+    const w = 32;
+    k.cells.forEach((c, i) => {
+        const x = (i & 3) * w, y = i < 4 ? 26 : 42;
+        fontPrint(x + ((w - fontWidth(c.label)) >> 1), y, trunc(c.label, w - 2), 1);
+        fontPrint(x + ((w - fontWidth(c.value)) >> 1), y + 7, c.value, 1);
+    });
+}
+
 function renderLive(vm: BrainVM): void {
     /* The pad rows' pages: S = scenes (< >), G = songs (Shift + < >, shown when there are several). */
     drawHeader('LIVE S' + ((vm.scenePage ?? 0) + 1) + (vm.songPages > 1 ? ' G' + (vm.songPage + 1) : ''), state(vm), true);
+    if (vm.kofx) { renderKofx(vm); return; }
     const name = vm.song ? vm.song.name : 'NO SONG';
     fontPrintBig(2, 10, trunc(name, W - 4, fontWidthBig), 1);
     /* Secondary: tempo in a box, key, how the song ends. */
