@@ -125,7 +125,7 @@ export function cueNorm(o: any): Cue {
 export function defaultSong(existing: number): BrainSong {
     const order: number[] = [];
     for (let s = 0; s < SCENES; s++) if (existing & (1 << s)) order.push(s);
-    if (order.length === 0) for (let s = 0; s < SCENE_PAGE; s++) order.push(s);
+    if (order.length === 0) for (let s = 0; s < 8; s++) order.push(s);   // nothing held: the first 8 scenes
     return newSong('SONG 1', order);
 }
 

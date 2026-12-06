@@ -11,6 +11,7 @@ export async function run() {
     const M = await import('../../dist/esm/brain/model.js');
     const S = await import('../../dist/esm/brain/sched.js');
 
+    eq('pages: 7 scenes and 7 songs, 32 of each = 5 pages', [M.SCENE_PAGE, M.SONG_PAGE, M.SCENE_PAGES, M.MAX_SONGS, M.SCENES].join(), '7,7,5,32,32');
     /* ---- data model ---- */
     eq('default song = scenes that hold a clip, in order', M.defaultSong(0b00000101).order.join(','), '0,2');
     eq('default song with no clips = scenes 1..8', M.defaultSong(0).order.join(','), '0,1,2,3,4,5,6,7');
@@ -357,8 +358,14 @@ export async function run() {
     eq('clock: one wanting it turns the single USB bus on', DV.clockWanted([{ name: 'B', channel: 2, clockOut: true, leadMs: 0, acceptsPc: true }]), true);
     const msgs = P.panicMsgs();
     eq('panic = notes off + sound off on 16 channels, then Stop', [msgs.length, msgs[0].join(), msgs[msgs.length - 1].join()].join('|'), '33|11,176,123,0|15,252,0,0');
-    const dn = new Map([[6, 1000]]);
-    eq('panic needs both pads', P.panicDue(dn, 2000), false);
-    dn.set(7, 1100);
-    eq('not before 500 ms of both held', [P.panicDue(dn, 1599), P.panicDue(dn, 1600)].join(), 'false,true');
+    eq('panic pad is index 7, held 5 s', P.PANIC_PAD + ',' + P.PANIC_MS, '7,5000');
+    eq('panic not before 5 s held', [P.panicDue(1000, 5999), P.panicDue(1000, 6000), P.panicDue(0, 99999)].join(), 'false,true,false');
+    eq('panic countdown by elapsed time',
+        [0, 999, 1000, 1999, 2000, 3000, 4000, 4999, 5000].map((e) => P.panicCount(10, 10 + e)).join(), '0,0,4,4,3,2,1,1,0');
+    {
+        let toggles = 0, prev = P.panicBlink(1, 1);
+        const per = [0, 0];
+        for (let e = 0; e < 5000; e += 10) { const b = P.panicBlink(1, 1 + e); if (b !== prev) { toggles++; per[e < 2500 ? 0 : 1]++; } prev = b; }
+        eq('panic blink gets faster (more toggles in the second half)', per[1] > per[0] && toggles > 10, true);
+    }
 }
