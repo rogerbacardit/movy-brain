@@ -159,7 +159,7 @@ pub fn load(engine: &mut Engine, data: &str) -> bool {
                 let nums: Vec<usize> = it.filter_map(|x| x.parse().ok()).collect();
                 if let [track, active, muted] = nums[..] {
                     if track < engine.tracks.len() {
-                        engine.tracks[track].active_clip = active.min(7);
+                        engine.tracks[track].active_clip = active.min(crate::track::CLIPS_PER_TRACK - 1);
                         engine.tracks[track].muted = muted != 0;
                     }
                 }
@@ -203,7 +203,7 @@ pub fn load(engine: &mut Engine, data: &str) -> bool {
                 if let (Some(track), Some(slot), Some(sn), Some(sd), Some(tr)) =
                     (track, slot, sn, sd, tr)
                 {
-                    if track < engine.tracks.len() && slot < 8 {
+                    if track < engine.tracks.len() && slot < crate::track::CLIPS_PER_TRACK {
                         let c = &mut engine.tracks[track].clips[slot];
                         c.scale_num = sn.max(1);
                         c.scale_den = sd.max(1);
@@ -257,7 +257,7 @@ fn load_locks<'a>(engine: &mut Engine, it: &mut impl Iterator<Item = &'a str>) {
     let (Some(track), Some(slot)) = (track, slot) else {
         return;
     };
-    if track >= engine.tracks.len() || slot >= 8 {
+    if track >= engine.tracks.len() || slot >= crate::track::CLIPS_PER_TRACK {
         return;
     }
     if let Some(locks) = it.next() {
@@ -285,7 +285,7 @@ fn load_trigs<'a>(engine: &mut Engine, it: &mut impl Iterator<Item = &'a str>) {
     let (Some(track), Some(slot)) = (track, slot) else {
         return;
     };
-    if track >= engine.tracks.len() || slot >= 8 {
+    if track >= engine.tracks.len() || slot >= crate::track::CLIPS_PER_TRACK {
         return;
     }
     if let Some(list) = it.next() {
@@ -320,7 +320,7 @@ fn load_clip<'a>(engine: &mut Engine, it: &mut impl Iterator<Item = &'a str>) {
     let (Some(track), Some(slot), Some(len), Some(lstart)) = (track, slot, len, lstart) else {
         return;
     };
-    if track >= engine.tracks.len() || slot >= 8 {
+    if track >= engine.tracks.len() || slot >= crate::track::CLIPS_PER_TRACK {
         return;
     }
     let clip = &mut engine.tracks[track].clips[slot];
@@ -434,6 +434,26 @@ mod tests {
         // Transport never persists.
         assert!(!e2.playing);
         assert_eq!(e2.tracks[0].playing_slot, None);
+    }
+
+    #[test]
+    fn slots_up_to_31_round_trip_and_old_sets_still_load() {
+        let mut e = Engine::new(44100, 13000);
+        e.tracks[1].clips[31].toggle_step(2, &[(50, 100)]);
+        e.tracks[1].clips[31].set_loop(0, 16);
+        e.tracks[1].active_clip = 31;
+        e.song = vec![0, 31, 17];
+        let s = serialize(&e);
+        let mut e2 = Engine::new(44100, 12000);
+        assert!(load(&mut e2, &s));
+        assert!(e2.tracks[1].clips[31].step_has_notes(2));
+        assert_eq!(e2.tracks[1].active_clip, 31);
+        assert_eq!(e2.song, vec![0, 31, 17]);
+        // A slot past the end is dropped, never a panic.
+        let mut e3 = Engine::new(44100, 12000);
+        assert!(load(&mut e3, &format!("{}\ncl 0 32 16 0\ntk 0 99 0\nsg 5 40\n", FORMAT_TAG)));
+        assert_eq!(e3.tracks[0].active_clip, crate::track::CLIPS_PER_TRACK - 1);
+        assert_eq!(e3.song, vec![5]);
     }
 
     #[test]

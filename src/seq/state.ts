@@ -235,17 +235,18 @@ export function padMutesFromStr(s: string): void {
 }
 
 /* Parse the engine's `sess=` value: tracks joined by ',', each `EE.P.Q.S`
- * (exist hex, playing/queued/selected slot or '-'). */
+ * (exist hex bitmap, up to 8 digits = 32 slots; playing/queued/selected slot
+ * as one base-32 char 0-9a-v, or '-'). Old 2-digit engines parse the same. */
 export function sessionFromStr(s: string): void {
     const groups = s.split(',');
     for (let t = 0; t < TRACK_COUNT; t++) {
         const g = (groups[t] ?? '').split('.');
-        const slot = (v: string) => (v === '-' || v === undefined ? -1 : Number(v));
+        const slot = (v: string) => (v === '-' || v === undefined ? -1 : parseInt(v, 32));
         seqState.session[t] = {
             exist: parseInt(g[0] ?? '0', 16) || 0,
             playing: slot(g[1]),
             queued: slot(g[2]),
-            selected: g[3] === undefined ? 0 : Number(g[3]) || 0,
+            selected: g[3] === undefined ? 0 : parseInt(g[3], 32) || 0,
         };
     }
 }
@@ -262,7 +263,7 @@ export function songFromStr(s: string): void {
     seqState.songPos = Number(s.slice(0, colon)) || 0;
     seqState.songScenes = s.slice(colon + 1).split(',')
         .map(Number)
-        .filter((n) => n >= 0 && n < 8);
+        .filter((n) => n >= 0 && n < 32);
 }
 
 /* Number of bars the watched clip's loop spans (its length, bar-rounded), capped
