@@ -131,6 +131,9 @@ export interface FeedbackKeys {
     stepLedsKey: string | null;
     stepUpKey: string | null;
     bankKey: string | null;
+    plusMinusKey: string | null;   // plus_minus_param: the +/- buttons go to the module (its own octave)
+    footerKey: string | null;      // footer_param: a line of text for the footer toast
+    headerKey: string | null;      // header_param: a label for the page header
     shiftPadKey: string | null;
     screenKey: string | null;
     loopKnobKey: string | null;
@@ -172,6 +175,9 @@ export function feedbackKeysOf(hierarchy: any): FeedbackKeys | null {
         stepLedsKey: keyOf(hierarchy.step_leds_param),
         stepUpKey: keyOf(hierarchy.step_up_param),
         bankKey: keyOf(hierarchy.step_bank_param),
+        plusMinusKey: keyOf(hierarchy.plus_minus_param),
+        footerKey: keyOf(hierarchy.footer_param),
+        headerKey: keyOf(hierarchy.header_param),
         shiftPadKey: keyOf(hierarchy.shift_pad_param),
         screenKey: keyOf(hierarchy.screen_param),
         loopKnobKey: keyOf(hierarchy.loop_knob_param),
@@ -186,7 +192,7 @@ export function feedbackKeysOf(hierarchy: any): FeedbackKeys | null {
     return k.ledsKey || k.textKey || k.displayKey || k.deleteKey
         || k.stepKey || k.stepLedsKey || k.loopKnobKey
         || k.captureKey || k.knobDeltaKey || k.undoKey || k.pedalKey || k.pageKey
-        || k.muteKey || k.transportKey || k.stepUpKey || k.bankKey || k.shiftPadKey || k.screenKey ? k : null;
+        || k.muteKey || k.transportKey || k.stepUpKey || k.bankKey || k.plusMinusKey || k.footerKey || k.headerKey || k.shiftPadKey || k.screenKey ? k : null;
 }
 
 /** "<seq>|<pos>|<peaks>|<header>" -> state. `prev` lets an unchanged seq keep
@@ -306,12 +312,32 @@ interface TrackFeedback {
     display: DisplayState | null;
     page: PageState | null;
     screen: ScreenState | null;
+    header?: string;
+    footer?: string;
 }
 
 const tracks = new Map<number, TrackFeedback>();
 let pollTick = 0;
 let displayDirty = false;
+let footerDirty = false;
 let lastActivity = -1e12;
+
+/** The module's header label for a track ('' = none). */
+export function feedbackHeader(track: number): string {
+    return tracks.get(track)?.header ?? '';
+}
+
+/** The module's footer line for a track ('' = none). */
+export function feedbackFooter(track: number): string {
+    return tracks.get(track)?.footer ?? '';
+}
+
+/** True once after the header/footer text changed. */
+export function footerTakeDirty(): boolean {
+    const d = footerDirty;
+    footerDirty = false;
+    return d;
+}
 
 function stateOf(track: number): TrackFeedback {
     let st = tracks.get(track);
@@ -348,6 +374,14 @@ export function feedbackPoll(
         if (!pageNow && d && (!st.display || d.seq !== st.display.seq || d.pos !== st.display.pos || d.mark !== st.display.mark
                   || d.end !== st.display.end || d.header !== st.display.header)) displayDirty = true;
         st.display = d;
+    }
+    if (keys.headerKey) {
+        const ht = read(keys.headerKey) ?? '';
+        if (ht !== st.header) { st.header = ht; footerDirty = true; }
+    }
+    if (keys.footerKey) {
+        const ft = read(keys.footerKey) ?? '';
+        if (ft !== st.footer) { st.footer = ft; footerDirty = true; }
     }
     if (!keys.textKey) return null;
     const s = parseStatus(read(keys.textKey));

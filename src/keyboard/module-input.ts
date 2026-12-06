@@ -97,6 +97,16 @@ export function moduleBankArrow(dir: number): boolean {
     return true;
 }
 
+/** The +/- buttons go to the module (plus_minus_param, +1 / -1) when it declares
+ *  one: its own octave. False = not the module's, movy's octave runs. */
+export function modulePlusMinus(dir: number): boolean {
+    const a = active();
+    if (!a || !a.keys.plusMinusKey) return false;
+    portFor(a.track).setParam(a.comp + ':' + a.keys.plusMinusKey, String(dir));
+    appState.dirty = true;
+    return true;
+}
+
 /** The active track's module takes Undo / Shift+Undo (undo_param). */
 export function moduleOwnsUndo(): boolean {
     return !!active()?.keys.undoKey;
