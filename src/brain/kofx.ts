@@ -1,5 +1,5 @@
 /* Brain's KO FX: the `movy-kofx` audio_fx (repo movy-kofx) played from the Live
- * screen's third pad row (pads 8-15 = modes 0-7), momentary.
+ * screen's two bottom pad rows (pads 0-6 and 8-14 = 14 modes, see KOFX_PAD_MODE), momentary.
  *
  * Where it lives: ONE of the four master-chain FX slots (`mfx:fx1..fx4`). The
  * Brain loads it there when Live switches on and again after a Set switch (the
@@ -12,17 +12,29 @@
  * needs a read (which slot is free, is the module loaded, knob labels) happens
  * in `kofxTick`, off the pad path.
  *
- * Per Set (ui-state `brain.kofx`): the 8x8 knob values and a hidden track mask
+ * Per Set (ui-state `brain.kofx`): the 14x8 knob values and a hidden track mask
  * (default all; the module ignores it today, see TODO in the README). */
 
 import { paramGet, paramGetMany, paramSet } from '../host/param.js';
 
 export const KOFX_MODULE = 'movy-kofx';
-export const KOFX_MODES = 8;
+export const KOFX_MODES = 14;
 export const KOFX_KNOBS = 8;
-export const KOFX_PAD0 = 8;          // pads 8-15 of the Live screen
+/** Live pad (index i = padNote - padMin) -> module mode, -1 = not a KO FX pad.
+ *  Bottom row (i 0-6): LOOP STUTTER REVERSE TAPE-STOP FILTER-SWEEP DELAY-THROW BITCRUSH.
+ *  Row above (i 8-14): SCRATCH UNISON PITCH RETRIGGER QUANTIZE REVERB-THROW GATE.
+ *  Column 7 (i 7, 15, 23, 31) is the reserved HOLD / SKIP / FILL / PANIC column. */
+export const KOFX_PAD_MODE: readonly number[] = [
+    0, 1, 5, 8, 9, 10, 12, -1,
+    2, 3, 4, 6, 7, 11, 13, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1,
+];
+/** Module mode -> Live pad index (the inverse of KOFX_PAD_MODE). */
+export const KOFX_MODE_PAD: readonly number[] = [0, 1, 8, 9, 10, 2, 11, 12, 3, 4, 5, 13, 6, 14];
 export const KOFX_MASK_ALL = 0xFFFF; // 16 tracks
 export const KOFX_VERSION = 1;
+const KOFX_LEGACY_MODES = 8;        // Sets saved before the 14-mode module hold 8x8
 const KF_MASTER_SLOTS = 4;
 const KF_KNOB_STEP = 0.01;              // per knob unit
 const KF_SETTLE_QUIET = 20;             // ticks with no chain loads pending before the slot is chosen
@@ -40,8 +52,19 @@ const KF_DEFAULTS: number[][] = [
     [0.50, 0.00, 0.50, 0.50, 0.00, 0.50, 0.50, 1.00],
     [0.00, 0.50, 0.60, 0.20, 0.50, 0.50, 0.50, 1.00],
     [0.75, 0.00, 0.80, 1.00, 0.50, 0.50, 0.50, 1.00],
+    /* TODO(kofx-defaults): modes 8-13 are PLACEHOLDERS. Replace with the DEFAULTS table of
+     * /Users/rogerbacardit/movy-kofx/README.md once it is published (and keep in sync with src/kofx.c). */
+    [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 1.00],   // 8 TAPE STOP
+    [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 1.00],   // 9 FILTER SWEEP
+    [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 1.00],   // 10 DELAY THROW
+    [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 1.00],   // 11 REVERB THROW
+    [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 1.00],   // 12 BITCRUSH
+    [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 1.00],   // 13 GATE
 ];
-export const KOFX_MODE_NAMES = ['LOOP', 'STUTTER', 'SCRATCH', 'UNISON', 'PITCH', 'REVERSE', 'RETRIG', 'QUANTIZE'];
+export const KOFX_MODE_NAMES = ['LOOP', 'STUTTER', 'SCRATCH', 'UNISON', 'PITCH', 'REVERSE', 'RETRIG', 'QUANT',
+    'TAPE STOP', 'FILT SWEEP', 'DELAY', 'REVERB', 'CRUSH', 'GATE'];
+/** What the module answers to `fx_name` for the first 8 modes (older movy-kofx builds). */
+const KF_MODULE_NAMES = ['LOOP', 'STUTTER', 'SCRATCH', 'UNISON', 'PITCH', 'REVERSE', 'RETRIG', 'QUANTIZE'];
 /** Fallback labels (same as the module's KNOB_SHORT); the live ones replace them once read. */
 const KF_SHORTS: string[][] = [
     ['LEN', 'OFS', 'SPD', 'FLT', 'DCY', 'STR', 'LVL', 'MIX'],
@@ -52,6 +75,13 @@ const KF_SHORTS: string[][] = [
     ['LEN', 'OFS', 'SPD', 'FLT', 'DCY', 'STR', 'LVL', 'MIX'],
     ['PAT', 'DIV', 'GATE', 'DCY', 'STEP', 'FLT', 'LVL', 'MIX'],
     ['GRID', 'SWG', 'GATE', 'FRAG', 'FLT', 'STR', 'LVL', 'MIX'],
+    /* Modes 8-13: no static names; the module's kN_short replace these once read. */
+    ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8'],
+    ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8'],
+    ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8'],
+    ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8'],
+    ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8'],
+    ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8'],
 ];
 
 /** What a Set stores. `slot` = master FX position 1..4 the module was last in (0 = none yet). */
@@ -125,7 +155,7 @@ const kfF3 = (x: number): string => (Math.round(x * 1000) / 1000).toString();
 
 /* ---- the pad path: sets only, nothing else ---------------------------------- */
 
-/** Pad `i` (0-7) pressed. True when it was sent. */
+/** Mode `i` (0-13) pressed. True when it was sent. */
 export function kofxPadDown(i: number): boolean {
     if (kfState !== 'ready' || i < 0 || i >= KOFX_MODES) return false;
     const at = kfHeld.indexOf(i);
@@ -136,7 +166,7 @@ export function kofxPadDown(i: number): boolean {
     return true;
 }
 
-/** Shift + pad `i` (0-7): the 8 knobs of THAT mode back to the module's factory values.
+/** Shift + pad of mode `i` (0-13): the 8 knobs of THAT mode back to the module's factory values.
  *  `fx`=i first, then k1..k8; `active` is not touched. If another pad is still held
  *  its mode is selected again afterwards so its sound does not change. */
 export function kofxResetMode(i: number): boolean {
@@ -151,7 +181,7 @@ export function kofxResetMode(i: number): boolean {
     return true;
 }
 
-/** Pad `i` released: back to the pad still kfHeld, or silence. */
+/** Mode `i` released: back to the pad still kfHeld, or silence. */
 export function kofxPadUp(i: number): void {
     const at = kfHeld.indexOf(i);
     if (at < 0) return;
@@ -164,6 +194,12 @@ export function kofxPadUp(i: number): void {
     } else {
         paramSet(kfKey('active'), '0');
     }
+}
+
+/** PANIC fired: drop every held effect and switch the module off. */
+export function kofxPanic(): void {
+    kfHeld.length = 0;
+    if (kfState === 'ready') paramSet(kfKey('active'), '0');
 }
 
 export const kofxActive = (): boolean => kfHeld.length > 0 && kfState === 'ready';
@@ -220,13 +256,14 @@ function kfResolve(): string {
     return '';
 }
 
-/** Write the Set's 8x8 values (each mode: `fx` first, then its knobs), read the labels, leave it transparent. */
+/** Write the Set's 14x8 values (each mode: `fx` first, then its knobs), read the labels, leave it transparent. */
 function kfReplay(): void {
     for (let m = 0; m < KOFX_MODES; m++) {
         paramSet(kfKey('fx'), String(m));
         for (let j = 0; j < KOFX_KNOBS; j++) paramSet(kfKey('k' + (j + 1)), kfF3(kfData.k[m][j]));
         const r = paramGetMany([kfKey('fx_name')].concat(KF_SHORTS[m].map((_, j) => kfKey('k' + (j + 1) + '_short'))));
-        kfNames[m] = r[0] === KOFX_MODE_NAMES[m] && r.slice(1).every((s) => !!s) ? r.slice(1).map((s) => s as string) : null;
+        const nameOk = m < KOFX_LEGACY_MODES ? r[0] === KF_MODULE_NAMES[m] : !!r[0];
+        kfNames[m] = nameOk && r.slice(1).every((s) => !!s) ? r.slice(1).map((s) => s as string) : null;
     }
     paramSet(kfKey('fx'), '0');
     paramSet(kfKey('active'), '0');
@@ -248,8 +285,9 @@ export function kofxVM(): KofxVM | null {
 const KF_LED_IDLE = 115;   // Light Magenta, dim: no scene / song colour uses it
 const KF_LED_ACTIVE = 120; // white while the effect sounds
 
-/** Colour of Live pad `i` (8-15), or -1 when the pad is not a KO FX pad. */
+/** Colour of Live pad `i`, or -1 when the pad is not a KO FX pad. */
 export function kofxPadColor(i: number): number {
-    if (i < KOFX_PAD0 || i >= KOFX_PAD0 + KOFX_MODES) return -1;
-    return kfHeld.indexOf(i - KOFX_PAD0) >= 0 && kfState === 'ready' ? KF_LED_ACTIVE : kfState === 'ready' ? KF_LED_IDLE : 0;
+    const m = i >= 0 && i < KOFX_PAD_MODE.length ? KOFX_PAD_MODE[i] : -1;
+    if (m < 0) return -1;
+    return kfHeld.indexOf(m) >= 0 && kfState === 'ready' ? KF_LED_ACTIVE : kfState === 'ready' ? KF_LED_IDLE : 0;
 }

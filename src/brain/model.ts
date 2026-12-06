@@ -16,9 +16,10 @@ import { type Macro, macrosNorm } from './macros.js';
 
 export const BRAIN_VERSION = 1;
 export const SCENES = 32;         // clip slots per track = scenes (engine CLIPS_PER_TRACK)
-export const SCENE_PAGE = 8;      // scenes per page of the Live pad row
+export const SCENE_PAGE = 7;      // scenes per page of the Live pad row (column 7 is reserved)
+export const SCENE_PAGES = Math.ceil(SCENES / SCENE_PAGE);   // 5: the last page holds scenes 29-32
 export const MAX_SONGS = 32;
-export const SONG_PAGE = 8;       // songs per page of the Live pad row
+export const SONG_PAGE = 7;       // songs per page of the Live pad row (column 7 is reserved)
 export const MAX_ORDER = 128;     // steps in one song's order
 export const MAX_BARS = 64;       // bars per step
 export const DEF_BARS = 4;
