@@ -6,7 +6,9 @@ over the master output; release to return to clean audio.
 ## Controls
 - Pads 8-15 (third row from the top: songs 24-31, scenes 16-23, KO FX 8-15, HOLD/SKIP/FILL 0-7)
   = modes 0..7: LOOP, STUTTER, SCRATCH, UNISON, PITCH, REVERSE, RETRIGGER, QUANTIZE.
-- Momentary only, no Shift, no latch. Down: `fx`=i then `active`=1. Up: `active`=0.
+- Momentary only, no latch. Shift + pad does NOT play: it resets that mode's K1-K8 to the module's factory values (`fx`=i, then k1..k8, `active` untouched; stored in the Set; toast `KO <mode> RESET`).
+- While an effect is held the Live progress bar (bars left in the step) stays drawn on the bottom rows.
+- Down: `fx`=i then `active`=1. Up: `active`=0.
   Two pads held: the last wins; releasing it returns to the other, releasing the older one changes nothing.
 - While an effect is held the 8 knobs set its K1..K8 (0.01 per detent step, per mode). With none held they are the
   song macros as before. The screen shows `KO <mode>` and the 8 `kN_short` labels with 0-100 values.

@@ -59,8 +59,8 @@ export async function run() {
         L.brainPadUp(PAD + 8 + 3, PAD);
         eq('release: active=0', tail().join(), 'fx4:active=0');
         L.brainPad(PAD + 8, PAD, true);
-        eq('Shift makes no difference', tail().join(), 'fx4:fx=0,fx4:active=1');
-        L.brainPadUp(PAD + 8, PAD); tail();
+        ok('Shift+pad does NOT activate', !tail().some((w) => w.includes('active')) && !K.kofxActive() && K.kofxVM() === null);
+        L.brainPadUp(PAD + 8, PAD); eq('and its release sends nothing', tail().join(), '');
         L.brainPad(PAD + 7, PAD, false); L.brainPad(PAD + 16, PAD, false); L.brainPad(PAD + 24, PAD, false);
         eq('pads outside row 3 send nothing to the master', tail().join(), '');
         L.brainPadUp(PAD + 7, PAD); L.brainPadUp(PAD + 16, PAD); L.brainPadUp(PAD + 24, PAD); tail();
@@ -96,6 +96,39 @@ export async function run() {
         ok('pad LEDs: row 3 has its own colour, idle vs active',
             L.brainPadColor(9) === 115 && (L.brainPad(PAD + 9, PAD, false), L.brainPadColor(9)) === 120);
         L.brainPadUp(PAD + 9, PAD); tail();
+
+        /* ---- Shift + pad: reset that mode to the factory values ---- */
+        K.kofxData().k[3][0] = 0.9; K.kofxData().k[3][7] = 0.1; K.kofxData().k[2][1] = 0.9; tail();
+        L.brainPad(PAD + 8 + 3, PAD, true);
+        eq('reset: fx first, then k1..k8 at the UNISON defaults, no active',
+            tail().join(), 'fx4:fx=3,fx4:k1=0,fx4:k2=0.4,fx4:k3=0.5,fx4:k4=0.7,fx4:k5=0.5,fx4:k6=0.1,fx4:k7=0.5,fx4:k8=0.6');
+        eq('stored in the Set, only that mode', K.kofxData().k[3].join() + '|' + K.kofxData().k[2][1], '0,0.4,0.5,0.7,0.5,0.1,0.5,0.6|0.9');
+        eq('persisted by serialize', JSON.parse(serializeUiState()).brain.kofx.k[3][7], 0.6);
+        L.brainPadUp(PAD + 8 + 3, PAD);
+        ok('Shift released / pad up: nothing active or hanging', tail().length === 0 && !K.kofxActive());
+        L.brainPad(PAD + 8 + 5, PAD, false); tail();
+        L.brainPad(PAD + 8 + 3, PAD, true);
+        ok('reset while another pad is held: that mode is selected again', tail().slice(-1)[0] === 'fx4:fx=5' && K.kofxMode() === 5);
+        L.brainPadUp(PAD + 8 + 3, PAD); L.brainPadUp(PAD + 8 + 5, PAD); tail();
+        K.kofxData().k[3][0] = 0.9;
+        L.brainPad(PAD + 8 + 3, PAD, false); tail();
+        eq('Shift pressed AFTER the pad (the call carries no shift) does not reset', K.kofxData().k[3][0], 0.9);
+        L.brainPadUp(PAD + 8 + 3, PAD); tail();
+
+        /* ---- progress bar present in the effect view ---- */
+        {
+            const { renderBrainView } = await import('../../dist/esm/renderer/brain-view.js');
+            const drawn = [];
+            const sv = globalThis.fill_rect, so = globalThis.draw_rect;
+            globalThis.fill_rect = (x, y, w, h, c) => { drawn.push([x, y, w, h, c]); if (sv) sv(x, y, w, h, c); };
+            const vm = { phase: 'song', song: { name: 'X', key: '', end: 'stop', transitionBars: 4, bars: 8 }, step: 2, total: 4, remaining: 5, held: false,
+                queued: false, ramp: false, songIdx: 0, armed: -1, scene: 1, bars: 8, next: { kind: 'none' }, bpm: 120, playing: true, enabled: true,
+                scenes: 32, scenePage: 0, scenePages: 4, songPage: 0, songPages: 1, list: null, nextText: '', armedName: '', warn: '',
+                kofx: { mode: 1, name: 'STUTTER', cells: new Array(8).fill(0).map((_, j) => ({ label: 'K' + j, value: '50' })) } };
+            try { renderBrainView(vm); } catch (e) { drawn.push(['err', String(e)]); }
+            globalThis.fill_rect = sv; void so;
+            ok('KO view draws the progress fill (50% = 44px) on the last rows', drawn.some((d) => d[1] >= 57 && d[2] === 44 && d[4] === 1));
+        }
 
         /* ---- per Set persistence ---- */
         K.kofxData().k[4][3] = 0.9;

@@ -61,7 +61,7 @@ import { type Macro, macroCells, macroMsg, macroText } from './macros.js';
 import { macroTurn } from './macro-knobs.js';
 import {
     KOFX_PAD0, KOFX_MODES, kofxActive, kofxData, kofxEnter, kofxKnob, kofxLoad, kofxOnChange, kofxPadColor, kofxPadDown,
-    kofxPadUp, kofxSerialize, kofxTick, kofxVM, type KofxVM,
+    kofxPadUp, kofxResetMode, KOFX_MODE_NAMES, kofxSerialize, kofxTick, kofxVM, type KofxVM,
 } from './kofx.js';
 import { devAdd, devCells, devJog, devKnob, devRemove, devText } from './devedit.js';
 import { PANIC_PADS, panicDue, panicMsgs } from './panic.js';
@@ -334,7 +334,12 @@ function changed(): void {
 export function brainPad(padNote: number, padMin: number, shift = false): void {
     const i = padNote - padMin;
     /* KO FX first: the only work before its param write is the index. */
-    if (i >= KOFX_PAD0 && i < KOFX_PAD0 + KOFX_MODES) { kofxPadDown(i - KOFX_PAD0); appState.dirty = true; return; }
+    if (i >= KOFX_PAD0 && i < KOFX_PAD0 + KOFX_MODES) {
+        const m = i - KOFX_PAD0;
+        if (shift) { if (kofxResetMode(m)) seqToast('KO ' + KOFX_MODE_NAMES[m] + ' RESET'); }
+        else kofxPadDown(m);
+        appState.dirty = true; return;
+    }
     padDown.set(i, Date.now());
     if (i === PAD_HOLD) run(schedHold(st, !st.held), nextBarAt());
     else if (i === PAD_SKIP) schedSkip(st);

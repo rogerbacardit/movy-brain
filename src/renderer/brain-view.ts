@@ -59,16 +59,32 @@ function nextLine(vm: BrainVM): string {
     return '';
 }
 
+/* Progress: bars played in the step, bars left beside the bar. Shared by the Live
+ * screen and the KO FX view (so the bar stays visible while an effect is held). */
+function drawProgress(vm: BrainVM, y4: number): void {
+    const BAR_X = 2, BAR_W = 92;
+    outline(BAR_X, y4, BAR_W, 6);
+    if (vm.bars > 0 && vm.step > 0) {
+        const played = Math.max(0, Math.min(vm.bars, vm.bars - vm.remaining + 1));
+        const fw = Math.round((BAR_W - 4) * played / vm.bars);
+        if (fw > 0) fill_rect(BAR_X + 2, y4 + 2, fw, 2, 1);
+    }
+    const left = vm.step > 0 ? vm.remaining + (vm.remaining === 1 ? ' BAR' : ' BARS') : '-';
+    fontPrint(W - fontWidth(left) - 2, y4 + 1, left, 1);
+}
+
 /* KO FX held on the third pad row: the mode in the big face, K1-K8 as 4+4 cells. */
 function renderKofx(vm: BrainVM): void {
     const k = vm.kofx!;
+    /* 128x64: title 10-21, cells rows at 23 and 35 (label+value, 12px), bar on the last rows. */
     fontPrintBig(2, 10, 'KO ' + k.name, 1);
     const w = 32;
     k.cells.forEach((c, i) => {
-        const x = (i & 3) * w, y = i < 4 ? 26 : 42;
+        const x = (i & 3) * w, y = i < 4 ? 23 : 35;
         fontPrint(x + ((w - fontWidth(c.label)) >> 1), y, trunc(c.label, w - 2), 1);
         fontPrint(x + ((w - fontWidth(c.value)) >> 1), y + 7, c.value, 1);
     });
+    drawProgress(vm, 57);
 }
 
 function renderLive(vm: BrainVM): void {
@@ -86,16 +102,7 @@ function renderLive(vm: BrainVM): void {
     const step = vm.step > 0 ? vm.step + '/' + vm.total : '-/' + vm.total;
     fontPrint(2, y3, vm.scene >= 0 ? 'SCENE ' + (vm.scene + 1) : 'SCENE -', 1);
     fontPrint(W - fontWidth('STEP ' + step) - 2, y3, 'STEP ' + step, 1);
-    /* Progress: bars played in the step, bars left beside the bar. */
-    const BAR_X = 2, BAR_W = 92, y4 = 41;
-    outline(BAR_X, y4, BAR_W, 6);
-    if (vm.bars > 0 && vm.step > 0) {
-        const played = Math.max(0, Math.min(vm.bars, vm.bars - vm.remaining + 1));
-        const fw = Math.round((BAR_W - 4) * played / vm.bars);
-        if (fw > 0) fill_rect(BAR_X + 2, y4 + 2, fw, 2, 1);
-    }
-    const left = vm.step > 0 ? vm.remaining + (vm.remaining === 1 ? ' BAR' : ' BARS') : '-';
-    fontPrint(W - fontWidth(left) - 2, y4 + 1, left, 1);
+    drawProgress(vm, 41);
     const e = vm.song ? endTag(vm) : '';
     fontPrint(W - fontWidth(e) - 2, 49, e, 1);
     fontPrint(2, 49, trunc(vm.macroText || nextLine(vm), W - 8 - fontWidth(e)), 1);

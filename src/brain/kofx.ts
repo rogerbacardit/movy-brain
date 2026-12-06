@@ -29,7 +29,8 @@ const KF_SETTLE_QUIET = 20;             // ticks with no chain loads pending bef
 const KF_POLL_TICKS = 8;
 const KF_POLL_MAX = 150;
 
-/** The module's own KF_DEFAULTS table (movy-kofx src/kofx.c). */
+/** Factory K1..K8 per mode: a COPY of DEFAULTS[N_MODES][8] in movy-kofx src/kofx.c
+ *  (repo /Users/rogerbacardit/movy-kofx). Keep in sync; never read from the engine. */
 const KF_DEFAULTS: number[][] = [
     [0.50, 0.00, 0.50, 0.50, 0.00, 0.50, 0.50, 1.00],
     [0.60, 0.70, 0.00, 0.50, 0.50, 0.00, 0.50, 1.00],
@@ -132,6 +133,21 @@ export function kofxPadDown(i: number): boolean {
     kfHeld.push(i);
     paramSet(kfKey('fx'), String(i));       // fx BEFORE anything that follows
     paramSet(kfKey('active'), '1');
+    return true;
+}
+
+/** Shift + pad `i` (0-7): the 8 knobs of THAT mode back to the module's factory values.
+ *  `fx`=i first, then k1..k8; `active` is not touched. If another pad is still held
+ *  its mode is selected again afterwards so its sound does not change. */
+export function kofxResetMode(i: number): boolean {
+    if (kfState !== 'ready' || i < 0 || i >= KOFX_MODES) return false;
+    paramSet(kfKey('fx'), String(i));
+    for (let j = 0; j < KOFX_KNOBS; j++) {
+        kfData.k[i][j] = KF_DEFAULTS[i][j];
+        paramSet(kfKey('k' + (j + 1)), kfF3(KF_DEFAULTS[i][j]));
+    }
+    if (kfHeld.length > 0 && kfHeld[kfHeld.length - 1] !== i) paramSet(kfKey('fx'), String(kfHeld[kfHeld.length - 1]));
+    if (kfDirty) kfDirty();
     return true;
 }
 
