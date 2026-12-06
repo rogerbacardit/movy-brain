@@ -7,7 +7,9 @@
 
 import { appState } from '../app/state.js';
 import { requestLoopWindowAdopt, seqState } from '../seq/state.js';
+import { moduleReadKey } from '../chain/config.js';
 import { GROUP_SIZE, TRACK_COUNT, trackGroup, trackRef } from './ref.js';
+import { portFor } from './registry.js';
 
 /* Selecting a track is also what the STEP view means by a track: the engine is
  * told by comparison (seq/watch.ts), but the bar the steps show and the loop
@@ -57,12 +59,36 @@ export function groupStep(dir: number): number {
     return g * GROUP_SIZE;
 }
 
+/** True when `track` has a sound generator loaded in its chain (the synth
+ *  slot's module id read back from the engine; empty when nothing is loaded). */
+export function trackHasSynth(track: number): boolean {
+    try {
+        return String(portFor(track).getParam(moduleReadKey('synth')) || '').trim() !== '';
+    } catch (_e) { return false; }
+}
+
+/** A group is "empty" when none of its tracks has a sound generator loaded. */
+export function groupHasInstrument(group: number): boolean {
+    for (let n = 0; n < GROUP_SIZE; n++) {
+        const t = group * GROUP_SIZE + n;
+        if (t < TRACK_COUNT && trackHasSynth(t)) return true;
+    }
+    return false;
+}
+
 /** Track bank: move the focus group `dir` steps, wrapping past either end, so
- *  Shift+(+) / Shift+(-) cycle through every quartet from any view. Like
+ *  Shift+(+) / Shift+(-) cycle through the quartets from any view, SKIPPING
+ *  groups with no instrument loaded. When no other group has one the focus
+ *  stays put (the current group is always a valid destination). Like
  *  focusGroupStep it leaves the active track alone. Returns the new group. */
 export function bankStep(dir: number): number {
     const groups = Math.ceil(TRACK_COUNT / GROUP_SIZE);
-    const g = ((appState.focusGroup + dir) % groups + groups) % groups;
+    const step = dir < 0 ? -1 : 1;
+    let g = appState.focusGroup;
+    for (let k = 1; k < groups; k++) {
+        const c = (((appState.focusGroup + step * k) % groups) + groups) % groups;
+        if (groupHasInstrument(c)) { g = c; break; }
+    }
     appState.focusGroup = g;
     return g;
 }
