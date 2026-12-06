@@ -61,7 +61,7 @@ impl Dest {
 pub struct ExtRoute {
     active: Dest,
     claimed: [Option<Dest>; CHANNELS],
-    held: [[Option<(usize, u8)>; 128]; CHANNELS],
+    held: [[Option<(usize, u8, u8)>; 128]; CHANNELS],
     /// Chains a wheel left off rest (bit per chain), so a route change only
     /// resets what was actually moved, and only where it can no longer be
     /// released.
@@ -130,16 +130,20 @@ impl ExtRoute {
         match status & 0xF0 {
             0x90 if d2 > 0 => {
                 let (Some(chain), Ok(pitch)) = (chain, u8::try_from(dest.map[note])) else { return };
+                /* A channel nobody claimed keeps its own number, so a module
+                 * can tell the strings of a guitar-to-MIDI pickup apart. A
+                 * claimed channel still plays its track as channel 1. */
+                let out = if self.claimed[ch].is_some() { 0 } else { ch as u8 };
                 /* A retrigger before the off: close the first note, or it would
                  * be orphaned when its ledger slot is overwritten. */
-                if let Some((c, p)) = self.held[ch][note].replace((chain, pitch)) {
-                    emit(c, [0x80, p, 0]);
+                if let Some((c, p, o)) = self.held[ch][note].replace((chain, pitch, out)) {
+                    emit(c, [0x80 | o, p, 0]);
                 }
-                emit(chain, [0x90, pitch, d2]);
+                emit(chain, [0x90 | out, pitch, d2]);
             }
             0x80 | 0x90 => {
-                if let Some((c, p)) = self.held[ch][note].take() {
-                    emit(c, [0x80, p, 0]);
+                if let Some((c, p, o)) = self.held[ch][note].take() {
+                    emit(c, [0x80 | o, p, 0]);
                 }
             }
             0xB0 if d1 == 1 => {
@@ -168,12 +172,12 @@ mod tests {
     }
 
     #[test]
-    fn melodic_passes_any_channel_to_channel_one() {
+    fn melodic_keeps_the_channel_it_came_on() {
         let mut r = ExtRoute::new();
         assert!(play(&mut r, 0x90, 60, 100).is_empty(), "no map yet: silent");
         r.set_map("3").unwrap();
-        assert_eq!(play(&mut r, 0x95, 60, 100), [(3, [0x90, 60, 100])]);
-        assert_eq!(play(&mut r, 0x85, 60, 0), [(3, [0x80, 60, 0])]);
+        assert_eq!(play(&mut r, 0x95, 60, 100), [(3, [0x95, 60, 100])]);
+        assert_eq!(play(&mut r, 0x85, 60, 0), [(3, [0x85, 60, 0])]);
         assert!(play(&mut r, 0x85, 60, 0).is_empty(), "off for nothing held");
         r.set_map("-1").unwrap();
         assert!(play(&mut r, 0x90, 60, 100).is_empty(), "no chain: silent");
@@ -239,7 +243,7 @@ mod tests {
         assert_eq!(play(&mut r, 0x91, 60, 100), [(5, [0x90, 60, 100])], "ch 2 -> chain 5");
         assert_eq!(play(&mut r, 0x93, 64, 90), [(7, [0x90, 64, 90])], "ch 4 -> chain 7");
         assert_eq!(play(&mut r, 0x90, 67, 80), [(1, [0x90, 67, 80])], "unclaimed ch 1 -> active");
-        assert_eq!(play(&mut r, 0x9F, 67, 80), [(1, [0x90, 67, 80])], "unclaimed ch 16 -> active");
+        assert_eq!(play(&mut r, 0x9F, 67, 80), [(1, [0x9F, 67, 80])], "unclaimed ch 16 -> active, channel kept");
     }
 
     #[test]
@@ -258,6 +262,7 @@ mod tests {
         r.set_map("3;10:2,36,38,42").unwrap();
         assert_eq!(play(&mut r, 0x99, 37, 90), [(2, [0x90, 38, 90])]);
         assert_eq!(play(&mut r, 0x90, 37, 90), [(3, [0x90, 37, 90])], "the active track stays melodic");
+        assert_eq!(play(&mut r, 0x92, 37, 90), [(3, [0x92, 37, 90])], "unclaimed ch 3 keeps its channel");
     }
 
     #[test]
@@ -267,7 +272,7 @@ mod tests {
         play(&mut r, 0x91, 60, 100);
         r.set_map("1").unwrap();
         assert_eq!(play(&mut r, 0x81, 60, 0), [(5, [0x80, 60, 0])], "the held note closes where it started");
-        assert_eq!(play(&mut r, 0x91, 62, 100), [(1, [0x90, 62, 100])]);
+        assert_eq!(play(&mut r, 0x91, 62, 100), [(1, [0x91, 62, 100])]);
     }
 
     #[test]
