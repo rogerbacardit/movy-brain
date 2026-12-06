@@ -23,14 +23,14 @@ export const KOFX_KNOBS = 8;
 export const KOFX_PAD0 = 8;          // pads 8-15 of the Live screen
 export const KOFX_MASK_ALL = 0xFFFF; // 16 tracks
 export const KOFX_VERSION = 1;
-const MASTER_SLOTS = 4;
-const KNOB_STEP = 0.01;              // per knob unit
-const SETTLE_QUIET = 20;             // ticks with no chain loads pending before the slot is chosen
-const LOAD_POLL_TICKS = 8;
-const LOAD_POLL_MAX = 150;
+const KF_MASTER_SLOTS = 4;
+const KF_KNOB_STEP = 0.01;              // per knob unit
+const KF_SETTLE_QUIET = 20;             // ticks with no chain loads pending before the slot is chosen
+const KF_POLL_TICKS = 8;
+const KF_POLL_MAX = 150;
 
-/** The module's own DEFAULTS table (movy-kofx src/kofx.c). */
-const DEFAULTS: number[][] = [
+/** The module's own KF_DEFAULTS table (movy-kofx src/kofx.c). */
+const KF_DEFAULTS: number[][] = [
     [0.50, 0.00, 0.50, 0.50, 0.00, 0.50, 0.50, 1.00],
     [0.60, 0.70, 0.00, 0.50, 0.50, 0.00, 0.50, 1.00],
     [0.00, 0.60, 0.00, 0.50, 0.50, 0.50, 0.50, 1.00],
@@ -40,9 +40,9 @@ const DEFAULTS: number[][] = [
     [0.00, 0.50, 0.60, 0.20, 0.50, 0.50, 0.50, 1.00],
     [0.75, 0.00, 0.80, 1.00, 0.50, 0.50, 0.50, 1.00],
 ];
-export const MODE_NAMES = ['LOOP', 'STUTTER', 'SCRATCH', 'UNISON', 'PITCH', 'REVERSE', 'RETRIG', 'QUANTIZE'];
+export const KOFX_MODE_NAMES = ['LOOP', 'STUTTER', 'SCRATCH', 'UNISON', 'PITCH', 'REVERSE', 'RETRIG', 'QUANTIZE'];
 /** Fallback labels (same as the module's KNOB_SHORT); the live ones replace them once read. */
-const SHORTS: string[][] = [
+const KF_SHORTS: string[][] = [
     ['LEN', 'OFS', 'SPD', 'FLT', 'DCY', 'STR', 'LVL', 'MIX'],
     ['DIV', 'GATE', 'DCY', 'PIT', 'FLT', 'SWG', 'LVL', 'MIX'],
     ['SPD', 'DPTH', 'SHP', 'RATE', 'FLT', 'STR', 'LVL', 'MIX'],
@@ -57,10 +57,10 @@ const SHORTS: string[][] = [
 export interface KofxData { v: number; slot: number; k: number[][]; mask: number }
 
 export function kofxNew(): KofxData {
-    return { v: KOFX_VERSION, slot: 0, k: DEFAULTS.map((r) => r.slice()), mask: KOFX_MASK_ALL };
+    return { v: KOFX_VERSION, slot: 0, k: KF_DEFAULTS.map((r) => r.slice()), mask: KOFX_MASK_ALL };
 }
 
-const clamp01 = (n: unknown, d: number): number =>
+const kfClamp01 = (n: unknown, d: number): number =>
     typeof n === 'number' && isFinite(n) ? Math.max(0, Math.min(1, n)) : d;
 
 /** Tolerant reader: anything absent or from another version = defaults. */
@@ -68,10 +68,10 @@ export function kofxParse(o: unknown): KofxData {
     const b = o as any;
     const d = kofxNew();
     if (!b || typeof b !== 'object' || b.v !== KOFX_VERSION) return d;
-    if (typeof b.slot === 'number' && b.slot >= 1 && b.slot <= MASTER_SLOTS) d.slot = b.slot | 0;
+    if (typeof b.slot === 'number' && b.slot >= 1 && b.slot <= KF_MASTER_SLOTS) d.slot = b.slot | 0;
     if (Array.isArray(b.k)) {
         for (let m = 0; m < KOFX_MODES; m++)
-            for (let j = 0; j < KOFX_KNOBS; j++) d.k[m][j] = clamp01(b.k[m]?.[j], DEFAULTS[m][j]);
+            for (let j = 0; j < KOFX_KNOBS; j++) d.k[m][j] = kfClamp01(b.k[m]?.[j], KF_DEFAULTS[m][j]);
     }
     d.mask = typeof b.mask === 'number' && isFinite(b.mask) ? (b.mask | 0) & 0xFFFF : KOFX_MASK_ALL;
     return d;
@@ -83,85 +83,85 @@ export function kofxSerialize(d: KofxData): KofxData {
 
 type State = 'idle' | 'pending' | 'loading' | 'ready' | 'full' | 'failed';
 
-let data: KofxData = kofxNew();
-let state: State = 'idle';
-let slot = 0;                       // resolved master position 1..4 (0 = none)
-let quiet = 0;
-let polls = 0;
-let tickN = 0;
-const held: number[] = [];          // modes held, in press order (last wins)
-let names: (string[] | null)[] = new Array(KOFX_MODES).fill(null);
-let dirty: (() => void) | null = null;
+let kfData: KofxData = kofxNew();
+let kfState: State = 'idle';
+let kfSlot = 0;                       // resolved master position 1..4 (0 = none)
+let kfQuiet = 0;
+let kfPolls = 0;
+let kfTick = 0;
+const kfHeld: number[] = [];          // modes kfHeld, in press order (last wins)
+let kfNames: (string[] | null)[] = new Array(KOFX_MODES).fill(null);
+let kfDirty: (() => void) | null = null;
 
-export function kofxData(): KofxData { return data; }
-export function kofxState(): string { return state; }
-export function kofxSlot(): number { return slot; }
-export function kofxOnChange(fn: () => void): void { dirty = fn; }
+export function kofxData(): KofxData { return kfData; }
+export function kofxState(): string { return kfState; }
+export function kofxSlot(): number { return kfSlot; }
+export function kofxOnChange(fn: () => void): void { kfDirty = fn; }
 
 /** A Set was opened or reset: its data, and the module must be re-checked once its chains have settled. */
 export function kofxLoad(o: unknown): void {
-    data = o === undefined ? kofxNew() : kofxParse(o);
-    held.length = 0;
-    names = new Array(KOFX_MODES).fill(null);
-    slot = 0;
-    state = 'pending'; quiet = 0; polls = 0;
+    kfData = o === undefined ? kofxNew() : kofxParse(o);
+    kfHeld.length = 0;
+    kfNames = new Array(KOFX_MODES).fill(null);
+    kfSlot = 0;
+    kfState = 'pending'; kfQuiet = 0; kfPolls = 0;
 }
 
 /** Live switched on: make sure the module is there. */
 export function kofxEnter(): void {
-    if (state === 'ready' || state === 'loading') return;
-    state = 'pending'; quiet = 0; polls = 0;
+    if (kfState === 'ready' || kfState === 'loading') return;
+    kfState = 'pending'; kfQuiet = 0; kfPolls = 0;
 }
 
 /** Test hook. */
 export function kofxReset(): void {
-    data = kofxNew(); state = 'idle'; slot = 0; quiet = 0; polls = 0; tickN = 0; held.length = 0;
-    names = new Array(KOFX_MODES).fill(null); dirty = null;
+    kfData = kofxNew(); kfState = 'idle'; kfSlot = 0; kfQuiet = 0; kfPolls = 0; kfTick = 0; kfHeld.length = 0;
+    kfNames = new Array(KOFX_MODES).fill(null); kfDirty = null;
 }
 
-const key = (rest: string): string => 'mfx:fx' + slot + ':' + rest;
-const f3 = (x: number): string => (Math.round(x * 1000) / 1000).toString();
+const kfKey = (rest: string): string => 'mfx:fx' + kfSlot + ':' + rest;
+const kfF3 = (x: number): string => (Math.round(x * 1000) / 1000).toString();
 
 /* ---- the pad path: sets only, nothing else ---------------------------------- */
 
 /** Pad `i` (0-7) pressed. True when it was sent. */
 export function kofxPadDown(i: number): boolean {
-    if (state !== 'ready' || i < 0 || i >= KOFX_MODES) return false;
-    const at = held.indexOf(i);
-    if (at >= 0) held.splice(at, 1);
-    held.push(i);
-    paramSet(key('fx'), String(i));       // fx BEFORE anything that follows
-    paramSet(key('active'), '1');
+    if (kfState !== 'ready' || i < 0 || i >= KOFX_MODES) return false;
+    const at = kfHeld.indexOf(i);
+    if (at >= 0) kfHeld.splice(at, 1);
+    kfHeld.push(i);
+    paramSet(kfKey('fx'), String(i));       // fx BEFORE anything that follows
+    paramSet(kfKey('active'), '1');
     return true;
 }
 
-/** Pad `i` released: back to the pad still held, or silence. */
+/** Pad `i` released: back to the pad still kfHeld, or silence. */
 export function kofxPadUp(i: number): void {
-    const at = held.indexOf(i);
+    const at = kfHeld.indexOf(i);
     if (at < 0) return;
-    const wasTop = at === held.length - 1;
-    held.splice(at, 1);
-    if (state !== 'ready' || !wasTop) return;
-    if (held.length > 0) {
-        paramSet(key('fx'), String(held[held.length - 1]));
-        paramSet(key('active'), '1');
+    const wasTop = at === kfHeld.length - 1;
+    kfHeld.splice(at, 1);
+    if (kfState !== 'ready' || !wasTop) return;
+    if (kfHeld.length > 0) {
+        paramSet(kfKey('fx'), String(kfHeld[kfHeld.length - 1]));
+        paramSet(kfKey('active'), '1');
     } else {
-        paramSet(key('active'), '0');
+        paramSet(kfKey('active'), '0');
     }
 }
 
-export const kofxActive = (): boolean => held.length > 0 && state === 'ready';
-export const kofxMode = (): number => (held.length > 0 ? held[held.length - 1] : -1);
+export const kofxActive = (): boolean => kfHeld.length > 0 && kfState === 'ready';
+export const kofxMode = (): number => (kfHeld.length > 0 ? kfHeld[kfHeld.length - 1] : -1);
 
-/** Knob `k` (0-7) turned while an effect is held: its K(k+1). False = not in effect mode. */
+/** Knob `k` (0-7) turned while an effect is kfHeld: its K(k+1). False = not in effect mode. */
 export function kofxKnob(k: number, delta: number): boolean {
     if (!kofxActive() || k < 0 || k >= KOFX_KNOBS) return false;
-    const m = held[held.length - 1];
-    const v = clamp01(data.k[m][k] + delta * KNOB_STEP, 0);
-    if (v === data.k[m][k]) return true;
-    data.k[m][k] = v;
-    paramSet(key('k' + (k + 1)), f3(v));
-    if (dirty) dirty();
+    const m = kfHeld[kfHeld.length - 1];
+    const v = kfClamp01(kfData.k[m][k] + delta * KF_KNOB_STEP, 0);
+    if (v === kfData.k[m][k]) return true;
+    kfData.k[m][k] = v;
+    paramSet(kfKey('k' + (k + 1)), kfF3(v));
+    if (kfDirty) kfDirty();
     return true;
 }
 
@@ -170,70 +170,70 @@ export function kofxKnob(k: number, delta: number): boolean {
 /** One Live tick. `chainPending` = chain loads the engine still has queued. Does
  *  every read (slot choice, load poll, labels); never called from a pad handler. */
 export function kofxTick(chainPending: number): string {
-    tickN++;
-    if (state === 'pending') {
-        quiet = chainPending === 0 ? quiet + 1 : 0;
-        if (quiet < SETTLE_QUIET) return '';
-        return resolve();
+    kfTick++;
+    if (kfState === 'pending') {
+        kfQuiet = chainPending === 0 ? kfQuiet + 1 : 0;
+        if (kfQuiet < KF_SETTLE_QUIET) return '';
+        return kfResolve();
     }
-    if (state === 'loading' && tickN % LOAD_POLL_TICKS === 0) {
-        if (paramGet(key('module')) === KOFX_MODULE) { replay(); state = 'ready'; return ''; }
-        if (++polls > LOAD_POLL_MAX) { state = 'failed'; return 'KOFX LOAD FAILED'; }
+    if (kfState === 'loading' && kfTick % KF_POLL_TICKS === 0) {
+        if (paramGet(kfKey('module')) === KOFX_MODULE) { kfReplay(); kfState = 'ready'; return ''; }
+        if (++kfPolls > KF_POLL_MAX) { kfState = 'failed'; return 'KOFX LOAD FAILED'; }
     }
     return '';
 }
 
 /** Choose the master slot: where movy-kofx already is (the saved slot first), else
  *  the LAST empty one, so it hears the whole master chain. Never replaces a user's FX. */
-function resolve(): string {
-    const mods = paramGetMany(Array.from({ length: MASTER_SLOTS }, (_, n) => 'mfx:fx' + (n + 1) + ':module'))
+function kfResolve(): string {
+    const mods = paramGetMany(Array.from({ length: KF_MASTER_SLOTS }, (_, n) => 'mfx:fx' + (n + 1) + ':module'))
         .map((v) => v ?? '');
     let pick = 0;
-    if (data.slot >= 1 && mods[data.slot - 1] === KOFX_MODULE) pick = data.slot;
+    if (kfData.slot >= 1 && mods[kfData.slot - 1] === KOFX_MODULE) pick = kfData.slot;
     else if (mods.indexOf(KOFX_MODULE) >= 0) pick = mods.indexOf(KOFX_MODULE) + 1;
     const loaded = pick > 0;
     if (!loaded) {
-        for (let n = MASTER_SLOTS; n >= 1; n--) if (mods[n - 1] === '') { pick = n; break; }
+        for (let n = KF_MASTER_SLOTS; n >= 1; n--) if (mods[n - 1] === '') { pick = n; break; }
     }
-    if (pick === 0) { state = 'full'; slot = 0; return 'MASTER FX FULL: NO KOFX'; }
-    slot = pick;
-    if (data.slot !== slot) { data.slot = slot; if (dirty) dirty(); }
-    if (loaded) { replay(); state = 'ready'; return ''; }
-    paramSet(key('module'), KOFX_MODULE);
-    state = 'loading'; polls = 0;
+    if (pick === 0) { kfState = 'full'; kfSlot = 0; return 'MASTER FX FULL: NO KOFX'; }
+    kfSlot = pick;
+    if (kfData.slot !== kfSlot) { kfData.slot = kfSlot; if (kfDirty) kfDirty(); }
+    if (loaded) { kfReplay(); kfState = 'ready'; return ''; }
+    paramSet(kfKey('module'), KOFX_MODULE);
+    kfState = 'loading'; kfPolls = 0;
     return '';
 }
 
 /** Write the Set's 8x8 values (each mode: `fx` first, then its knobs), read the labels, leave it transparent. */
-function replay(): void {
+function kfReplay(): void {
     for (let m = 0; m < KOFX_MODES; m++) {
-        paramSet(key('fx'), String(m));
-        for (let j = 0; j < KOFX_KNOBS; j++) paramSet(key('k' + (j + 1)), f3(data.k[m][j]));
-        const r = paramGetMany([key('fx_name')].concat(SHORTS[m].map((_, j) => key('k' + (j + 1) + '_short'))));
-        names[m] = r[0] === MODE_NAMES[m] && r.slice(1).every((s) => !!s) ? r.slice(1).map((s) => s as string) : null;
+        paramSet(kfKey('fx'), String(m));
+        for (let j = 0; j < KOFX_KNOBS; j++) paramSet(kfKey('k' + (j + 1)), kfF3(kfData.k[m][j]));
+        const r = paramGetMany([kfKey('fx_name')].concat(KF_SHORTS[m].map((_, j) => kfKey('k' + (j + 1) + '_short'))));
+        kfNames[m] = r[0] === KOFX_MODE_NAMES[m] && r.slice(1).every((s) => !!s) ? r.slice(1).map((s) => s as string) : null;
     }
-    paramSet(key('fx'), '0');
-    paramSet(key('active'), '0');
+    paramSet(kfKey('fx'), '0');
+    paramSet(kfKey('active'), '0');
 }
 
-/** What the Live screen shows while an effect is held. */
+/** What the Live screen shows while an effect is kfHeld. */
 export interface KofxVM { mode: number; name: string; cells: { label: string; value: string }[] }
 
 export function kofxVM(): KofxVM | null {
     const m = kofxMode();
     if (!kofxActive()) return null;
-    const lab = names[m] ?? SHORTS[m];
-    return { mode: m, name: MODE_NAMES[m],
-        cells: lab.map((l, j) => ({ label: l, value: String(Math.round(data.k[m][j] * 100)) })) };
+    const lab = kfNames[m] ?? KF_SHORTS[m];
+    return { mode: m, name: KOFX_MODE_NAMES[m],
+        cells: lab.map((l, j) => ({ label: l, value: String(Math.round(kfData.k[m][j] * 100)) })) };
 }
 
 /* ---- LEDs --------------------------------------------------------------------- */
 
-const LED_IDLE = 115;   // Light Magenta, dim: no scene / song colour uses it
-const LED_ACTIVE = 120; // white while the effect sounds
+const KF_LED_IDLE = 115;   // Light Magenta, dim: no scene / song colour uses it
+const KF_LED_ACTIVE = 120; // white while the effect sounds
 
 /** Colour of Live pad `i` (8-15), or -1 when the pad is not a KO FX pad. */
 export function kofxPadColor(i: number): number {
     if (i < KOFX_PAD0 || i >= KOFX_PAD0 + KOFX_MODES) return -1;
-    return held.indexOf(i - KOFX_PAD0) >= 0 && state === 'ready' ? LED_ACTIVE : state === 'ready' ? LED_IDLE : 0;
+    return kfHeld.indexOf(i - KOFX_PAD0) >= 0 && kfState === 'ready' ? KF_LED_ACTIVE : kfState === 'ready' ? KF_LED_IDLE : 0;
 }
