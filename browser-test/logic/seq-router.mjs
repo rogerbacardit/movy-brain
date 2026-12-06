@@ -34,6 +34,19 @@ export async function run() {
     eq('pad note not claimed', seqHandleMidi([0x90, 68, 100], false), false);
     eq('knob CC not claimed', seqHandleMidi([0xB0, 71, 65], false), false);
 
+    /* Shift + (+/-) cycles the track bank and is consumed (never the octave);
+     * plain +/- is not claimed here. */
+    {
+        const { appState } = await import('../../dist/esm/app/state.js');
+        appState.focusGroup = 0;
+        eq('+/- without Shift not claimed', seqHandleMidi([0xB0, 55, 127], false), false);
+        eq('Shift+(+) claimed', seqHandleMidi([0xB0, 55, 127], true), true);
+        eq('Shift+(+) -> next bank', appState.focusGroup, 1);
+        seqHandleMidi([0xB0, 54, 127], true); seqHandleMidi([0xB0, 54, 127], true);
+        eq('Shift+(-) twice wraps back to the last bank', appState.focusGroup, 3);
+        appState.focusGroup = 0;
+    }
+
     // Pad play (padNote 80 → midiNote 72) sets the step-entry pitch + holds it.
     seqNotePadPlayed(0, 80, 72, 110);
     eq('pad play recorded as step-entry pitch', seqState.lastPitch[0], 72);
