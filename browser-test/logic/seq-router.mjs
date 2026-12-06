@@ -35,16 +35,48 @@ export async function run() {
     eq('knob CC not claimed', seqHandleMidi([0xB0, 71, 65], false), false);
 
     /* Shift + (+/-) cycles the track bank and is consumed (never the octave);
-     * plain +/- is not claimed here. */
+     * plain +/- is not claimed here. Groups with no sound generator loaded
+     * (`ch<N>:synth_module` empty on all 4 tracks) are skipped. */
     {
         const { appState } = await import('../../dist/esm/app/state.js');
+        /* The slot store answers chain reads (see mock-engine), so the synth
+         * module id is overridden there: loaded only on track 3 of each group
+         * listed, empty elsewhere. */
+        const realGet = globalThis.shadow_get_param;
+        let loaded = new Set();
+        globalThis.shadow_get_param = (slot, k) =>
+            k === 'synth_module' ? (loaded.has(slot) ? 'smacky' : '') : realGet(slot, k);
+        const load = (groups) => { loaded = new Set(groups.map(g => g * 4 + 2)); };
+        const plus = () => seqHandleMidi([0xB0, 55, 127], true);
+        const minus = () => seqHandleMidi([0xB0, 54, 127], true);
         appState.focusGroup = 0;
         eq('+/- without Shift not claimed', seqHandleMidi([0xB0, 55, 127], false), false);
-        eq('Shift+(+) claimed', seqHandleMidi([0xB0, 55, 127], true), true);
+        load([0, 1, 2, 3]);
+        eq('Shift+(+) claimed', plus(), true);
         eq('Shift+(+) -> next bank', appState.focusGroup, 1);
-        seqHandleMidi([0xB0, 54, 127], true); seqHandleMidi([0xB0, 54, 127], true);
-        eq('Shift+(-) twice wraps back to the last bank', appState.focusGroup, 3);
-        appState.focusGroup = 0;
+        minus(); minus();
+        eq('Shift+(-) wraps back to the last bank', appState.focusGroup, 3);
+        // groups 1-2 loaded, 3-4 empty: alternates
+        load([0, 1]); appState.focusGroup = 0;
+        plus(); eq('bank skip: 1 -> 2', appState.focusGroup, 1);
+        plus(); eq('bank skip: 2 -> 1 (3-4 empty)', appState.focusGroup, 0);
+        minus(); eq('bank skip: 1 -(-)-> 2 wrapping over empties', appState.focusGroup, 1);
+        // only group 1 loaded: stays, toast says so
+        load([0]); appState.focusGroup = 0;
+        plus(); eq('only bank: + stays', appState.focusGroup, 0);
+        minus(); eq('only bank: - stays', appState.focusGroup, 0);
+        // middle group empty: skipped
+        load([0, 2]); appState.focusGroup = 0;
+        plus(); eq('empty middle group skipped', appState.focusGroup, 2);
+        minus(); eq('empty middle group skipped back', appState.focusGroup, 0);
+        // starting on an empty group: advance goes to the next with content
+        load([3]); appState.focusGroup = 1;
+        plus(); eq('from an empty group: next with content', appState.focusGroup, 3);
+        load([]); appState.focusGroup = 0;
+        eq('nothing loaded: still consumed', plus(), true);
+        eq('nothing loaded: stays', appState.focusGroup, 0);
+        load([]); appState.focusGroup = 0;
+        globalThis.shadow_get_param = realGet;
     }
 
     // Pad play (padNote 80 → midiNote 72) sets the step-entry pitch + holds it.
