@@ -56,3 +56,13 @@ export function groupStep(dir: number): number {
     if (g < 0 || g * GROUP_SIZE >= TRACK_COUNT) return -1;
     return g * GROUP_SIZE;
 }
+
+/** Track bank: move the focus group `dir` steps, wrapping past either end, so
+ *  Shift+(+) / Shift+(-) cycle through every quartet from any view. Like
+ *  focusGroupStep it leaves the active track alone. Returns the new group. */
+export function bankStep(dir: number): number {
+    const groups = Math.ceil(TRACK_COUNT / GROUP_SIZE);
+    const g = ((appState.focusGroup + dir) % groups + groups) % groups;
+    appState.focusGroup = g;
+    return g;
+}

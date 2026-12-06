@@ -30,6 +30,11 @@ import { padsPlayNotes } from './router-pads.js';
 import { handleStepButton, navigateBar } from './router-steps.js';
 import { muteHeld, seqHandleButtonCc } from './router-buttons.js';
 import { watchedTrack } from './watch.js';
+import { appState } from '../app/state.js';
+import { bankStep } from '../track/focus.js';
+import { GROUP_SIZE } from '../track/ref.js';
+import { seqToast } from './render.js';
+import { WHITE_BRIGHT, WHITE_DIM } from './colors.js';
 import { moduleBankArrow, modulePlusMinus, moduleStepButton, moduleStepRelease } from '../keyboard/module-input.js';
 
 /* The sequencer's public input surface stays on this module: these are its
@@ -131,6 +136,21 @@ export function seqHandleMidi(data: number[], shiftHeld: boolean): boolean {
     /* +/- buttons transpose held steps; otherwise fall through to octave. */
     if ((d1 === CC_PLUS || d1 === CC_MINUS) && d2 > 0 && anyStepHeld()) {
         return editTranspose(d1 === CC_PLUS ? 1 : -1);
+    }
+    /* Shift + (+/-): the track bank (focused quartet the four track buttons
+     * address), from any view — module/knob view included — and never the
+     * octave. Next with +, previous with -, wrapping. */
+    if ((d1 === CC_PLUS || d1 === CC_MINUS) && shiftHeld) {
+        if (d2 > 0) {
+            const g = bankStep(d1 === CC_PLUS ? 1 : -1);
+            appState.initLedsDone = false; appState.initLedIndex = 0;
+            seqToast('TRACKS ' + (g * GROUP_SIZE + 1) + '-' + (g * GROUP_SIZE + GROUP_SIZE));
+            setButtonLED(d1, WHITE_BRIGHT, true);
+        } else {
+            setButtonLED(d1, WHITE_DIM, true);
+        }
+        appState.dirty = true;
+        return true;
     }
     if ((d1 === CC_PLUS || d1 === CC_MINUS) && d2 > 0 && modulePlusMinus(d1 === CC_PLUS ? 1 : -1)) return true;
 
