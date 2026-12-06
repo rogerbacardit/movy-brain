@@ -52,14 +52,12 @@ const KF_DEFAULTS: number[][] = [
     [0.50, 0.00, 0.50, 0.50, 0.00, 0.50, 0.50, 1.00],
     [0.00, 0.50, 0.60, 0.20, 0.50, 0.50, 0.50, 1.00],
     [0.75, 0.00, 0.80, 1.00, 0.50, 0.50, 0.50, 1.00],
-    /* TODO(kofx-defaults): modes 8-13 are PLACEHOLDERS. Replace with the DEFAULTS table of
-     * /Users/rogerbacardit/movy-kofx/README.md once it is published (and keep in sync with src/kofx.c). */
-    [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 1.00],   // 8 TAPE STOP
-    [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 1.00],   // 9 FILTER SWEEP
-    [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 1.00],   // 10 DELAY THROW
-    [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 1.00],   // 11 REVERB THROW
-    [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 1.00],   // 12 BITCRUSH
-    [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 1.00],   // 13 GATE
+    [0.40, 0.50, 0.25, 0.30, 0.15, 0.50, 0.50, 1.00],   // 8 TAPE STOP
+    [0.00, 1.00, 0.15, 0.50, 0.40, 0.50, 0.50, 1.00],   // 9 FILTER SWEEP
+    [0.00, 0.55, 0.50, 0.70, 0.40, 0.45, 0.50, 0.70],   // 10 DELAY THROW
+    [0.55, 0.50, 0.50, 0.15, 0.50, 0.60, 0.50, 0.60],   // 11 REVERB THROW
+    [0.50, 0.30, 0.00, 0.50, 0.00, 0.50, 0.50, 1.00],   // 12 BITCRUSH
+    [0.30, 0.50, 0.20, 0.00, 0.40, 0.50, 0.50, 1.00],   // 13 GATE
 ];
 export const KOFX_MODE_NAMES = ['LOOP', 'STUTTER', 'SCRATCH', 'UNISON', 'PITCH', 'REVERSE', 'RETRIG', 'QUANT',
     'TAPE STOP', 'FILT SWEEP', 'DELAY', 'REVERB', 'CRUSH', 'GATE'];
