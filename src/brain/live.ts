@@ -548,7 +548,23 @@ export function brainButton(b: 'capture' | 'delete'): void {
 
 /* ---- LEDs ---------------------------------------------------------------- */
 
-const SCENE_DIM = [85, 99, 69, 109];    // the dim track colours, one per scene mod 4
+const SCENE_DIM = [85, 99, 69, 109];    // the dim track colours (songs / order steps)
+const SCENE_CLIPS = 99;                 // dim blue: a scene that holds clips (never green)
+
+/** Does any track hold a clip in scene row `sc`? (the engine's per-track slot bitmap) */
+function sceneHasClips(sc: number): boolean {
+    const ss = seqState.session;
+    for (let t = 0; t < ss.length; t++) if (ss[t] && (ss[t].exist >>> sc) & 1) return true;
+    return false;
+}
+
+/** The blink of the scene that sounds: on for the first half of each beat when the
+ *  clock runs (96 PPQN, so 24 ticks a beat), else ~2 Hz off the wall clock. The pad
+ *  cache only sends a colour when it CHANGES, so this costs two LED writes per beat. */
+function beatOn(): boolean {
+    if (seqState.playing) return seqState.engineTick % 24 < 12;
+    return Math.floor(Date.now() / 250) % 2 === 0;
+}
 
 /** Colour of pad `i` (0-31) on the Live screen. */
 export function brainPadColor(i: number): number {
@@ -567,10 +583,14 @@ export function brainPadColor(i: number): number {
         const sc = scenePage * SCENE_PAGE + i - SCENE_PAD0;
         if (sc >= SCENES) return C_BLACK;
         if (ed.mode === 'cues' && ed.scene === sc) return C_REC_RED;
-        if (r.scene === sc && st.phase === 'song') return C_GREEN;
-        const song = brain.songs[ed.mode === 'live' ? liveSong() : ed.song];
-        if (song && song.cues[sc].length > 0) return C_WHITE;
-        return song && song.order.includes(sc) ? SCENE_DIM[(sc + scenePage) % 4] : C_BLACK;
+        /* Never green on this row (the songs' and the step row's green mean
+         * "playing" elsewhere). Sounding scene: white, blinking on the beat.
+         * Entering at the next bar: steady dim white. Otherwise dim blue when
+         * the scene holds a clip on any track, dark when it is empty. */
+        const has = sceneHasClips(sc);
+        if (r.scene === sc && (st.phase === 'song' || st.phase === 'intro')) return beatOn() ? C_WHITE : has ? SCENE_CLIPS : C_BLACK;
+        if (st.queued && st.queued.kind === 'step' && st.queued.scene === sc) return C_LIGHTGREY;
+        return has ? SCENE_CLIPS : C_BLACK;
     }
     if (i >= SONG_PAD0 && i < SONG_PAD0 + SONG_PAGE && songPage * SONG_PAGE + i - SONG_PAD0 < brain.songs.length) {
         const s = songPage * SONG_PAGE + i - SONG_PAD0;
