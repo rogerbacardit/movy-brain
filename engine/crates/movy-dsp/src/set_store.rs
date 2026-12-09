@@ -154,10 +154,28 @@ impl SetStore {
         Some(raw)
     }
 
-    /// The chains an OPEN restores: the base when the Set has one, else the
-    /// live `chains.json` (a Set that predates the base).
+    /// The chains an OPEN restores: the base for everything a user plays with
+    /// (the tracks' modules, their states, mixers and LFOs, and the sends),
+    /// else the live `chains.json` (a Set that predates the base).
+    ///
+    /// The MASTER chain is never taken from the base: the KO FX that lives
+    /// there keeps the per-Set saving it already had, so its records still come
+    /// from the live file.
     pub fn read_open_chains(&self, uuid: &str) -> Option<String> {
-        self.read_base(uuid).or_else(|| self.read_chains(uuid))
+        let Some(base) = self.read_base(uuid) else { return self.read_chains(uuid) };
+        let live = self.read_chains(uuid);
+        let mi = crate::chain_slots::master_index().to_string();
+        /* A base in an older record width has no master records to separate. */
+        let Some(b) = crate::chain_state::parse_items(&base) else { return Some(base) };
+        let l = live.as_deref().and_then(crate::chain_state::parse_items);
+        let mut items: Vec<String> = Vec::new();
+        for c in b.chunks(crate::chain_state::FIELDS) {
+            if c[0] != mi { items.extend_from_slice(c); }
+        }
+        for c in l.iter().flat_map(|v| v.chunks(crate::chain_state::FIELDS)) {
+            if c[0] == mi { items.extend_from_slice(c); }
+        }
+        Some(crate::chain_state::pack(&items))
     }
 
     /// First open: a Set with chains but no base gets one from them, so a base
@@ -407,6 +425,27 @@ mod tests {
         /* The gesture replaces it. */
         assert!(s.save_base("u1"));
         assert_eq!(s.read_open_chains("u1").as_deref(), Some(other.as_str()));
+    }
+
+    /* The master chain (where the KO FX lives) keeps its own saving: an open
+     * takes its records from the LIVE file, never from the base. */
+    #[test]
+    fn the_master_chain_is_never_taken_from_the_base() {
+        let s = tmp("basemaster");
+        let mi = crate::chain_slots::master_index().to_string();
+        let rec = |slot: &str, m: &str, st: &str| -> Vec<String> {
+            vec![slot.into(), "fx1".into(), m.into(), st.into(), "".into(), "".into()]
+        };
+        let pk = |v: Vec<Vec<String>>| crate::chain_state::pack(&v.concat());
+        let base = pk(vec![rec("0", "synth-a", "BASEST"), rec(&mi, "kofx", "OLDKO")]);
+        let live = pk(vec![rec("0", "synth-b", "LIVEST"), rec(&mi, "kofx", "NEWKO")]);
+        s.write("u1", GOOD, 1, &base).unwrap();
+        assert!(s.ensure_base("u1"));
+        s.write("u1", GOOD, 2, &live).unwrap();
+        let got = crate::chain_state::parse_items(&s.read_open_chains("u1").unwrap()).unwrap();
+        let by = |slot: &str| got.chunks(6).find(|c| c[0] == slot).map(|c| (c[2].clone(), c[3].clone()));
+        assert_eq!(by("0"), Some(("synth-a".into(), "BASEST".into())), "tracks come from the base");
+        assert_eq!(by(&mi), Some(("kofx".into(), "NEWKO".into())), "the master stays live");
     }
 
     #[test]

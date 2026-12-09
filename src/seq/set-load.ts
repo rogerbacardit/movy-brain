@@ -7,7 +7,7 @@
 import { requestLabelSync } from './engine.js';
 import { barOpenFor, barSceneFor, setsDir } from './set-source.js';
 import { paramGet, paramSet } from '../host/param.js';
-import { readChainsFile, readUiBlob } from './persist-store.js';
+import { readChainsBase, readChainsFile, readUiBlob } from './persist-store.js';
 import { parseChainsFile } from '../track/chains-file.js';
 import { restoreChains } from '../track/chain-persist.js';
 import { mlog } from '../log.js';
@@ -51,8 +51,14 @@ export function openSet(id: string): void {
  * instruments in place to be saved under this one. Its bytes are not lost: the
  * engine's open captured them in the version it took before reading. */
 function restoreSetChains(id: string): void {
-    const raw = readChainsFile(id);
-    const saved = parseChainsFile(raw);
+    /* "Defaults when the Set opens": the BASE snapshot wins over the live file the
+     * autosave keeps rewriting. An unreadable base is not a base — the live file
+     * is used, as it is for a Set that predates the base. */
+    const baseRaw = readChainsBase(id);
+    const base = baseRaw === null ? null : parseChainsFile(baseRaw);
+    if (baseRaw !== null && !base) mlog('chains: ' + id + ' has a chains.base.json that will not parse — using chains.json');
+    const raw = base ? baseRaw : readChainsFile(id);
+    const saved = base ?? parseChainsFile(raw);
     if (raw !== null && !saved) mlog('chains: ' + id + ' has a chains.json that will not parse — opening with none (kept in BACKUPS)');
     const n = restoreChains(saved ? saved.chains : null, saved ? saved.sends : null);
     if (n > 0) mlog('chains: restoring ' + n + ' movy chain component(s)');

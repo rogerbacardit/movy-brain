@@ -14,6 +14,7 @@ import { showUndoToast } from '../undo/toast.js';
 import { moduleUndo } from '../keyboard/module-input.js';
 import { CC_MUTE, CC_NOTE_SESSION } from './constants.js';
 import { captureButton, captureClear } from './capture.js';
+import { saveChainsBase } from './chains-base.js';
 import { closeParamPage, paramPageActive } from './param-page.js';
 import { deleteActive, deleteButton } from './edit-ops.js';
 import { copyButton as dupCopyButton } from './duplicate.js';
@@ -65,6 +66,15 @@ let sessionPrev = false;
 
 /** Handle a 0xB0 button. Returns false when the CC is not one of ours. */
 export function seqHandleButtonCc(d1: number, d2: number, shiftHeld: boolean): boolean {
+    /* Shift+Capture: the chains as they are now become the Set's base — what
+     * opening the Set restores. Capture alone keeps its jobs (rename a song on
+     * Live, a version on the Sets page, keep the played notes elsewhere); the
+     * Sets page is left alone because Capture there names a Set under the
+     * cursor, not the one open. Press only. */
+    if (d1 === CC_CAPTURE && shiftHeld && !setsPageActive()) {
+        if (d2 > 0) saveChainsBase();
+        return true;
+    }
     /* On the SETS page the three edit buttons act on the Set under the cursor
      * and nothing else — a Delete that also cleared a clip behind the list
      * would be the worst kind of surprise. Presses only: a release falls

@@ -100,6 +100,7 @@ import { undoTick } from '../undo/group.js';
 import { moduleRestoreTick } from '../undo/module-apply.js';
 import { recPassTick } from '../undo/rec-pass.js';
 import { flushOrphanedSnaps, onEngineNoop, undoWatchContext } from '../undo/apply.js';
+import { chainsBaseTick } from '../seq/chains-base.js';
 import { undoToast, undoToastActive, undoToastTick } from '../undo/toast.js';
 import { takeNoopSnapId } from '../seq/engine.js';
 import { stepPageState, stepPageAvailable } from '../seq/step-page.js';
@@ -521,6 +522,7 @@ function tickBody(): void {
     }
     sessionTick();
     brainTick();
+    chainsBaseTick();
     /* A phase change is a view change, and the render below is gated on
      * something being dirty — neither entering the splash nor leaving it makes
      * a model dirty on its own. Without this the previous Set's chain page
