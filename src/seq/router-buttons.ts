@@ -66,13 +66,16 @@ let sessionPrev = false;
 
 /** Handle a 0xB0 button. Returns false when the CC is not one of ours. */
 export function seqHandleButtonCc(d1: number, d2: number, shiftHeld: boolean): boolean {
-    /* Shift+Capture: the chains as they are now become the Set's base — what
-     * opening the Set restores. Capture alone keeps its jobs (rename a song on
-     * Live, a version on the Sets page, keep the played notes elsewhere); the
-     * Sets page is left alone because Capture there names a Set under the
-     * cursor, not the one open. Press only. */
-    if (d1 === CC_CAPTURE && shiftHeld && !setsPageActive()) {
-        if (d2 > 0) saveChainsBase();
+    /* Mute + Capture: the chains as they are now become the Set's base — what
+     * opening the Set restores. NOT Shift + Capture, the obvious pair: Schwung's
+     * shim claims that combo for its skip-back recorder and never forwards it
+     * (MANUAL.md, "Not Shift + Capture"). Mute is a pure held modifier here, and
+     * marking the gesture stops its release from also muting the active track.
+     * Capture alone keeps its jobs (rename on Live, a version on the Sets page,
+     * keep the played notes elsewhere); the Sets page is left alone because
+     * Capture there names a Set under the cursor, not the open one. Press only. */
+    if (d1 === CC_CAPTURE && appState.muteHeld && !setsPageActive()) {
+        if (d2 > 0) { muteMarkGestured(); saveChainsBase(); }
         return true;
     }
     /* On the SETS page the three edit buttons act on the Set under the cursor

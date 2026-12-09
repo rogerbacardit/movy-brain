@@ -226,6 +226,9 @@ export async function run() {
                 eq('column 7 is the same on every scene / song page', same, true);
                 eq('arrows stop at the last page (index 4)', (L.brainArrow(1, false), L.brainArrow(1, true), vm().scenePage + ',' + vm().songPage), '4,4');
                 /* last page = scenes / songs 28-31 only */
+                /* a scene is lit when a track holds a clip in it: clips in 28-31 only */
+                const { seqState: SS } = await import('../../dist/esm/seq/state.js');
+                SS.session[0].exist = (0xF << 28) | 0;
                 const lastSc = [16, 17, 18, 19, 20, 21, 22].map((i) => L.brainPadColor(i) !== BLACK ? 1 : 0).join('');
                 eq('last scene page: 4 scenes lit (28-31), 3 empty', lastSc, '1111000');
                 const lastSong = [24, 25, 26, 27, 28, 29, 30].map((i) => L.brainPadColor(i) !== BLACK ? 1 : 0).join('');

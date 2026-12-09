@@ -4,7 +4,7 @@
  * mute) from `chains.base.json` — the same chain document as `chains.json`, kept
  * beside it — instead of from the live `chains.json` that the autosave rewrites
  * with whatever was last played. The base is created by the engine on a Set's
- * first open and replaced ONLY by this gesture (Shift+Capture).
+ * first open and replaced ONLY by this gesture (Mute + Capture).
  *
  * The engine does the work: it saves the chains in hand, then copies
  * chains.json to chains.base.json by write-temp + rename (set_saver.rs `base`).
@@ -34,7 +34,7 @@ function counts(): { ok: number; fail: number } | null {
     return { ok: ok ? Number(ok[1]) : 0, fail: fail ? Number(fail[1]) : 0 };
 }
 
-/** Shift+Capture: make the chains as they are now the Set's base. */
+/** Mute + Capture: make the chains as they are now the Set's base. */
 export function saveChainsBase(): void {
     if (waiting > 0) return;   // one in flight
     const c = counts();

@@ -381,6 +381,8 @@ await esbuild.build({
          * the same reason as its sibling, clip-params-contract.ts. */
         resolve(root, 'src/seq/set-params-contract.ts'),
         resolve(root, 'src/seq/capture.ts'),
+        /* Mute + Capture, the Set base gesture: an entry so the logic suite can drive it. */
+        resolve(root, 'src/seq/chains-base.ts'),
         resolve(root, 'src/seq/capture-vm.ts'),
         resolve(root, 'src/seq/clip-scale.ts'),
         resolve(root, 'src/seq/clip-page.ts'),

@@ -27,7 +27,7 @@ export function uuidToChainsPath(uuid: string): string {
     return setsDir() + '/' + (uuid || '_default') + '/chains.json';
 }
 /* The Set's base snapshot (chains.base.json): same document, written only by the
- * engine on a first open and on Shift+Capture. A load restores from it in
+ * engine on a first open and on Mute + Capture. A load restores from it in
  * preference to chains.json. */
 export function uuidToChainsBasePath(uuid: string): string {
     return setsDir() + '/' + (uuid || '_default') + '/chains.base.json';

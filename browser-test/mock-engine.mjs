@@ -6,7 +6,7 @@
 
 import { ENGINE_VERSION } from '../dist/esm/seq/constants.js';
 import { parseState } from '../dist/esm/seq/persist-blob.js';
-import { uuidToStatePath } from '../dist/esm/seq/set-context.js';
+import { uuidToChainsBasePath, uuidToChainsPath, uuidToStatePath } from '../dist/esm/seq/set-context.js';
 
 export function installMockEngine() {
     const engine = {
@@ -61,7 +61,7 @@ export function installMockEngine() {
          * the reported uuid only when the command actually arrives, so a test
          * that drops the write sees the status stay behind — which is the whole
          * safety argument for commands-instead-of-payloads. */
-        setState: { uuid: '', phase: 'opening', gen: 0, dirty: 0 },
+        setState: { uuid: '', phase: 'opening', gen: 0, dirty: 0, bases: 0, basefails: 0 },
         setCmds: [],
         /* The version menu, the restored ui half and the sweep's verdict. All
          * three are strings the real engine's saver thread has already
@@ -91,7 +91,7 @@ export function installMockEngine() {
             this.submitted = 0;
             this.holdServed = null;
             this.snapSeq = 0;
-            this.setState = { uuid: '', phase: 'opening', gen: 0, dirty: 0 };
+            this.setState = { uuid: '', phase: 'opening', gen: 0, dirty: 0, bases: 0, basefails: 0 };
             this.setCmds = [];
             this.versions = '';
             this.vui = 'none';
@@ -129,6 +129,13 @@ export function installMockEngine() {
             if (verb === 'open' && a) {
                 engine.setState.uuid = a;
                 engine.setState.phase = 'ready';
+                /* A Set's first open gives it a base (set_store.rs ensure_base). */
+                if (globalThis.host_read_file && globalThis.host_write_file) {
+                    const live = globalThis.host_read_file(uuidToChainsPath(a));
+                    if (live != null && globalThis.host_read_file(uuidToChainsBasePath(a)) == null) {
+                        globalThis.host_write_file(uuidToChainsBasePath(a), live);
+                    }
+                }
                 /* The saver's verdict on the files, as `sbad` (set_saver.rs
                  * do_open): files that exist but do not parse are named, never
                  * read as an empty Set. */
@@ -141,6 +148,12 @@ export function installMockEngine() {
                 engine.setState.uuid = a;
                 engine.setState.phase = 'ready';
                 engine.setState.gen = 0;
+            } else if (verb === 'base') {
+                /* The user's gesture: live chains.json becomes the base. */
+                const cur = engine.setState.uuid;
+                const live = cur && globalThis.host_read_file ? globalThis.host_read_file(uuidToChainsPath(cur)) : null;
+                if (live != null && globalThis.host_write_file(uuidToChainsBasePath(cur), live)) engine.setState.bases++;
+                else engine.setState.basefails++;
             } else if (verb === 'flush') {
                 engine.setState.dirty = 0;
             }
@@ -282,7 +295,8 @@ function installGlobals(engine) {
         }
         if (key === 'set') {
             const st = engine.setState;
-            return `uuid=${st.uuid} phase=${st.phase} gen=${st.gen} dirty=${st.dirty}`;
+            return `uuid=${st.uuid} phase=${st.phase} gen=${st.gen} dirty=${st.dirty}`
+                + (st.bases ? ` base=${st.bases}` : '') + (st.basefails ? ` basefail=${st.basefails}` : '');
         }
         if (key === 'versions') return engine.versions;
         if (key === 'lib') {
