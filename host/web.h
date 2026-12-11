@@ -33,6 +33,8 @@ int web_start_at(const char *addr, int port, const char *lib_root);
 /* The PIN for this run ("" while the server is not running). Fixed at start. */
 const char *web_pin(void);
 int web_running(void);
+/* Port the server listens on (0 while it is not running). */
+int web_port(void);
 
 /* Mailbox. UI side: pop one pending op (NUL-terminated, returns its length, 0
  * when none) and publish a snapshot (<= WEB_SNAP_MAX-1 chars; returns 0, or -1

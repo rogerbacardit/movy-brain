@@ -19,6 +19,7 @@ rmSync(resolve(root, 'dist/esm'), { recursive: true, force: true });
 await esbuild.build({
     entryPoints: [
         resolve(root, 'src/model/index.ts'),
+        resolve(root, 'src/brain/web-line.ts'),
         /* Entry point so the browser tests can call the adapter directly;
          * without this esbuild folds it into a chunk and there is no
          * dist/esm/renderer/schwung-lib.js to import. */

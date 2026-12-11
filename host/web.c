@@ -291,6 +291,7 @@ static void gen_pin(void) {
 
 const char *web_pin(void) { return g_started ? g_pin : ""; }
 int web_running(void) { return g_started; }
+int web_port(void) { return g_started ? g_port : 0; }
 
 static void cl_close(client_t *c) {
     if (c->fd >= 0) close(c->fd);

@@ -26,9 +26,18 @@ static JSValue js_web_publish(JSContext *ctx, JSValueConst this_val, int argc, J
     return rc == 0 ? JS_TRUE : JS_FALSE;
 }
 
+/* web_info() -> "<port>|<pin>" while the web manager runs, else null (the Move screen shows it). */
+static JSValue js_web_info(JSContext *ctx, JSValueConst this_val, int argc, JSValueConst *argv) {
+    if (!web_running()) return JS_NULL;
+    char buf[32];
+    snprintf(buf, sizeof buf, "%d|%s", web_port(), web_pin());
+    return JS_NewString(ctx, buf);
+}
+
 void globals_register_web(JSContext *ctx, JSValue g) {
     MH_FN(g, "web_pop_op", js_web_pop_op, 0);
     MH_FN(g, "web_publish", js_web_publish, 2);
+    MH_FN(g, "web_info", js_web_info, 0);
 }
 
 void ui_web_service(JSContext *ctx) {

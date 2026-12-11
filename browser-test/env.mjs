@@ -231,6 +231,7 @@ export function installEnv() {
     globalThis.shadow_load_ui_module = () => false;
     globalThis.web_pop_op         = () => null;
     globalThis.web_publish        = () => true;
+    globalThis.web_info           = () => null;
     globalThis.host_power_off     = () => {};
     globalThis.host_exit_module   = () => {};
     globalThis.setLED             = () => {};

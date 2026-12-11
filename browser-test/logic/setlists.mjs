@@ -171,4 +171,11 @@ export async function run() {
     SRC.wantSetAtBar('abc');
     eq('a bar open is flagged for that Set only', [SRC.barOpenFor('abc'), SRC.barOpenFor('zzz'), SRC.wantedSet()].join(), 'true,false,abc');
     eq('brainLoad takes the flag once', [SRC.takeBarOpen(), SRC.takeBarOpen()].join(), 'true,false');
+
+    /* ---- the web manager's PIN on the SETLISTS screen ---- */
+    {
+        const WL = await import('../../dist/esm/brain/web-line.js');
+        eq('web off: no line', WL.webLine(null), '');
+        eq('web on: PIN and port', WL.webLine('7750|4711'), 'PIN 4711  WEB :7750');
+    }
 }

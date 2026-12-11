@@ -54,6 +54,8 @@ export interface Platform {
     webPopOp(): string | null;
     /** Hand the host the snapshot for the browser; false = too big. */
     webPublish(json: string, rev: number): boolean;
+    /** "<port>|<pin>" while the web manager runs, else null. */
+    webInfo(): string | null;
 
     /** Host calls the perf probe times, as [global name, label, key arg]
      *  (-1 = the call takes no key). */

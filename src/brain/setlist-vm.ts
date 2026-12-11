@@ -8,6 +8,8 @@ import { plCur } from './setlist-play.js';
 import { infoOf, infoText, nameOf } from './setlist-info.js';
 import { list, pl, sl, store } from './setlist-state.js';
 import { pickRows } from './setlist-live.js';
+import { platform } from '../platform/index.js';
+import { webLine } from './web-line.js';
 
 export function slListVM(live: BrainSet): ListVM | null {
     const cur = currentSetUuid();
@@ -18,7 +20,7 @@ export function slListVM(live: BrainSet): ListVM | null {
         rows.push('[THIS SET]', '[DEVICES]');
         const del = sl.confirm ? store.lists[sl.cur] : undefined;
         return { title: 'SETLISTS', right: store.lists.length + '/' + MAX_SETLISTS, rows, rowsRight: right, sel: sl.cur,
-            detail: '', footer: [], confirm: del ? 'DELETE ' + del.name + '?' : '' };
+            detail: webLine(platform.webInfo()), footer: [], confirm: del ? 'DELETE ' + del.name + '?' : '' };
     }
     const l = list();
     if (!l) return null;
