@@ -29,7 +29,7 @@ const OPS: { [name: string]: Fn } = {
     stepBars: P.stepBars, stepAdd: P.stepAdd, stepDel: P.stepDel, stepMove: P.stepMove,
     stepScene: P.stepScene, stepEnd: P.stepEnd, stepMute: P.stepMute, stepIntro: P.stepIntro,
     lsAdd: L.lsAdd, lsDel: L.lsDel, lsRename: L.lsRename, lsClone: L.lsClone, lsSongAdd: L.lsSongAdd, lsSongMove: L.lsSongMove,
-    lsSongOver: L.lsSongOver, lsSongReset: L.lsSongReset, lsSongArchive: L.lsSongArchive,
+    lsSongOver: L.lsSongOver, lsSongReset: L.lsSongReset, lsSongDefault: L.lsSongDefault, lsSongArchive: L.lsSongArchive,
     lsSongRestore: L.lsSongRestore, lsSongDeleteForever: L.lsSongDeleteForever,
     setlistOrder: L.setlistOrder, setlistSongSet: L.setlistSongSet, setlistSongDel: L.setlistSongDel,
 };

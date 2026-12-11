@@ -68,7 +68,8 @@ Set level (Set addressing only): `setSceneName {set,scene:0-7,name}` (uppercased
 Livesets: `lsAdd {name?}`, `lsDel {list}`, `lsRename {list,name}` (1-12 chars, uppercased),
 `lsClone {list}` (deep copy incl. `over`), `lsSongAdd {list,set,name?,at?}`, `lsSongMove {list,song,dir|to}`,
 `lsSongOver {list,song,field,value|null}` (field = bpm|key|end|steps; `null` unsets; `steps` value as in Storage),
-`lsSongReset {list,song}` (drop all overrides), `lsSongArchive {list,song}` (moves to ARCHIVED with `from`),
+`lsSongReset {list,song}` (drop all overrides),
+`lsSongDefault {list,song}` (SAVE AS SET DEFAULT: the effective song replaces the Set's first Brain song, the entry's `over` is dropped; other livesets without overrides pick it up), `lsSongArchive {list,song}` (moves to ARCHIVED with `from`),
 `lsSongRestore {song,to?}` (index in ARCHIVED -> liveset `to`, default = the one named `from`),
 `lsSongDeleteForever {song}` (ARCHIVED only).
 ARCHIVED (`id:'archived'`): cannot be added/deleted/renamed/cloned/reordered/overridden; unlimited songs (cap 512).

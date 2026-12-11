@@ -1332,8 +1332,10 @@ function renderSong(){
   var cp=el('span','cpill');
   if(c.ls){cp.className='cpill ls'+(no?' cu':'');cp.textContent='IN LIVESET · '+c.list.name+' · SONG '+(c.pos+1)+' · '+(no?'CUSTOMIZED':'USING SET DEFAULT')}
   else cp.textContent='SET DEFAULT · '+(setName(id)||'').toUpperCase();
-  var sv=el('button','lnk ghost dis',null);sv.appendChild(document.createTextNode('SAVE'));sv.appendChild(el('span','lg',' AS SET DEFAULT'));
-  sv.title='Save as Set default: not available yet';sv.setAttribute('aria-disabled','true');
+  var sv=el('button','lnk ghost',null);sv.appendChild(document.createTextNode('SAVE'));sv.appendChild(el('span','lg',' AS SET DEFAULT'));
+  sv.classList.remove('dis');sv.title='SAVE AS SET DEFAULT · the Set default becomes this liveset\u2019s config';
+  sv.onclick=function(){
+    ask('SAVE AS SET DEFAULT?',[el('b',null,(setName(id)||'').toUpperCase()),document.createTextNode(' takes the config of '),el('b',null,c.list.name),document.createTextNode(' as its default. Other livesets without their own overrides will use it too.')],'SAVE',function(){return sop('lsSongDefault',{list:c.list.id,song:c.pos})})};
   sv.style.display=c.ls&&no?'':'none';
   fill($('ctxbar'),[cp,el('span','stp2'),sv]);
   /* cards */

@@ -84,6 +84,11 @@ export async function run() {
     eq('the other liveset entry has no over', 'over' in W.snapshot(o).setlists[0].songs[1], false);
     o = ap(o, { op: 'lsSongOver', list: 'sl1', song: 0, field: 'steps', value: null });
     eq('unset steps keeps bpm', j(Object.keys(o.setlists.lists[0].songs[0].over)), '["bpm","key"]');
+    const od = ap(o, { op: 'lsSongDefault', list: 'sl1', song: 0 });
+    eq('SAVE AS SET DEFAULT: the Set takes the effective config, the entry drops over',
+        [od.brains.u1.songs[0].bpm, od.brains.u1.songs[0].key, 'over' in od.setlists.lists[0].songs[0]].join(), '140,Am,false');
+    eq('...and the liveset still plays the same', W.snapshot(od).setlists[0].songs[0].over, undefined);
+    bad('SAVE AS SET DEFAULT on a missing song', { op: 'lsSongDefault', list: 'sl1', song: 9 });
     o = ap(o, { op: 'lsSongReset', list: 'sl1', song: 0 });
     eq('reset drops over', 'over' in o.setlists.lists[0].songs[0], false);
     eq('editing steps back to the base drops over', 'over' in ap(ap(s0, { op: 'stepBars', list: 'sl1', pos: 0, step: 0, bars: 8 }), { op: 'stepBars', list: 'sl1', pos: 0, step: 0, bars: 0 }).setlists.lists[0].songs[0], false);

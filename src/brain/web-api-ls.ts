@@ -6,7 +6,7 @@ import {
     slMove, slRemove, slRemoveSong, slSongCopy,
 } from './setlists.js';
 import { KEYS } from './model.js';
-import { OVER_FIELDS, type SongOver, bpmOk, overStepsCheck } from './over.js';
+import { OVER_FIELDS, type SongOver, bpmOk, effSong, overStepsCheck } from './over.js';
 import { type WebState, isInt, normList, validSetId } from './web-api-util.js';
 
 function nameOf(v: unknown): string | null {
@@ -102,6 +102,18 @@ export function lsSongOver(st: WebState, op: any): string | null {
 export function lsSongReset(st: WebState, op: any): string | null {
     const f = entryOf(st, op);
     if (typeof f === 'string') return f;
+    delete f.e.over;
+    return null;
+}
+
+/** The liveset entry's effective song becomes the Set's default (its first Brain song); the entry's overrides are dropped. */
+export function lsSongDefault(st: WebState, op: any): string | null {
+    const f = entryOf(st, op);
+    if (typeof f === 'string') return f;
+    const b = st.brains[f.e.uuid];
+    if (!b || b.songs.length === 0) return 'set has no song';
+    if (!f.e.over) return null;
+    b.songs[0] = effSong(b.songs[0], f.e.over);
     delete f.e.over;
     return null;
 }
