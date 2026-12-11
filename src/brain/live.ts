@@ -32,6 +32,7 @@ import { appState, VIEW_BRAIN } from '../app/state.js';
 import { platform } from '../platform/index.js';
 import { seqCmd } from '../seq/engine.js';
 import { seqToast } from '../seq/render.js';
+import { type SongOver, effSong } from './over.js';
 import { isMuted, toggleMute } from '../mixer/track-mutes.js';
 import { textEntry } from '../renderer/text-entry-lib.js';
 import { seqState } from '../seq/state.js';
@@ -58,7 +59,7 @@ import { macroTurn } from './macro-knobs.js';
 import { devAdd, devCells, devJog, devKnob, devRemove, devText } from './devedit.js';
 import { PANIC_PADS, panicDue, panicMsgs } from './panic.js';
 import {
-    slBackIn, slButtonIn, slClickIn, slDevBack, slEdit, slFlush, slJogIn, slLeaveDevices, slLevel, slLoad, slLoaded,
+    slBackIn, slButtonIn, slClickIn, slDevBack, slEdit, slFlush, slJogIn, slLeaveDevices, slLevel, slLoad, slLoaded, slOverNow,
     slMoveIn, slOpenTop, slReset, slReturns, slSongBack, slSongOpened, slTakeEdit,
 } from './setlist-live.js';
 import { slArmedName, slEntryScene, slHandoff, slPadColor, slPadPress, slPadsOn, slPage, slSync, slTargetName, slTick } from './setlist-pads.js';
@@ -127,6 +128,7 @@ export function brainToJson(): BrainSet { return brainSerialize(brain); }
 /** A Set was opened (or reset): adopt its songs. A running Brain starts over. */
 export function brainLoad(o: unknown): void {
     brain = o === undefined ? emptyBrain() : brainParse(o);
+    showCache = null;
     st.armed = -1;
     cueCancel(cueQ); cueRamp = null;
     Object.assign(ed, edNew());
@@ -145,6 +147,19 @@ function openSongEditor(): void {
 
 export function brainData(): BrainSet { return brain; }
 
+/* What the SCHEDULER plays: the open Set's Brain with the current liveset entry's
+ * overrides applied to its first song (over.ts). `brain` stays the Set's own
+ * default — it is what knobs edit and what ui-state.json saves. */
+let showCache: { src: BrainSet; over: SongOver | undefined; out: BrainSet } | null = null;
+function show(): BrainSet {
+    const over = slOverNow();
+    if (!over || brain.songs.length === 0) return brain;
+    if (showCache && showCache.src === brain && showCache.over === over) return showCache.out;
+    const out = { ...brain, songs: [effSong(brain.songs[0], over), ...brain.songs.slice(1)] };
+    showCache = { src: brain, over, out };
+    return out;
+}
+
 /* ---- the web manager's doors (brain/web-service.ts) ----------------------- */
 
 /** The web edited the open Set's songs: adopt them like a knob edit (changed()), with
@@ -154,7 +169,7 @@ export function brainWebApply(next: BrainSet): void {
     brain.songs = next.songs;
     brain.sceneNames = next.sceneNames;
     brain.color = next.color;
-    changed();
+    changed();   // (also drops showCache)
 }
 
 /** The knob editor has song `song` open (-1 = the song list). The web must not edit under it. */
@@ -249,7 +264,7 @@ function cueSink(o: CueOut): void {
  *  (the caller must not also send `play`). */
 export function brainPlay(): boolean {
     if (!enabled || seqState.playing || brain.songs.length === 0) return false;
-    const actions = schedPlay(st, brain);
+    const actions = schedPlay(st, show());
     run(actions, Date.now());
     const first = actions.find((a) => a.kind === 'launch');
     const hasClip = first && first.kind === 'launch'
@@ -294,13 +309,13 @@ export function brainTick(): void {
         /* A setlist hand-over has swapped in: step 1 of its song sounds from this very bar
          * (the engine launched it with the swap), so the bars count from here. */
         lastBar = bar;
-        run(schedEnter(st, brain, bar, slEntryScene()), Date.now());
+        run(schedEnter(st, show(), bar, slEntryScene()), Date.now());
         appState.dirty = true;
     }
     if (bar !== lastBar) {
         lastBar = bar;
         slSync(st);
-        run(schedBar(st, brain, bar, seqState.bpmX100), nextBarAt());
+        run(schedBar(st, show(), bar, seqState.bpmX100), nextBarAt());
         appState.dirty = true;
     }
     if (cueRamp) {
@@ -329,15 +344,16 @@ const SONG_PAD0 = 24;    // pads 24-31: songs 1-8
 
 /** The song Live is showing: the one playing, else the first. */
 function liveSong(): number {
-    const r = schedReadout(st, brain, Math.max(lastBar, 0));
+    const r = schedReadout(st, show(), Math.max(lastBar, 0));
     return r.songIdx >= 0 ? r.songIdx : 0;
 }
 
 /** The songs changed: save the Set, keep the cursors and the scheduler valid. */
 function changed(): void {
+    showCache = null;
     markUiStateDirty();
     edFix(ed, brain);
-    schedFix(st, brain);
+    schedFix(st, show());
     appState.dirty = true;
 }
 
@@ -347,18 +363,18 @@ export function brainPad(padNote: number, padMin: number, shift = false): void {
     padDown.set(i, Date.now());
     if (i === PAD_HOLD) run(schedHold(st, !st.held), nextBarAt());
     else if (i === PAD_SKIP) schedSkip(st);
-    else if (i === PAD_FILL) run(schedFill(st, brain), nextBarAt());
+    else if (i === PAD_FILL) run(schedFill(st, show()), nextBarAt());
     else if (i >= SCENE_PAD0 && i < SCENE_PAD0 + SCENES) {
         if (edScene(ed, brain, i - SCENE_PAD0, shift, liveSong())) changed();
     } else if ((i === 4 || i === 5) && slPadsOn()) slPage(i === 4 ? -1 : 1);
     else if (i >= SONG_PAD0 && i < SONG_PAD0 + 8 && slPadsOn()) {
         /* The intro loops forever: a song picked there enters on the next bar. */
         const now = (shift || st.phase === 'intro') && seqState.playing;
-        if (slPadPress(i - SONG_PAD0, now, st)) run(schedPick(st, brain, 0, now), nextBarAt());
+        if (slPadPress(i - SONG_PAD0, now, st)) run(schedPick(st, show(), 0, now), nextBarAt());
     } else if (i >= SONG_PAD0 && i - SONG_PAD0 < brain.songs.length) {
         const s = i - SONG_PAD0;
         if (ed.mode === 'songs') ed.list = s;
-        run(schedPick(st, brain, s, (shift || st.phase === 'intro') && seqState.playing), nextBarAt());
+        run(schedPick(st, show(), s, (shift || st.phase === 'intro') && seqState.playing), nextBarAt());
     }
     appState.dirty = true;
 }
@@ -515,7 +531,7 @@ export function brainPadColor(i: number): number {
     if (i === PAD_SKIP) return st.skip || st.queued ? C_WHITE : C_LIGHTGREY;
     if (i === PAD_FILL) return !brain.songs[liveSong()] || brain.songs[liveSong()].fill < 0 ? C_BLACK : st.fillBar >= 0 ? C_WHITE : C_LIGHTGREY;
     if (i === PANIC_PADS[0] || i === PANIC_PADS[1]) return C_REC_RED;
-    const r = schedReadout(st, brain, Math.max(lastBar, 0));
+    const r = schedReadout(st, show(), Math.max(lastBar, 0));
     const sp = slPadColor(i);
     if (sp >= 0 && slPadsOn()) return sp;
     if (i >= SCENE_PAD0 && i < SCENE_PAD0 + SCENES) {
@@ -542,7 +558,7 @@ export function brainStepLeds(): number[] | null {
     const out: number[] = new Array(16).fill(C_BLACK);
     const song = brain.songs[ed.song];
     if (ed.mode !== 'seq' || !song) return out;
-    const r = schedReadout(st, brain, Math.max(lastBar, 0));
+    const r = schedReadout(st, show(), Math.max(lastBar, 0));
     const base = Math.floor(ed.cur / 16) * 16;
     for (let n = 0; n < 16 && base + n < song.order.length; n++) {
         const i = base + n;
@@ -585,7 +601,7 @@ function listVM(): ListVM | null {
     if (ed.mode === 'live' && slLevel() !== 'off') return slListVM(brain);
     const song = brain.songs[ed.song];
     const lit = ed.held | (ed.hot >= 0 && Date.now() - ed.hotAt < 700 ? 1 << ed.hot : 0);
-    const r = schedReadout(st, brain, Math.max(lastBar, 0));
+    const r = schedReadout(st, show(), Math.max(lastBar, 0));
     if (ed.mode === 'songs') {
         const rows = brain.songs.map((s, i) => (i + 1) + ' ' + s.name
             + (r.armed === i ? ' NEXT' : r.songIdx === i && st.phase === 'song' ? ' >' : ''));
@@ -639,18 +655,18 @@ function listVM(): ListVM | null {
 
 /** Name of the song that follows the current segment (or of the first, from the intro). */
 function nextSongText(): string {
-    const r = schedReadout(st, brain, Math.max(lastBar, 0));
+    const r = schedReadout(st, show(), Math.max(lastBar, 0));
     const idx = r.phase === 'intro' ? (st.armed >= 0 ? st.armed : 0)
         : r.next.kind === 'song' || r.next.kind === 'ramp' ? r.next.song : -1;
     const s = brain.songs[idx];
-    const r2 = schedReadout(st, brain, Math.max(lastBar, 0));
+    const r2 = schedReadout(st, show(), Math.max(lastBar, 0));
     if (r2.next.kind === 'setlist' || (r2.next.kind === 'ramp' && r2.next.song < 0 && st.foreign >= 0)) return slTargetName();
     return s ? s.name : '';
 }
 
 export function buildBrainVM(): BrainVM {
     const shared = sharedChannels(devices);
-    return { ...schedReadout(st, brain, Math.max(lastBar, 0)),
+    return { ...schedReadout(st, show(), Math.max(lastBar, 0)),
         bpm: seqState.bpmX100 / 100, playing: seqState.playing, enabled, scenes: SCENES,
         list: listVM(), nextText: nextSongText(), armedName: brain.songs[st.armed]?.name ?? slArmedName(),
         warn: shared.length ? 'SHARED CH ' + shared.join(',') : '', macroText: macroShow, panic: panicAt > 0 };

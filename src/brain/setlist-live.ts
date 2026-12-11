@@ -16,7 +16,8 @@ import { textEntry } from '../renderer/text-entry-lib.js';
 import { appState } from '../app/state.js';
 import { SETLISTS_PATH, type Setlist, slParse, slRename, slSerialize } from './setlists.js';
 import { type Effect, type Level, slBack, slClick, slCopy, slDelete, slJog, slMoveItem, slOpen } from './setlist-nav.js';
-import { plReset } from './setlist-play.js';
+import { plCur, plReset } from './setlist-play.js';
+import type { SongOver } from './over.js';
 import { infoForget, infoReset } from './setlist-info.js';
 import { barNow, list, pl, sl, store, ui } from './setlist-state.js';
 
@@ -110,3 +111,10 @@ export function slLoaded(): void {
 
 /** Live was (re)entered: back to the performance screen. */
 export function slReset(): void { sl.level = 'off'; sl.confirm = false; sl.ret = false; sl.devBack = false; }
+
+/** Overrides of the liveset entry the open Set is playing as (undefined = none / not from a liveset). */
+export function slOverNow(): SongOver | undefined {
+    const l = list();
+    const i = plCur(pl, l, currentSetUuid());
+    return i >= 0 ? l!.songs[i].over : undefined;
+}
