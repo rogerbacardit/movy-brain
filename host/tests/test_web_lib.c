@@ -1,0 +1,83 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include "web_lib.h"
+
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
+
+static void put(const char *root, const char *rel, const char *txt) {
+    char p[1024];
+    snprintf(p, sizeof p, "%s/%s", root, rel);
+    for (char *s = p + strlen(root) + 1; *s; s++)
+        if (*s == '/') { *s = 0; mkdir(p, 0755); *s = '/'; }
+    FILE *f = fopen(p, "wb");
+    fputs(txt, f);
+    fclose(f);
+}
+
+int main(int argc, char **argv) {
+    const char *root = argc > 1 ? argv[1] : "web_lib_fixture";
+    mkdir(root, 0755);
+    put(root, "library.json",
+        "{\"v\":1,\"current\":\"abc1\",\"sets\":[{\"id\":\"abc1\",\"name\":\"Se\\\"t 1\",\"created\":1794090510207,\"clips\":4,\"legacy\":\"x\"},"
+        "{\"id\":\"mmwj9\",\"name\":\"B\",\"created\":5,\"clips\":0,\"parent\":\"abc1\"}]}");
+    put(root, "Sets/abc1/seq-state.json",
+        "movy1\ngen 85\nbpm 12000\nswing 50\ntk 0 1 0\ntk 1 0 1\n"
+        "cl 0 1 16 4 0:24:36:29:0;96:24:37:60:4\ncp 0 1 1 1 0 100\ncl 1 0 8 0 \n");
+    put(root, "Sets/bad1/seq-state.json", "\x01garbage\n{{{ cl 0 0\n");
+    put(root, "Sets/bad2/seq-state.json", "movy1\nbpm zz\ntk x\ncl 0 0 16 0 1:2:3\ncl 2 2 4 0 9:8:7:6:5;junk\n");
+
+    char o[4096];
+    int n = web_lib_list(root, o, sizeof o);
+    CHECK(n == (int)strlen(o));
+    CHECK(strstr(o, "\"current\":\"abc1\""));
+    CHECK(strstr(o, "\"name\":\"Se\\\"t 1\""));
+    CHECK(strstr(o, "\"created\":1794090510207,\"clips\":4,\"parent\":\"\""));
+    CHECK(strstr(o, "\"id\":\"mmwj9\"") && strstr(o, "\"parent\":\"abc1\""));
+    CHECK(!strstr(o, "legacy"));
+
+    n = web_lib_set(root, "abc1", o, sizeof o);
+    CHECK(n > 0);
+    CHECK(strstr(o, "\"bpm\":12000"));
+    CHECK(strstr(o, "{\"i\":1,\"active\":0,\"mute\":1}"));
+    CHECK(strstr(o, "{\"track\":0,\"slot\":1,\"len\":16,\"loop\":4,\"notes\":[{\"tick\":0,\"gate\":24,\"pitch\":36,\"vel\":29,\"step\":0},{\"tick\":96,"));
+    CHECK(strstr(o, "{\"track\":1,\"slot\":0,\"len\":8,\"loop\":0,\"notes\":[]}"));
+
+    const char *evil[] = { "../abc1", "abc1/../x", "..", "", "ABC", "a.b", "-x", "abc1\n",
+                           "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "/etc" };
+    for (size_t i = 0; i < sizeof evil / sizeof *evil; i++) CHECK(web_lib_set(root, evil[i], o, sizeof o) == -1);
+    CHECK(web_lib_set(root, NULL, o, sizeof o) == -1);
+
+    /* truncation: every cap below the full length fails cleanly, never overruns */
+    n = web_lib_set(root, "abc1", o, sizeof o);
+    for (int cap = 1; cap <= n; cap++) {
+        char *t = malloc((size_t)cap + 8);
+        memset(t, 'Z', (size_t)cap + 8);
+        CHECK(web_lib_set(root, "abc1", t, (size_t)cap) == -1);
+        CHECK(t[0] == '\0');
+        CHECK(t[cap] == 'Z' && t[cap + 7] == 'Z');
+        free(t);
+    }
+    CHECK(web_lib_set(root, "abc1", o, (size_t)n + 1) == n);
+    n = web_lib_list(root, o, sizeof o);
+    for (int cap = 1; cap <= n; cap++) CHECK(web_lib_list(root, o, (size_t)cap) == -1);
+
+    /* corrupt / missing */
+    n = web_lib_set(root, "bad1", o, sizeof o);
+    CHECK(n > 0 && strstr(o, "\"tracks\":[]") && strstr(o, "\"clips\":[]"));
+    n = web_lib_set(root, "bad2", o, sizeof o);
+    CHECK(n > 0 && strstr(o, "\"bpm\":0") && strstr(o, "\"tracks\":[]"));
+    CHECK(strstr(o, "{\"track\":2,\"slot\":2,\"len\":4,\"loop\":0,\"notes\":[{\"tick\":9,\"gate\":8,\"pitch\":7,\"vel\":6,\"step\":5}]}"));
+    n = web_lib_set(root, "nope", o, sizeof o);
+    CHECK(n > 0 && strstr(o, "\"clips\":[]"));
+    put(root, "library.json", "{\"sets\":[{\"id\":\"a\",\"na");
+    n = web_lib_list(root, o, sizeof o);
+    CHECK(n > 0 && strstr(o, "\"sets\":["));
+    n = web_lib_list("web_lib_no_such_dir", o, sizeof o);
+    CHECK(n > 0 && strstr(o, "\"sets\":[]"));
+
+    printf(fails ? "web_lib: %d FAILED\n" : "web_lib: all ok\n", fails);
+    return fails != 0;
+}

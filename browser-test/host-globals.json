@@ -43,7 +43,9 @@
     "setLED",
     "shadow_get_params",
     "shadow_load_ui_module",
-    "shadow_set_params"
+    "shadow_set_params",
+    "web_pop_op",
+    "web_publish"
   ],
   "shared": {
     "clear_screen": [

@@ -31,6 +31,8 @@ export const standalonePlatform: Platform = {
     loadUiModule: (p) => shadow_load_ui_module(p),
     exit: () => { host_exit_module(); },
     powerOff: () => { host_power_off(); },
+    webPopOp: () => web_pop_op() ?? null,
+    webPublish: (j, r) => web_publish(j, r),
 
     ipcCalls: [
         ['host_module_get_param', 'mget', 0],

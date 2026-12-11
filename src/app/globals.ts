@@ -27,8 +27,9 @@ import { onMidiMessageInternal } from '../midi/router.js';
 import { onMidiMessageExternal } from '../midi/external.js';
 import { onUnload } from './unload.js';
 import { openPowerModal } from './leave-modal.js';
+import { onWebTick } from '../brain/web-bind.js';
 
 /* movy-host calls onPowerButton on a power-button press (host/surface_keys.h). */
 const onPowerButton = (): void => { openPowerModal(); };
 
-Object.assign(globalThis, { init, tick, onMidiMessageInternal, onMidiMessageExternal, onUnload, onPowerButton });
+Object.assign(globalThis, { init, tick, onMidiMessageInternal, onMidiMessageExternal, onUnload, onPowerButton, onWebTick });

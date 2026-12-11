@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Movy Brain Web Manager - Desktop Mock</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:#eee;font:13px/1.3 -apple-system,system-ui,sans-serif;min-width:1280px}
+.m,button,input,select{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+body{display:flex;flex-direction:column;overflow:hidden}
+header{height:44px;flex:none;display:flex;align-items:center;gap:22px;padding:0 18px;border-bottom:1px solid #222;font:600 11px ui-monospace,Menlo,monospace;letter-spacing:.14em;color:#ddd}
+header .sp{flex:1}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#fff;margin-right:6px;box-shadow:0 0 6px #fff}
+.mut{color:#999;font-weight:500;letter-spacing:.06em}
+.pill{border:1px solid #333;border-radius:6px;padding:5px 9px}
+.pill.on{background:#eee;color:#000;border-color:#eee}
+main{flex:1;display:grid;grid-template-columns:340px 380px 1fr;min-height:0}
+.col{border-right:1px solid #222;display:flex;flex-direction:column;min-height:0;padding:14px 16px;overflow:auto}
+.col:last-child{border-right:0}
+h1{font:700 20px ui-monospace,Menlo,monospace;letter-spacing:.04em;margin:0 0 2px}
+.sub{color:#777;font:500 11px ui-monospace,Menlo,monospace;letter-spacing:.08em;margin-bottom:12px}
+.sec{font:600 10px ui-monospace,Menlo,monospace;letter-spacing:.14em;color:#777;margin:16px 2px 6px}
+.card{background:#111113;border:1px solid #222;border-radius:10px;overflow:hidden}
+input.s{width:100%;background:#111113;border:1px solid #2a2a2e;border-radius:7px;color:#eee;padding:8px 10px;font-size:12px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid #1e1e21;cursor:pointer}
+.row:first-child{border-top:0}
+.row:hover{background:#18181b}
+.row .nm{flex:1;min-width:0}
+.row b{display:block;font-size:13px;font-weight:600}
+.row small{color:#777;font:500 10px ui-monospace,Menlo,monospace}
+.row.sel{background:#eee;color:#000}.row.sel small{color:#333}
+.row.dup{padding-left:34px;background:#0a0a0c}.row.dup b{font-weight:500;color:#bbb}
+.row.dup.sel b{color:#000}
+.row .tw{color:#666;width:10px;font-size:10px}
+.grip{color:#555;font-size:15px;width:12px;text-align:center;cursor:grab}
+.cnt{font:600 11px ui-monospace,Menlo,monospace;color:#bbb}
+.row.sel .cnt{color:#000}
+/* clip grid */
+.grid{display:grid;gap:3px;padding:10px;background:#111113;border:1px solid #222;border-radius:10px}
+.grid .sn{font:600 9px ui-monospace,Menlo,monospace;color:#666;display:flex;align-items:center;justify-content:center}
+.grid .c{height:18px;border-radius:3px;background:#1b1b1e}
+.fld{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.f{background:#111113;border:1px solid #222;border-radius:8px;padding:8px 10px}
+.f label{display:block;font:600 9px ui-monospace,Menlo,monospace;letter-spacing:.12em;color:#777;margin-bottom:5px}
+.f .v{font:600 14px ui-monospace,Menlo,monospace;color:#fff}
+.f.w2{grid-column:span 2}.f.w4{grid-column:span 4}
+.seg{display:inline-flex;border:1px solid #333;border-radius:7px;overflow:hidden}
+.seg div{padding:5px 10px;font:600 10px ui-monospace,Menlo,monospace;letter-spacing:.08em;color:#777}
+.seg .on{background:#eee;color:#000}
+.tog{width:36px;height:20px;border-radius:10px;background:#333;position:relative;display:inline-block;vertical-align:middle}
+.tog:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#777}
+.tog.on{background:#eee}.tog.on:after{left:18px;background:#000}
+.macros{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+.mc{background:#111113;border:1px solid #222;border-radius:8px;padding:7px 8px;text-align:center}
+.mc small{display:block;font:600 9px ui-monospace,Menlo,monospace;color:#777;letter-spacing:.1em}
+.mc b{font:600 13px ui-monospace,Menlo,monospace}
+.bar{height:3px;background:#2a2a2e;border-radius:2px;margin-top:5px}.bar i{display:block;height:3px;background:#eee;border-radius:2px}
+table{width:100%;border-collapse:collapse}
+th{font:600 9px ui-monospace,Menlo,monospace;letter-spacing:.12em;color:#777;text-align:left;padding:8px 10px;border-bottom:1px solid #222}
+td{padding:7px 10px;border-top:1px solid #1e1e21;font:600 12px ui-monospace,Menlo,monospace}
+tr.st:hover{background:#18181b}
+tr.dragging{opacity:.4}
+tr.over td{border-top:2px solid #4dd2ff}
+.sc{display:inline-flex;align-items:center;gap:8px}
+.sc i{width:14px;height:14px;border-radius:3px;display:inline-block}
+.stp{display:inline-flex;align-items:center;gap:6px}
+.stp i,.bt{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;border:1px solid #333;background:#000;color:#eee;font-style:normal;font:600 12px ui-monospace,Menlo,monospace;cursor:pointer}
+.stp b{min-width:36px;text-align:center}
+.bt:hover,.stp i:hover{border-color:#888}
+.add{display:block;width:100%;margin-top:10px;padding:10px;border:1px dashed #444;border-radius:10px;background:none;color:#ddd;font:600 11px ui-monospace,Menlo,monospace;letter-spacing:.08em;cursor:pointer}
+.add:hover{border-color:#aaa}
+.tl{display:flex;height:22px;border-radius:5px;overflow:hidden;gap:2px;margin:8px 0 4px}
+.tl div{display:flex;align-items:center;justify-content:center;font:700 10px ui-monospace,Menlo,monospace;color:#000;min-width:0}
+.tabs{display:flex;flex-wrap:wrap;gap:5px}
+.tabs div{width:36px;text-align:center;padding:6px 0;border:1px solid #2a2a2e;border-radius:6px;color:#8a8a92;font:600 10px ui-monospace,Menlo,monospace}
+.tabs .on{background:#eee;color:#000;border-color:#eee}
+.tabs .e{color:#444;border-style:dashed}
+.drop{margin-top:10px;border:1px dashed #4dd2ff;border-radius:10px;padding:12px;text-align:center;color:#4dd2ff;font:600 10px ui-monospace,Menlo,monospace;letter-spacing:.1em}
+.foot{color:#555;font:500 10px ui-monospace,Menlo,monospace;margin-top:10px;text-align:center}
+.hint{color:#666;font:500 10px ui-monospace,Menlo,monospace;margin-top:8px}
+.song{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid #1e1e21}
+.song:first-child{border-top:0}
+.song .idx{font:600 11px ui-monospace,Menlo,monospace;color:#666;width:18px}
+.song.now{background:#eee;color:#000}.song.now .idx,.song.now small{color:#333}
+.song .nm{flex:1}.song b{display:block;font-size:13px}.song small{color:#777;font:500 10px ui-monospace,Menlo,monospace}
+</style></head><body>
+<header>
+  <span>MOVY BRAIN · WEB MANAGER</span>
+  <span class="mut"><i class="dot"></i>connected · move.local</span>
+  <span class="mut pill m">PIN ●●●●</span>
+  <span class="pill on">EDITING ON THE MOVE · SET: NOCHE</span>
+  <span class="sp"></span>
+  <span class="mut">EDITS PUSH LIVE</span>
+  <span class="pill">⌘S SAVE</span>
+</header>
+<main>
+<!-- 1 LIBRARY -->
+<section class="col">
+  <h1>LIBRARY</h1><div class="sub">EVERY SET STORED ON THE MOVE · 14</div>
+  <input class="s" placeholder="Search sets…  ( / )">
+  <div class="card" id="lib"></div>
+  <div class="sec">CLIPS · NOCHE</div>
+  <div class="grid" id="grid"></div>
+  <div class="hint">8 scenes × 8 tracks · colored by track · drag a set to the setlist →</div>
+</section>
+
+<!-- 3 SETLIST -->
+<section class="col">
+  <h1>SETLIST</h1><div class="sub">THE ORDER OF SETS FOR A GIG · 5 SONGS</div>
+  <div class="sec" style="margin-top:0">SETLISTS (16)</div>
+  <div class="tabs" id="tabs"></div>
+  <div class="sec">SONGS (5 / 32)</div>
+  <div class="card" id="songs"></div>
+  <div class="drop">DROP A SET HERE FROM THE LIBRARY</div>
+  <div class="foot">SONG = MOVY SET · MAX 32 PER SETLIST</div>
+</section>
+<!-- 2 SONG -->
+<section class="col">
+  <h1>NOCHE</h1><div class="sub">SONG BRAIN · 7 STEPS · 36 BARS · ~1:12</div>
+  <div class="fld">
+    <div class="f w2"><label>NAME</label><div class="v">NOCHE</div></div>
+    <div class="f"><label>BPM</label><div class="v">124.0</div></div>
+    <div class="f"><label>KEY</label><div class="v">A min</div></div>
+    <div class="f w2"><label>END</label><div class="seg"><div>STOP</div><div class="on">NEXT</div><div>TRANSITION</div></div></div>
+    <div class="f"><label>RAMP</label><div class="v">+4 BPM / 8 bars</div></div>
+    <div class="f"><label>INTRO</label><div class="v"><span class="tog on"></span></div></div>
+    <div class="f w2"><label>BRIDGE SCENE</label><div class="v">Scene 6</div></div>
+    <div class="f w2"><label>TRANSITION TO</label><div class="v">Next song · 2 bars</div></div>
+  </div>
+  <div class="sec">MACROS</div>
+  <div class="macros" id="macros"></div>
+  <div class="sec">STEPS</div>
+  <div class="tl" id="tl"></div>
+  <div class="card"><table id="steps">
+    <thead><tr><th style="width:26px"></th><th style="width:34px">#</th><th>SCENE</th><th>BARS</th><th>ACC.</th><th style="width:34px"></th></tr></thead>
+    <tbody></tbody></table></div>
+  <button class="add" id="addstep">+ ADD STEP</button>
+  <div class="hint">Same scene may repeat with different lengths · drag ≡ to reorder · Del removes</div>
+</section>
+
+</main>
+<script>
+var C=['#4dd2ff','#7d6bff','#9be58a','#ff4d4d','#ff6bd6','#ffa31a','#ffe14d','#f2f2f2'];
+var sets=[['NOCHE',38,['NOCHE v2','NOCHE live']],['AMANECER',24,[]],['FRENCH TOUCH',52,['FT alt']],['ACID 01',31,[]],['DUB LOOP',18,['DUB b']],['ENTRADA',12,[]],['FINAL',27,[]],['JAM KEYS',9,[]]];
+var lib=document.getElementById('lib');
+sets.forEach(function(s,i){
+ lib.insertAdjacentHTML('beforeend','<div class="row'+(i==0?' sel':'')+'"><span class="grip">≡</span><div class="nm"><b>'+s[0]+'</b><small>'+(s[2].length?s[2].length+' duplicate'+(s[2].length>1?'s':''):'no duplicates')+'</small></div><span class="cnt">'+s[1]+' clips</span></div>');
+ s[2].forEach(function(d){lib.insertAdjacentHTML('beforeend','<div class="row dup"><span class="tw">└</span><div class="nm"><b>'+d+'</b></div><span class="cnt">'+(s[1]-3)+'</span></div>')});
+});
+var g=document.getElementById('grid');g.style.gridTemplateColumns='16px repeat(8,1fr)';
+var on=[[1,1,0,1,0,1,0,0],[1,1,1,1,0,0,0,0],[0,1,1,1,1,0,1,0],[1,0,1,1,1,1,0,0],[1,1,0,0,1,0,1,1],[0,0,1,1,0,1,1,0],[1,1,1,0,1,1,0,1],[1,0,0,1,1,0,1,1]];
+var h='';for(var r=0;r<8;r++){h+='<div class="sn">'+(r+1)+'</div>';for(var t=0;t<8;t++)h+='<div class="c" style="'+(on[r][t]?'background:'+C[t]:'')+'"></div>'}
+g.innerHTML=h;
+var mc=['Filter','Reverb','Delay','Drive','Cutoff','Res','Vol A','Vol B'],mv=[64,30,45,80,72,20,100,90];
+document.getElementById('macros').innerHTML=mc.map(function(n,i){return '<div class="mc"><small>M'+(i+1)+' '+n.toUpperCase()+'</small><b>'+mv[i]+'</b><div class="bar"><i style="width:'+mv[i]/1.27+'%"></i></div></div>'}).join('');
+var steps=[[1,4],[2,8],[1,2],[3,8],[4,8],[6,2],[2,4]];
+function render(){
+ var tb=document.querySelector('#steps tbody'),tl=document.getElementById('tl'),tot=0;
+ tb.innerHTML='';tl.innerHTML='';
+ steps.forEach(function(s,i){tot+=s[1]});
+ steps.forEach(function(s,i){
+  var col=C[(s[0]-1)%8];
+  var tr=document.createElement('tr');tr.className='st';tr.draggable=true;tr.dataset.i=i;
+  tr.innerHTML='<td><span class="grip">≡</span></td><td style="color:#666">'+(i+1)+'</td><td><span class="sc"><i style="background:'+col+'"></i>Scene '+s[0]+'</span></td><td><span class="stp"><i data-d="-1">−</i><b>'+s[1]+'</b><i data-d="1">+</i></span></td><td style="color:#777">'+steps.slice(0,i+1).reduce(function(a,b){return a+b[1]},0)+'</td><td><span class="bt" data-x="1">×</span></td>';
+  tb.appendChild(tr);
+  tl.insertAdjacentHTML('beforeend','<div style="flex:'+s[1]+';background:'+col+'">'+s[0]+'</div>');
+  tr.ondragstart=function(e){window.dr=i;tr.classList.add('dragging')};
+  tr.ondragend=function(){tr.classList.remove('dragging')};
+  tr.ondragover=function(e){e.preventDefault();tr.classList.add('over')};
+  tr.ondragleave=function(){tr.classList.remove('over')};
+  tr.ondrop=function(e){e.preventDefault();var x=steps.splice(window.dr,1)[0];steps.splice(i,0,x);render()};
+  tr.onclick=function(e){var d=e.target.dataset;if(d.x){steps.splice(i,1);render()}else if(d.d){s[1]=Math.max(1,s[1]+ +d.d);render()}};
+ });
+}
+render();
+document.getElementById('addstep').onclick=function(){steps.push([1,4]);render()};
+var tb=document.getElementById('tabs');
+for(var i=1;i<=16;i++)tb.insertAdjacentHTML('beforeend','<div class="'+(i==1?'on':i>6?'e':'')+'">'+i+'</div>');
+var sl=[['ENTRADA','NOCHE · intro','2:10'],['NOCHE','124 BPM · A min','1:12'],['AMANECER','118 BPM · D maj','4:30'],['FRENCH TOUCH','122 BPM · F min','6:05'],['FINAL','128 BPM · E min','5:40']];
+document.getElementById('songs').innerHTML=sl.map(function(s,i){return '<div class="song'+(i==1?' now':'')+'"><span class="grip">≡</span><span class="idx">'+(i+1)+'</span><div class="nm"><b>'+s[0]+'</b><small>'+s[1]+'</small></div><span class="cnt m">'+s[2]+'</span></div>'}).join('');
+</script></body></html>

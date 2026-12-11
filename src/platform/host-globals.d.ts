@@ -30,3 +30,6 @@ declare function shadow_load_ui_module(path: string): boolean;
 declare function host_exit_module(): void;
 /** Leave cleanly, then power the box off (host/power.c). */
 declare function host_power_off(): void;
+/* Web manager mailbox (host/globals_web.c). */
+declare function web_pop_op(): string | null;
+declare function web_publish(json: string, rev: number): boolean;

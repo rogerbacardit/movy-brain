@@ -68,6 +68,7 @@ if [[ "${MOVY_VDEV:-0}" = 1 ]]; then
     CFLAGS+=(-DMOVY_VDEV)
 fi
 mkdir -p "$DIST"
+bash "$DIR/scripts/gen-web-index.sh"   # host/build/web_index.h for host/web.c GET /
 # shellcheck disable=SC2086
 "$CC" "${CFLAGS[@]}" $SOURCES \
     "$SRC/src/host/js_display.c" "$SRC/src/host/js_host_common.c" "$SRC/src/host/unified_log.c" \

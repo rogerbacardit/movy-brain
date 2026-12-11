@@ -49,6 +49,12 @@ export interface Platform {
     /** Leave cleanly, then power the box off (host/power.c). */
     powerOff(): void;
 
+    /* ── web manager mailbox (host/globals_web.c; the host only calls onWebTick while its server runs) ── */
+    /** The next op the browser posted (JSON text), or null. */
+    webPopOp(): string | null;
+    /** Hand the host the snapshot for the browser; false = too big. */
+    webPublish(json: string, rev: number): boolean;
+
     /** Host calls the perf probe times, as [global name, label, key arg]
      *  (-1 = the call takes no key). */
     readonly ipcCalls: readonly (readonly [string, string, number])[];

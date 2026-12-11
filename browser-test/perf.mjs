@@ -41,6 +41,8 @@ globalThis.host_write_file    = () => true;
 globalThis.host_file_exists   = () => false;
 globalThis.host_ensure_dir    = () => true;
 globalThis.host_remove_dir    = () => false;
+globalThis.web_pop_op         = () => null;
+globalThis.web_publish        = () => true;
 
 /* Every track is a movy chain now, so `portFor(0)` in the tests below reaches
  * the engine's own param API (`ch0:<key>`), not the shadow slot API — a chain

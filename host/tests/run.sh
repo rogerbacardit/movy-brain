@@ -36,3 +36,10 @@ QJS=(-I"$SCHWUNG/libs/quickjs/quickjs-2025-04-26")
 "${CC:-cc}" -std=gnu11 -Wall -Wextra -Wno-unused-parameter "${INC[@]}" "${QJS[@]}" \
     "$DIR/tests/test_poweroff_show.c" "$DIR/poweroff_show.c" -o "$OUT/test_poweroff_show"
 "$OUT/test_poweroff_show"
+bash "$DIR/../scripts/gen-web-index.sh"
+mkdir -p "$DIR/build/web_lib_fixture"
+"${CC:-cc}" -std=gnu11 -Wall -Wextra -I"$DIR" "$DIR/tests/test_web_lib.c" "$DIR/web_lib.c" -o "$OUT/test_web_lib"
+"$OUT/test_web_lib" "$DIR/build/web_lib_fixture"
+mkdir -p "$DIR/build/web_fixture"
+"${CC:-cc}" -std=gnu11 -Wall -Wextra -pthread -I"$DIR" "$DIR/tests/test_web.c" "$DIR/web.c" "$DIR/web_lib.c" -o "$OUT/test_web"
+"$OUT/test_web" "$DIR/build/web_fixture"

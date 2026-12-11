@@ -229,6 +229,8 @@ export function installEnv() {
     globalThis.host_ensure_dir    = () => true;
     globalThis.host_remove_dir    = () => false;
     globalThis.shadow_load_ui_module = () => false;
+    globalThis.web_pop_op         = () => null;
+    globalThis.web_publish        = () => true;
     globalThis.host_power_off     = () => {};
     globalThis.host_exit_module   = () => {};
     globalThis.setLED             = () => {};

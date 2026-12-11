@@ -1,0 +1,54 @@
+/* The real WebCtx for brain/web-service.ts: wires the live Brain, the setlist store
+ * and the platform together. Kept apart so web-service.ts stays testable with fakes. */
+
+import { platform } from '../platform/index.js';
+import { currentSetUuid } from '../seq/set-session.js';
+import { libState } from '../seq/sets-lib.js';
+import { uuidToUiStatePath } from '../seq/set-context.js';
+import { brainData, brainEnabled, brainWebApply, brainWebEditing, brainWebPlaying } from './live.js';
+import { SETLISTS_PATH, type SetlistStore, slParse, slSerialize } from './setlists.js';
+import { safeRead, safeWrite } from './safe-file.js';
+import { store, pl, ui } from './setlist-state.js';
+import { plReset } from './setlist-play.js';
+import { appState } from '../app/state.js';
+import { type WebCtx, webServiceTick } from './web-service.js';
+
+/* Brain off: setlist-live's store is not loaded, so the file is the truth (and we write it). */
+let fileRaw = '', fileStore: SetlistStore = slParse(null);
+
+function setlists(): SetlistStore {
+    if (brainEnabled()) return store;
+    const raw = safeRead(SETLISTS_PATH) ?? '';
+    if (raw !== fileRaw) { fileRaw = raw; fileStore = slParse(raw); }
+    return fileStore;
+}
+
+function setSetlists(s: SetlistStore): boolean {
+    if (brainEnabled()) {          // the UI's own store, saved by its own debounced flush
+        store.active = s.active; store.lists = s.lists;
+        plReset(pl); ui.dirtyAt = Date.now(); appState.dirty = true;
+        return true;
+    }
+    const out = slSerialize(s);
+    if (!safeWrite(SETLISTS_PATH, out)) return false;
+    fileRaw = out; fileStore = slParse(out);
+    return true;
+}
+
+const ctx: WebCtx = {
+    popOp: () => platform.webPopOp(),
+    publish: (j, r) => platform.webPublish(j, r),
+    io: platform,
+    openId: currentSetUuid,
+    setIds: () => (libState()?.rows ?? []).map((r) => r.id),
+    uiStatePath: uuidToUiStatePath,
+    openBrain: brainData,
+    applyOpen: brainWebApply,
+    editing: brainWebEditing,
+    playing: brainWebPlaying,
+    setlists,
+    setSetlists,
+};
+
+/** The host's onWebTick (host/ui_web.c): ~20 Hz, only while the web server runs. */
+export const onWebTick = (): void => webServiceTick(ctx);

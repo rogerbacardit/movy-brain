@@ -10,6 +10,7 @@
 void globals_register(JSContext *ctx);
 void globals_register_engine(JSContext *ctx, JSValue g);
 void globals_register_surface(JSContext *ctx, JSValue g);
+void globals_register_web(JSContext *ctx, JSValue g);
 
 /* JS → C helpers shared by the globals files. */
 int  js_bytes(JSContext *ctx, JSValueConst arr, uint8_t *out, int cap);   /* count or -1 */

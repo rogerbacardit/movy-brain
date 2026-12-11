@@ -145,6 +145,25 @@ function openSongEditor(): void {
 
 export function brainData(): BrainSet { return brain; }
 
+/* ---- the web manager's doors (brain/web-service.ts) ----------------------- */
+
+/** The web edited the open Set's songs: adopt them like a knob edit (changed()), with
+ *  no schedArm / cueCancel — the show keeps playing and re-reads the song at the next bar. */
+export function brainWebApply(next: BrainSet): void {
+    brain.intro = next.intro;
+    brain.songs = next.songs;
+    changed();
+}
+
+/** The knob editor has song `song` open (-1 = the song list). The web must not edit under it. */
+export function brainWebEditing(song: number): boolean {
+    if (!enabled || ed.mode === 'live' || ed.mode === 'devices') return false;
+    if (song < 0) return true;
+    return ed.mode === 'songs' ? ed.list === song : ed.song === song;
+}
+
+export const brainWebPlaying = (): boolean => enabled && seqState.playing;
+
 /** No songs yet: build the temporary default from the scenes that hold a clip. */
 function ensureSong(): void {
     if (brain.songs.length > 0) return;
