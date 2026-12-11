@@ -154,19 +154,22 @@ function fx(c, kind) {
     else { for (let i = 0; i < 16; i++) cl.add(i * 4, 72 + c.pc + (i % 4) * 2, 40 + r() * 30, 3, 1, r); }
     return cl;
 }
-const BUILD = { d: drums, h: hats, b: bass, c: chords, p: pad, l: lead, a: arp };
-const TRACK = { d: 0, h: 1, b: 2, c: 3, p: 4, l: 5, a: 6, f: 7 };
-const TRACK_NAMES = ['KICK/DRUMS', 'HATS/PERC', 'BASS', 'CHORDS', 'PAD', 'LEAD', 'ARP', 'FX'];
+/* v/x/k/s = extra tracks 9-12 (vox lead, perc, pluck arp, stab chords) so the demo uses more than 8 of the 16 tracks */
+const BUILD = { d: drums, h: hats, b: bass, c: chords, p: pad, l: lead, a: arp, v: lead, x: hats, k: arp, s: chords };
+const TRACK = { d: 0, h: 1, b: 2, c: 3, p: 4, l: 5, a: 6, f: 7, v: 8, x: 9, k: 10, s: 11 };
+const TRACK_NAMES = ['KICK/DRUMS', 'HATS/PERC', 'BASS', 'CHORDS', 'PAD', 'LEAD', 'ARP', 'FX', 'VOX', 'PERC', 'PLUCK', 'STAB'];
+/* chains.json module per track: drum rack for 0,1,7,9; synths for the rest */
+const MODS = ['drums8w8', 'drums8w8', 'obxd', 'minijv', 'minijv', 'obxd', 'surge', 'drums8w8', 'minijv', 'drums8w8', 'surge', 'obxd'];
 
 /* ---- scene plans: 8 slots, each {track letter: variant} or null (empty column) ---- */
 const PLAN_FULL = [
     { d: 0, h: 0, p: 1 },                                   // 0 intro
     { d: 1, h: 1, b: 1, p: 1, f: 'riser' },                 // 1 build
     { d: 1, h: 1, b: 1, c: 1, a: 1 },                       // 2 groove
-    { d: 2, h: 2, b: 2, c: 2, l: 1, a: 1, f: 'impact' },    // 3 drop
+    { d: 2, h: 2, b: 2, c: 2, l: 1, a: 1, f: 'impact', v: 1, x: 1 },    // 3 drop
     { c: 0, p: 2, a: 1, l: 2, f: 'sweep' },                 // 4 breakdown
-    { d: 2, h: 1, b: 2, c: 1, l: 1, a: 2 },                 // 5 groove B
-    { d: 2, h: 2, b: 2, c: 2, p: 1, l: 2, a: 2, f: 'impact' }, // 6 peak
+    { d: 2, h: 1, b: 2, c: 1, l: 1, a: 2, k: 1, s: 1 },                 // 5 groove B
+    { d: 2, h: 2, b: 2, c: 2, p: 1, l: 2, a: 2, f: 'impact', v: 2, x: 2, k: 1 }, // 6 peak
     { d: 0, h: 1, p: 2 },                                   // 7 outro
 ];
 const PLAN_BALLAD = [
@@ -233,7 +236,7 @@ function buildSet(idx, spec, parents) {
         }
     }
     L2.push(`end ${40 + idx * 13} ${nCl * 100} ${Math.floor(c.r() * 4e9)}`);
-    return { spec: base, seq: L2.join('\n') + '\n', nCl, present: new Set(clips.map((x) => x.s)) };
+    return { spec: base, seq: L2.join('\n') + '\n', nCl, present: new Set(clips.map((x) => x.s)), tracks: new Set(clips.map((x) => x.t)) };
 }
 
 const SECTION = { intro: 0, build: 1, groove: 2, drop: 3, brk: 4, groove2: 5, peak: 6, outro: 7 };
@@ -278,13 +281,22 @@ function brainFor(sp, present, setIdx) {
             macros: CC_MACROS.map(([dev, cc, val]) => (cc === undefined ? { dev: 0, cc: -1, val: 0 } : { dev, cc, val })),
         });
     });
-    return { v: 1, intro: first, songs };
+    /* v2: scene names (<=8, uppercase) and colour live INSIDE `brain`; some Sets leave scenes unnamed on purpose */
+    const NAMES = ['INTRO', 'BUILD', 'GROOVE', 'DROP', 'BREAK', 'GROOVE B', 'PEAK', 'OUTRO'];
+    const out = { v: 1, intro: first, songs };
+    if (setIdx % 5 !== 4) out.sceneNames = NAMES.map((n, k) => (has(k) && (setIdx % 3 !== 2 || k !== 1) ? n : ''));
+    if (setIdx % 4 !== 3) out.color = (setIdx * 5 + 3) % 16;
+    return out;
 }
 
 /* ---- write everything ---- */
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, 'Sets'), { recursive: true });
-const CHAINS = '12\n1\n25\nsynth6\nminijv114\n{"mode":0,"preset":0,"performance":0,"part":0,"octave_transpose":0,"expansion_index":-1,"expansion_bank_offset":0}29\n1.8200,0.0000,0,0.0000,0.00000\n2\n198\nimported1\n10\n0\n0\n';
+/* chains.json = schwung bulk format (<count>\n then <len>\n<bytes> items), 6 fields per record:
+ * slot, chain component, module, state json, mix, lfo (src/track/chains-file.ts) */
+const bulk = (items) => items.length + '\n' + items.map((x) => Buffer.byteLength(x) + '\n' + x).join('');
+const chainsFor = (tracks, idx) => bulk([...tracks].sort((a, b) => a - b).flatMap((t) =>
+    [String(t), 'synth', MODS[t] ?? 'minijv', JSON.stringify({ mode: 0, preset: (idx * 3 + t * 5) % 12, octave_transpose: 0 }), '1.0000,0.0000,0,0.0000,0.00000', '']));
 const ids = SETS.map(() => uuid());
 const built = [];
 const libSets = [];
@@ -299,7 +311,7 @@ SETS.forEach((sp, i) => {
     const dir = join(OUT, 'Sets', ids[i]);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'seq-state.json'), b.seq);
-    writeFileSync(join(dir, 'chains.json'), CHAINS);
+    writeFileSync(join(dir, 'chains.json'), chainsFor(b.tracks, i));
     writeFileSync(join(dir, 'versions.json'), JSON.stringify({ next: 2, v: [{ n: 1, gen: 40 + i * 13, ms: created + 600000, why: 'auto', clips: b.nCl, ui: !sp.empty, ch: true }] }));
     if (!sp.empty) {
         const brain = brainFor(b.spec, b.present, i);
@@ -323,6 +335,15 @@ const setlists = {
         sl('sl4', 'Festival', ['Deep House 122', 'French Touch 124', 'French Touch 124 B live', 'Breakbeat 140', 'Techno Peak 132', 'Techno Peak 132 b2b', 'Afro House 120', 'Techno Peak 132', 'Outro Sunrise']),
     ],
 };
+/* v2: per-liveset overrides (`over`, on the Set's FIRST Brain song) and the top-level ARCHIVED liveset */
+const entry = (l, name) => l.songs.find((x) => x.name === name);
+Object.assign(entry(setlists.lists[0], 'French Touch 124'), { over: { bpm: 126, key: 'Am', end: 'next' } });
+Object.assign(entry(setlists.lists[0], 'Deep House 122'), { over: { steps: { order: [2, 3, 5, 3, 7], stepBars: [8, 16, 8, 16, 4] } } });
+Object.assign(entry(setlists.lists[1], 'Disco Edit 118'), { over: { bpm: 120 } });
+setlists.archived = { songs: [
+    { uuid: byName('Breakbeat 140'), name: 'Breakbeat 140', from: 'Warm-up' },
+    { uuid: byName('Funk Warm-up 108'), name: 'Funk Warm-up 108', from: 'Festival', over: { bpm: 110 } },
+] };
 writeFileSync(join(OUT, 'setlists.json'), JSON.stringify(setlists));
 const total = built.reduce((n, b) => n + b.nCl, 0);
 console.log(`demo-lib: ${SETS.length} Sets, ${total} clips, ${setlists.lists.length} setlists -> ${OUT}`);

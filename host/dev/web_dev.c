@@ -53,8 +53,10 @@ int main(int argc, char **argv) {
     if (argc < 5) { fprintf(stderr, "usage: web_dev lib node dev-ui.mjs esm\n"); return 2; }
     signal(SIGPIPE, SIG_IGN); signal(SIGINT, on_sig); signal(SIGTERM, on_sig);
     if (spawn(argv[2], argv[3], argv[1], argv[4])) { perror("spawn"); return 1; }
-    int port = web_start_at("127.0.0.1", WEB_PORT, argv[1]);
-    if (port < 0) { fprintf(stderr, "web-dev: cannot bind 127.0.0.1:%d\n", WEB_PORT); kill(kid, SIGTERM); return 1; }
+    const char *pe = getenv("WEB_DEV_PORT");            /* default 7750; another port lets a second dev server coexist */
+    int want = pe && atoi(pe) > 0 ? atoi(pe) : WEB_PORT;
+    int port = web_start_at("127.0.0.1", want, argv[1]);
+    if (port < 0) { fprintf(stderr, "web-dev: cannot bind 127.0.0.1:%d\n", want); kill(kid, SIGTERM); return 1; }
     printf("web-dev: http://127.0.0.1:%d/  PIN %s  library %s\n", port, web_pin(), argv[1]);
     fflush(stdout);
     if (exchange("TICK")) { fprintf(stderr, "web-dev: node child died\n"); web_stop(); return 1; }

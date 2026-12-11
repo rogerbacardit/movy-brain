@@ -2,6 +2,7 @@
 # Web manager on the Mac, no Move: serves a COPY of ../sets-backup/Movy
 # (host/build/web-dev-lib, never the original) at http://127.0.0.1:7750 with a
 # fixed PIN (env WEB_DEV_PIN, default 1234). Usage: host/dev/web-dev.sh [--fresh] [--demo]
+# env WEB_DEV_PORT picks another port (default 7750).
 # --fresh re-copies the library (drops edits made through the web).
 # --demo  serves a generated demo library (gen-demo-lib.mjs: ~15 Sets, brains,
 #         setlists) from host/build/web-dev-demo-lib instead of sets-backup;
@@ -29,6 +30,8 @@ fi
 if [ ! -f "$REPO/dist/esm/brain/web-api.js" ] || [ -n "$(find "$REPO/src/brain" -name 'web-*.ts' -newer "$REPO/dist/esm/brain/web-api.js" 2>/dev/null)" ]; then
     (cd "$REPO" && node build/browser.mjs)
 fi
+# embed the current host/web/index.html (the server only serves the embedded copy)
+bash "$REPO/scripts/gen-web-index.sh"
 # web.c with the random PIN swapped for WEB_DEV_PIN (a patched copy: web.c itself is untouched)
 sed 's|snprintf(g_pin, sizeof g_pin, "%04u", v);|(void)v; snprintf(g_pin, sizeof g_pin, "%.4s", getenv("WEB_DEV_PIN"));|' "$HOST/web.c" > "$HOST/build/web_dev_pinned.c"
 grep -q WEB_DEV_PIN "$HOST/build/web_dev_pinned.c" || { echo "PIN patch did not apply" >&2; exit 1; }
