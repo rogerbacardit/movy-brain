@@ -26,7 +26,7 @@ const SAVE_MS = 400;
 export function slLoad(): void {
     let o = slParse(null);
     try { o = slParse(safeRead(SETLISTS_PATH)); } catch { /* none */ }
-    store.active = o.active; store.lists = o.lists;
+    store.active = o.active; store.lists = o.lists; store.archived = o.archived;
     infoReset(); plReset(pl); ui.page = 0;
 }
 

@@ -272,6 +272,7 @@ typedef struct {
 static client_t g_cl[WEB_MAX_CLIENTS];
 static char g_body[BODY_CAP];
 static char g_pin[8];
+static char g_pref_pin[8];   /* "webPin" from prefs.json: 4-6 digits, else the PIN is random */
 static char g_root[512];
 static int g_lfd = -1, g_port, g_run, g_started;
 static pthread_t g_thr;
@@ -522,7 +523,8 @@ int web_start_at(const char *addr, int port, const char *lib_root) {
     getsockname(fd, (struct sockaddr *)&a, &al);
     g_port = ntohs(a.sin_port);
     g_lfd = fd;
-    gen_pin();
+    if (g_pref_pin[0]) { snprintf(g_pin, sizeof g_pin, "%s", g_pref_pin); mh_log("web: PIN from prefs.json (webPin)"); }
+    else { gen_pin(); mh_log("web: PIN %s (random; set \"webPin\" in prefs.json to fix it)", g_pin); }
     web_rl_reset();
     g_run = 1;
     if (pthread_create(&g_thr, NULL, loop, NULL) != 0) {
@@ -555,6 +557,17 @@ static int prefs_enabled(void) {
     size_t n = fread(buf, 1, sizeof buf - 1, f);
     fclose(f);
     buf[n] = '\0';
+    g_pref_pin[0] = '\0';
+    const char *pk = strstr(buf, "\"webPin\"");
+    if (pk) {   /* accepts "1234" or 1234 */
+        const char *pc = strchr(pk, ':');
+        if (pc) {
+            for (pc++; *pc == ' ' || *pc == '\t' || *pc == '"'; pc++) {}
+            size_t n2 = 0;
+            while (pc[n2] >= '0' && pc[n2] <= '9' && n2 < 7) n2++;
+            if (n2 >= 4 && n2 <= 6) { memcpy(g_pref_pin, pc, n2); g_pref_pin[n2] = '\0'; }
+        }
+    }
     const char *k = strstr(buf, "\"webManager\"");
     const char *c = k ? strchr(k, ':') : NULL;
     if (!c) return 0;

@@ -11,15 +11,26 @@
  * `name` is a fallback for a Set that was deleted since. Pure: parse, serialise
  * and the list operations; the file is read and written in setlist-live.ts. */
 
+import { type SongOver, overNorm } from './over.js';
+
 export const SETLISTS_PATH = '/data/UserData/schwung/modules/tools/movy/setlists.json';
 export const SETLISTS_VERSION = 1;
 export const MAX_SETLISTS = 16;
 export const MAX_SL_SONGS = 32;
 export const NAME_LEN = 12;
 
-export interface SlSong { uuid: string; name: string }
+export const ARCHIVED_ID = 'archived';
+export const MAX_ARCHIVED = 512;   // safety cap only; the design has no limit
+
+/** `over` = overrides on the Set's Brain song (over.ts); `from` = origin liveset name (ARCHIVED only). */
+export interface SlSong { uuid: string; name: string; over?: SongOver; from?: string }
 export interface Setlist { id: string; name: string; songs: SlSong[] }
-export interface SetlistStore { active: string; lists: Setlist[] }
+/** `archived` is the ARCHIVED system liveset: kept out of `lists` so the Move's screens and the 16-limit never see it. */
+export interface SetlistStore { active: string; lists: Setlist[]; archived?: Setlist }
+
+export const slSongCopy = (s: SlSong): SlSong => JSON.parse(JSON.stringify(s));
+export const archivedOf = (st: SetlistStore): Setlist =>
+    st.archived ?? (st.archived = { id: ARCHIVED_ID, name: 'ARCHIVED', songs: [] });
 
 export const slStoreNew = (): SetlistStore => ({ active: '', lists: [] });
 
@@ -38,20 +49,36 @@ export function slParse(raw: string | null | undefined): SetlistStore {
         let id = str(l.id, 24);
         if (!id || ids.has(id)) id = slUniqueId(ids);
         ids.add(id);
-        const songs: SlSong[] = [];
-        for (const s of Array.isArray(l.songs) ? l.songs : []) {
-            const uuid = str(s?.uuid, 64);
-            if (uuid && songs.length < MAX_SL_SONGS) songs.push({ uuid, name: str(s.name, 48) });
-        }
+        const songs = songsParse(l.songs, MAX_SL_SONGS);
         out.lists.push({ id, name: str(l.name, NAME_LEN) || 'SETLIST', songs });
+    }
+    if (o.archived && Array.isArray(o.archived.songs)) {
+        const songs = songsParse(o.archived.songs, MAX_ARCHIVED);
+        if (songs.length) out.archived = { id: ARCHIVED_ID, name: 'ARCHIVED', songs };
     }
     const a = str(o.active, 24);
     out.active = out.lists.some((l) => l.id === a) ? a : '';
     return out;
 }
 
+function songsParse(raw: unknown, max: number): SlSong[] {
+    const songs: SlSong[] = [];
+    for (const s of Array.isArray(raw) ? raw : []) {
+        const uuid = str(s?.uuid, 64);
+        if (!uuid || songs.length >= max) continue;
+        const e: SlSong = { uuid, name: str(s.name, 48) };
+        const over = overNorm(s.over), from = str(s.from, NAME_LEN);
+        if (over) e.over = over;
+        if (from) e.from = from;
+        songs.push(e);
+    }
+    return songs;
+}
+
 export function slSerialize(st: SetlistStore): string {
-    return JSON.stringify({ v: SETLISTS_VERSION, active: st.active, lists: st.lists });
+    const o: any = { v: SETLISTS_VERSION, active: st.active, lists: st.lists };
+    if (st.archived && st.archived.songs.length) o.archived = { songs: st.archived.songs };
+    return JSON.stringify(o);
 }
 
 function slUniqueId(used: Set<string>): string {
@@ -81,7 +108,7 @@ export function slDuplicate(st: SetlistStore, i: number): number {
     const base = l.name.replace(/ \d+$/, '').slice(0, NAME_LEN - 2);
     let n = 2;
     while (st.lists.some((x) => x.name === base + ' ' + n)) n++;
-    st.lists.splice(i + 1, 0, { id: slUniqueId(ids), name: base + ' ' + n, songs: l.songs.map((s) => ({ ...s })) });
+    st.lists.splice(i + 1, 0, { id: slUniqueId(ids), name: base + ' ' + n, songs: l.songs.map(slSongCopy) });
     return i + 1;
 }
 

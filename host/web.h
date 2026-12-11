@@ -20,7 +20,7 @@
 #define WEB_MAX_CLIENTS 4
 #define WEB_OP_MAX 4096        /* an op, with its NUL */
 #define WEB_OP_SLOTS 16
-#define WEB_SNAP_MAX 65536     /* a snapshot, with its NUL */
+#define WEB_SNAP_MAX 245760    /* a snapshot, with its NUL (240 KB: many Sets with livesets and overrides) */
 #define WEB_FAIL_LIMIT 5
 #define WEB_BLOCK_MS 60000
 

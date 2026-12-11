@@ -13,6 +13,9 @@
  * has to re-validate. */
 
 import { type Macro, macrosNorm } from './macros.js';
+import {
+    type StepExt, colorNorm, extInsert, extRemove, extSwap, sceneNamesNorm, stepExtCopy, stepExtParse,
+} from './brain-ext.js';
 
 export const BRAIN_VERSION = 1;
 export const SCENES = 8;          // clip slots per track = scenes
@@ -45,7 +48,7 @@ export type CueKind = 'pc' | 'cc' | 'mute' | 'tempo';
 export const CUE_KINDS: CueKind[] = ['pc', 'cc', 'mute', 'tempo'];
 export interface Cue { t: CueKind; dev: number; a: number; b: number; c: number; }
 
-export interface BrainSong {
+export interface BrainSong extends StepExt {
     name: string;
     /** Scene (0-7) played at each step, in order. Repeats are fine. */
     order: number[];
@@ -76,6 +79,10 @@ export interface BrainSet {
     /** Scene that loops from Play until the first song is launched; -1 = none. */
     intro: number;
     songs: BrainSong[];
+    /** Names of scenes 1-8 (web manager); absent = unnamed. */
+    sceneNames?: string[];
+    /** Color 0-15 of the Set (web manager); absent = the pad's own. */
+    color?: number;
 }
 
 const clampN = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
@@ -166,13 +173,22 @@ function parseSong(o: any, i: number): BrainSong | null {
         cues,
         fill: clampInt(o.fill, -1, SCENES - 1, -1),
         macros: macrosNorm(o.macros),
+        ...stepExtParse(o, order.length),
     };
 }
 
 /** The JSON-ready form (what ui-state.ts stores). */
 export function brainSerialize(b: BrainSet): BrainSet {
-    return { v: BRAIN_VERSION, intro: b.intro, songs: b.songs.map((s) => ({ ...s, order: s.order.slice(), stepBars: s.stepBars.slice(),
-        cues: s.cues.map((l) => l.map((c) => ({ ...c }))), macros: s.macros.map((m) => ({ ...m })) })) };
+    const out: BrainSet = { v: BRAIN_VERSION, intro: b.intro, songs: b.songs.map(songCopy) };
+    if (b.sceneNames) out.sceneNames = b.sceneNames.slice();
+    if (b.color !== undefined) out.color = b.color;
+    return out;
+}
+
+/** Deep copy of a song (optional fields stay absent when absent). */
+export function songCopy(s: BrainSong): BrainSong {
+    return { ...s, order: s.order.slice(), stepBars: s.stepBars.slice(),
+        cues: s.cues.map((l) => l.map((c) => ({ ...c }))), macros: s.macros.map((m) => ({ ...m })), ...stepExtCopy(s) };
 }
 
 /** Tolerant reader: anything unknown or from a newer version = no songs. */
@@ -184,7 +200,11 @@ export function brainParse(o: unknown): BrainSet {
         const s = parseSong(b.songs[i], songs.length);
         if (s) songs.push(s);
     }
-    return { v: BRAIN_VERSION, intro: clampInt(b.intro, -1, SCENES - 1, -1), songs };
+    const out: BrainSet = { v: BRAIN_VERSION, intro: clampInt(b.intro, -1, SCENES - 1, -1), songs };
+    const names = sceneNamesNorm(b.sceneNames), color = colorNorm(b.color);
+    if (names) out.sceneNames = names;
+    if (color !== undefined) out.color = color;
+    return out;
 }
 
 /* ---- editing (the on-device song editor, brain/edit.ts) -------------------- */
@@ -197,6 +217,7 @@ export function songInsertStep(s: BrainSong, at: number, scene: number): number 
     if (s.order.length >= MAX_ORDER || scene < 0 || scene >= SCENES) return at;
     padBars(s);
     const i = Math.max(-1, Math.min(s.order.length - 1, at)) + 1;
+    extInsert(s, i);
     s.order.splice(i, 0, scene);
     s.stepBars.splice(i, 0, 0);
     return i;
@@ -206,6 +227,7 @@ export function songInsertStep(s: BrainSong, at: number, scene: number): number 
 export function songRemoveStep(s: BrainSong, i: number): number {
     if (s.order.length <= 1 || i < 0 || i >= s.order.length) return i;
     padBars(s);
+    extRemove(s, i);
     s.order.splice(i, 1);
     s.stepBars.splice(i, 1);
     return Math.min(i, s.order.length - 1);
@@ -216,6 +238,7 @@ export function songMoveStep(s: BrainSong, i: number, dir: number): number {
     const j = i + (dir < 0 ? -1 : 1);
     if (i < 0 || i >= s.order.length || j < 0 || j >= s.order.length) return i;
     padBars(s);
+    extSwap(s, i, j);
     [s.order[i], s.order[j]] = [s.order[j], s.order[i]];
     [s.stepBars[i], s.stepBars[j]] = [s.stepBars[j], s.stepBars[i]];
     return j;

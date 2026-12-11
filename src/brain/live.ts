@@ -152,6 +152,8 @@ export function brainData(): BrainSet { return brain; }
 export function brainWebApply(next: BrainSet): void {
     brain.intro = next.intro;
     brain.songs = next.songs;
+    brain.sceneNames = next.sceneNames;
+    brain.color = next.color;
     changed();
 }
 

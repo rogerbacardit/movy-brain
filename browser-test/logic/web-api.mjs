@@ -24,7 +24,7 @@ export async function run() {
     eq('snapshot is stable', j(W.snapshot(s0)), j(W.snapshot(mk())));
     eq('snapshot is JSON round-trippable', j(JSON.parse(j(W.snapshot(s0)))), j(W.snapshot(s0)));
     const sn = W.snapshot(s0);
-    eq('snapshot carries version, brains per Set, setlists', [sn.v, Object.keys(sn.brains).length, sn.brains.u1.songs.length, sn.setlists.length].join(), '5,2,2,1');
+    eq('snapshot carries version, brains per Set, setlists', [sn.v, Object.keys(sn.brains).length, sn.brains.u1.songs.length, sn.setlists.length].join(), '5,2,2,2');   // the 2nd is ARCHIVED, always last
     eq('snapshot song fields', [sn.brains.u1.songs[0].name, sn.brains.u1.songs[0].bpm, sn.brains.u1.songs[0].end, sn.brains.u1.songs[0].ramp, sn.brains.u1.songs[0].order.join('')].join(), 'A,0,stop,4,01');
     eq('snapshot setlist order + Set per song', sn.setlists[0].songs.map((x) => x.set).join(), 'u1,u2,u3');
     sn.brains.u1.songs[0].order.push(9);

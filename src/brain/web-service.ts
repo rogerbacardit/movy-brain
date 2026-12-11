@@ -13,7 +13,7 @@
  * song; (c) the snapshot is published only if it differs from the last one. */
 
 import { type BrainSet, brainParse, brainSerialize, emptyBrain } from './model.js';
-import { type SetlistStore } from './setlists.js';
+import { type SetlistStore, slSerialize } from './setlists.js';
 import { type FileIo, safeRead, safeWrite } from './safe-file.js';
 import { type WebOp, type WebState, applyOp, snapshot, webStateNew } from './web-api.js';
 
@@ -99,6 +99,8 @@ function writeClosed(ctx: WebCtx, id: string, b: BrainSet): boolean {
 
 /** Which song of Set `op.set` an op touches: -1 = the song list itself (a delete renumbers it). */
 const touched = (op: any): number => (op.op === 'songDel' ? -1 : typeof op.song === 'number' ? op.song : 0);
+/** Set-level ops that no knob-editor screen of the Move holds open. */
+const SET_LEVEL = ['setSceneName', 'setSetColor'];
 
 /** Apply one op; returns an error text or null. */
 function handle(ctx: WebCtx, op: any): string | null {
@@ -111,7 +113,7 @@ function handle(ctx: WebCtx, op: any): string | null {
         others.set(setId, r);
     }
     if (isOpen) {
-        if (ctx.editing(touched(op))) return EDITING;
+        if (!SET_LEVEL.includes(op.op) && ctx.editing(touched(op))) return EDITING;
         if (op.op === 'songDel' && ctx.playing()) return 'stop before deleting a song';
     }
     const before = buildState(ctx);
@@ -123,7 +125,7 @@ function handle(ctx: WebCtx, op: any): string | null {
         if (id === ctx.openId()) ctx.applyOpen(b);
         else if (!writeClosed(ctx, id, b)) return 'could not save the Set';
     }
-    if (JSON.stringify(r.state.setlists) !== JSON.stringify(before.setlists) && !ctx.setSetlists(r.state.setlists)) return 'could not save setlists';
+    if (slSerialize(r.state.setlists) !== slSerialize(before.setlists) && !ctx.setSetlists(r.state.setlists)) return 'could not save setlists';
     v = r.state.v;
     return null;
 }

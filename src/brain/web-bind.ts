@@ -25,7 +25,7 @@ function setlists(): SetlistStore {
 
 function setSetlists(s: SetlistStore): boolean {
     if (brainEnabled()) {          // the UI's own store, saved by its own debounced flush
-        store.active = s.active; store.lists = s.lists;
+        store.active = s.active; store.lists = s.lists; store.archived = s.archived;
         plReset(pl); ui.dirtyAt = Date.now(); appState.dirty = true;
         return true;
     }
