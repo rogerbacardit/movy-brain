@@ -34,6 +34,7 @@ export interface WebCtx {
     applyOpen(b: BrainSet): void;             // adopt it like live.ts changed() (no audio cut)
     editing(song: number): boolean;           // the knob editor has song (-1 = the song list)
     playing(): boolean;
+    nowPlaying?(): { list: string; pos: number } | null;   // liveset entry playing now (the page's ▶)
     setlists(): SetlistStore;
     setSetlists(s: SetlistStore): boolean;    // false = could not be saved
 }
@@ -152,6 +153,8 @@ export function webServiceTick(ctx: WebCtx): void {
     popOps(ctx);
     const snap = snapshot(buildState(ctx));
     snap.lastOps = lastOps;
+    const np = ctx.nowPlaying?.();
+    if (np) snap.playing = np;
     snap.opSeq = opSeq;                         // lets the page tell a new result from an old one
     const out = JSON.stringify(snap);
     if (out === lastJson) return;

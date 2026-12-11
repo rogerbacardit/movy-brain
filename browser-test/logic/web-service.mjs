@@ -99,4 +99,15 @@ export async function run() {
     S.webServiceTick(f.ctx);
     eq('the rest on the next tick', f.ops.length, 0);
     eq('lastOps keeps the last 8', last(f).lastOps.length, 6);
+
+    /* ---- the playing marker (fresh service state) ---- */
+    S.webServiceReset();
+    const g = mk();
+    g.ctx.nowPlaying = () => ({ list: 'L1', pos: 2 });
+    S.webServiceTick(g.ctx);
+    eq('snapshot.playing carries list + pos', JSON.stringify(last(g).playing), '{"list":"L1","pos":2}');
+    g.ctx.nowPlaying = () => null;
+    g.ops.push(j({ op: 'songSet', set: 'u1', song: 0, field: 'bpm', value: 111 }));
+    S.webServiceTick(g.ctx);
+    eq('not playing: no playing key', last(g).playing, undefined);
 }

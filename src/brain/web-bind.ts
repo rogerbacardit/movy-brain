@@ -8,8 +8,9 @@ import { uuidToUiStatePath } from '../seq/set-context.js';
 import { brainData, brainEnabled, brainWebApply, brainWebEditing, brainWebPlaying } from './live.js';
 import { SETLISTS_PATH, type SetlistStore, slParse, slSerialize } from './setlists.js';
 import { safeRead, safeWrite } from './safe-file.js';
-import { store, pl, ui } from './setlist-state.js';
-import { plReset } from './setlist-play.js';
+import { store, pl, ui, list } from './setlist-state.js';
+import { plCur, plReset } from './setlist-play.js';
+import { seqState } from '../seq/state.js';
 import { appState } from '../app/state.js';
 import { type WebCtx, webServiceTick } from './web-service.js';
 
@@ -35,6 +36,14 @@ function setSetlists(s: SetlistStore): boolean {
     return true;
 }
 
+/** The liveset entry that is playing (Brain on + transport running), or null. */
+function nowPlaying(): { list: string; pos: number } | null {
+    const l = list();
+    if (!l || !brainEnabled() || !seqState.playing) return null;
+    const pos = plCur(pl, l, currentSetUuid());
+    return pos >= 0 ? { list: l.id, pos } : null;
+}
+
 const ctx: WebCtx = {
     popOp: () => platform.webPopOp(),
     publish: (j, r) => platform.webPublish(j, r),
@@ -46,6 +55,7 @@ const ctx: WebCtx = {
     applyOpen: brainWebApply,
     editing: brainWebEditing,
     playing: brainWebPlaying,
+    nowPlaying,
     setlists,
     setSetlists,
 };
