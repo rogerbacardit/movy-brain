@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #define WL_MAX_FILE (8u * 1024u * 1024u)
 #define WL_MAX_ID 36 /* legacy sets keep their 36-char UUID; new ones are short base36 */
@@ -210,6 +211,115 @@ static int parse_notes(wb_t *b, const char *s) {
     return 0;
 }
 
+
+/* ---- chains.json (engine "bulk" document) ----
+ * <count>\n then <count> items, each <byte-length>\n<bytes>; records of 6 items:
+ * slot, component ("synth","fx1","midi_fx1"..), module id, state blob (module JSON,
+ * may be empty/non-JSON), mix, lfo. Slots >= 16 are send buses (skipped).
+ * The state blob has "preset" (index) and, for some modules, "bank_name"
+ * ("Factory"/"User"). The preset NAME is not stored: it would come from the
+ * module's own preset list (module dir), which the host does not read. */
+#define WL_MAX_ITEMS 4096
+typedef struct { const char *p; size_t n; } wl_item_t;
+
+static int bulk_items(const char *txt, size_t len, wl_item_t *it, int *count) {
+    const char *e = txt + len, *p = txt;
+    long c = 0;
+    int digits = 0;
+    while (p < e && *p >= '0' && *p <= '9' && digits < 9) { c = c * 10 + (*p - '0'); p++; digits++; }
+    if (!digits || p >= e || *p != '\n' || c > WL_MAX_ITEMS || (size_t)c > len) return -1;
+    p++;
+    for (long k = 0; k < c; k++) {
+        long l = 0; digits = 0;
+        while (p < e && *p >= '0' && *p <= '9' && digits < 9) { l = l * 10 + (*p - '0'); p++; digits++; }
+        if (!digits || p >= e || *p != '\n') return -1;
+        p++;
+        if ((size_t)l > (size_t)(e - p)) return -1;
+        it[k].p = p; it[k].n = (size_t)l;
+        p += l;
+    }
+    *count = (int)c;
+    return 0;
+}
+
+static int item_eq(const wl_item_t *x, const char *s) { return x->n == strlen(s) && memcmp(x->p, s, x->n) == 0; }
+
+static int mod_id_ok(const wl_item_t *x) {
+    if (x->n == 0 || x->n > 48) return 0;
+    for (size_t i = 0; i < x->n; i++) {
+        char c = x->p[i];
+        if (!(isalnum((unsigned char)c) || c == '_' || c == '-' || c == '.')) return 0;
+    }
+    return 1;
+}
+
+static void emit_chains(wb_t *b, const char *root, const char *id) {
+    char path[1024];
+    wb_s(b, ",\"chains\":[");
+    if (snprintf(path, sizeof path, "%s/Sets/%s/chains.json", root, id) < (int)sizeof path) {
+        size_t len = 0;
+        char *txt = slurp(path, &len);
+        wl_item_t *it = txt ? malloc(sizeof *it * WL_MAX_ITEMS) : NULL;
+        int cnt = 0;
+        if (it && bulk_items(txt, len, it, &cnt) == 0 && cnt % 6 == 0) {
+            int first = 1;
+            for (int t = 0; t < 16; t++) {
+                int have = 0, nfx = 0;
+                const wl_item_t *syn = NULL;
+                for (int r = 0; r < cnt; r += 6) {
+                    long slot = 0; int ok = it[r].n > 0 && it[r].n < 6;
+                    for (size_t i = 0; ok && i < it[r].n; i++) {
+                        if (it[r].p[i] < '0' || it[r].p[i] > '9') ok = 0; else slot = slot * 10 + (it[r].p[i] - '0');
+                    }
+                    if (!ok || slot != t || !mod_id_ok(&it[r + 2])) continue;
+                    if (item_eq(&it[r + 1], "synth")) { if (!syn) { syn = &it[r]; have = 1; } }
+                    else nfx++;
+                }
+                if (!have && !nfx) continue;
+                if (!first) wb_s(b, ",");
+                first = 0;
+                wb_s(b, "{\"track\":"); wb_i(b, t);
+                wb_s(b, ",\"module\":");
+                if (syn) wb_str(b, syn[2].p, syn[2].n); else wb_s(b, "null");
+                long preset = -1; int origin = 0; /* 0 unknown 1 factory 2 user */
+                if (syn) {
+                    const char *sb = syn[3].p, *se = sb + syn[3].n;
+                    const char *pv = obj_get(sb, se, "preset");
+                    if (pv && pv < se && (isdigit((unsigned char)*pv))) {
+                        preset = 0;
+                        for (int d = 0; pv < se && isdigit((unsigned char)*pv) && d < 9; pv++, d++) preset = preset * 10 + (*pv - '0');
+                    }
+                    const char *bn = obj_get(sb, se, "bank_name");
+                    if (bn && bn < se && *bn == '"') {
+                        if (!strncasecmp(bn + 1, "factory", 7)) origin = 1;
+                        else if (!strncasecmp(bn + 1, "user", 4)) origin = 2;
+                    }
+                }
+                wb_s(b, ",\"preset\":");
+                if (preset >= 0) wb_i(b, preset); else wb_s(b, "null");
+                wb_s(b, ",\"presetName\":null,\"origin\":");
+                wb_s(b, origin == 1 ? "\"factory\"" : origin == 2 ? "\"user\"" : "\"unknown\"");
+                wb_s(b, ",\"fx\":[");
+                int ff = 1;
+                for (int r = 0; r < cnt; r += 6) {
+                    long slot = 0; int ok = it[r].n > 0 && it[r].n < 6;
+                    for (size_t i = 0; ok && i < it[r].n; i++) {
+                        if (it[r].p[i] < '0' || it[r].p[i] > '9') ok = 0; else slot = slot * 10 + (it[r].p[i] - '0');
+                    }
+                    if (!ok || slot != t || item_eq(&it[r + 1], "synth") || !mod_id_ok(&it[r + 2])) continue;
+                    if (!ff) wb_s(b, ",");
+                    ff = 0;
+                    wb_str(b, it[r + 2].p, it[r + 2].n);
+                }
+                wb_s(b, "]}");
+            }
+        }
+        free(it);
+        free(txt);
+    }
+    wb_s(b, "]");
+}
+
 int web_lib_set(const char *root, const char *id, char *out, size_t cap) {
     wb_t b = { out, cap, 0, 0 };
     if (cap) out[0] = '\0';
@@ -269,7 +379,9 @@ int web_lib_set(const char *root, const char *id, char *out, size_t cap) {
     }
     wb_s(&b, "],\"clips\":[");
     if (clips_b.bad) b.bad = 1; else wb_raw(&b, cbuf, clips_b.n);
-    wb_s(&b, "]}");
+    wb_s(&b, "]");
+    emit_chains(&b, root, id);
+    wb_s(&b, "}");
     free(cbuf);
     return wb_done(&b);
 }

@@ -159,7 +159,7 @@ const BUILD = { d: drums, h: hats, b: bass, c: chords, p: pad, l: lead, a: arp, 
 const TRACK = { d: 0, h: 1, b: 2, c: 3, p: 4, l: 5, a: 6, f: 7, v: 8, x: 9, k: 10, s: 11 };
 const TRACK_NAMES = ['KICK/DRUMS', 'HATS/PERC', 'BASS', 'CHORDS', 'PAD', 'LEAD', 'ARP', 'FX', 'VOX', 'PERC', 'PLUCK', 'STAB'];
 /* chains.json module per track: drum rack for 0,1,7,9; synths for the rest */
-const MODS = ['drums8w8', 'drums8w8', 'obxd', 'minijv', 'minijv', 'obxd', 'surge', 'drums8w8', 'minijv', 'drums8w8', 'surge', 'obxd'];
+const MODS = ['8w8', '8w8', 'obxd', 'minijv', 'minijv', 'obxd', 'surge', '8w8', 'minijv', '8w8', 'surge', 'obxd'];
 
 /* ---- scene plans: 8 slots, each {track letter: variant} or null (empty column) ---- */
 const PLAN_FULL = [
@@ -296,7 +296,7 @@ mkdirSync(join(OUT, 'Sets'), { recursive: true });
  * slot, chain component, module, state json, mix, lfo (src/track/chains-file.ts) */
 const bulk = (items) => items.length + '\n' + items.map((x) => Buffer.byteLength(x) + '\n' + x).join('');
 const chainsFor = (tracks, idx) => bulk([...tracks].sort((a, b) => a - b).flatMap((t) =>
-    [String(t), 'synth', MODS[t] ?? 'minijv', JSON.stringify({ mode: 0, preset: (idx * 3 + t * 5) % 12, octave_transpose: 0 }), '1.0000,0.0000,0,0.0000,0.00000', '']));
+    [String(t), 'synth', MODS[t] ?? 'minijv', JSON.stringify(MODS[t] === 'obxd' ? { preset: (idx * 3 + t * 5) % 12, bank_index: 0, bank_name: (idx + t) % 4 ? 'Factory' : 'User' } : MODS[t] === '8w8' ? { v: 4, pots: [] } : { mode: 0, preset: (idx * 3 + t * 5) % 12, octave_transpose: 0 }), '1.0000,0.0000,0,0.0000,0.00000', '']));
 const ids = SETS.map(() => uuid());
 const built = [];
 const libSets = [];

@@ -291,6 +291,22 @@ button:focus-visible,[tabindex]:focus-visible,select:focus-visible,input:focus-v
 .tr{display:flex;align-items:center;gap:6px;height:26px;background:#111113;border:1px solid #1e1e21;border-radius:5px;padding:0 8px 0 0;overflow:hidden;font:600 11px ui-monospace,Menlo,monospace;color:#bbb}
 .tr .tbar{width:5px;align-self:stretch;background:var(--tc);flex:none}.tr .tn{width:22px;text-align:right;color:var(--tc);flex:none}.tr .tc{flex:1;color:#777;font-weight:500}
 .tr.em{border-style:dashed;background:none}.tr.em .tn{color:#444}.tr.em .tbar{opacity:.3}
+/* tracks footer rows (phase D) */
+.tr{gap:6px}
+.tb{display:inline-flex;align-items:center;gap:3px;width:60px;flex:none;font:700 8px ui-monospace,Menlo,monospace;letter-spacing:.08em;border-radius:3px;padding:2px 4px;border:1px solid}
+.tb.SYNTH{color:#a99bff;border-color:#a99bff55;background:#a99bff12}.tb.DRUM{color:#ffa31a;border-color:#ffa31a55;background:#ffa31a12}.tb.SOUND{color:#2ee6c5;border-color:#2ee6c555;background:#2ee6c512}
+.tr button{font:600 11px ui-monospace,Menlo,monospace;background:none;border:1px solid transparent;border-radius:4px;color:#ddd;padding:2px 4px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tr button:disabled{cursor:not-allowed;opacity:.85}
+.tr .tm{width:104px;flex:none}.tr .tp{flex:1;color:#bbb}.tr .ta{flex:1;color:#666;font-weight:500}
+.to{display:inline-flex;align-items:center;flex:none;font:700 8px ui-monospace,Menlo,monospace;letter-spacing:.08em;white-space:nowrap;color:#666;width:56px;justify-content:flex-end}
+.to.u{color:var(--ac);border:1px solid color-mix(in srgb,var(--ac) 45%,transparent);border-radius:3px;padding:1px 4px;width:auto}
+.to.q{color:#555}
+.sfoot .th .sv{margin-left:auto;font:700 9px ui-monospace,Menlo,monospace;letter-spacing:.08em;color:#777;background:none;border:1px solid #2a2a30;border-radius:4px;padding:2px 8px;cursor:not-allowed;opacity:.6}
+@media (max-width:1529px){.tr .tm{width:84px}.to{width:auto}}
+/* clip popup footer: drag handle (.mid out of the page) + delete (needs an engine command) */
+#tip .ft{margin-top:5px;display:flex;justify-content:space-between;align-items:center}
+#tip .dgc{display:inline-flex;align-items:center;gap:4px;font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.08em;color:#000;background:var(--tc);border-radius:4px;padding:2px 9px;cursor:grab;user-select:none}
+#tip .tdel{display:inline-flex;align-items:center;justify-content:center;width:24px;height:20px;padding:0;border:1px solid #3a3a42;border-radius:4px;background:#222228;color:#aaa;cursor:not-allowed;opacity:.55}
 /* compact (window < 1530px) */
 @media (max-width:1529px){
  .songcol>.shead>.ctxbar,.songcol>.shead>.panel{flex:0 0 100%;min-width:0}
@@ -359,7 +375,7 @@ button:focus-visible,[tabindex]:focus-visible,select:focus-visible,input:focus-v
 </main>
 <div id="toasts"></div><div id="thtip"></div><div id="pm"></div>
 <div class="cfm" id="cfm" role="dialog" aria-modal="true" aria-labelledby="cfT"><div class="bx"><h3 id="cfT"></h3><p id="cfP"></p><div class="cbt"><button id="cfNo">CANCEL</button><button class="dg" id="cfYes">DELETE</button></div></div></div>
-<div id="tip"><h5 id="tipt"></h5><canvas id="tipc"></canvas><div class="tm"><span id="tipa"></span><span id="tipb"></span></div></div>
+<div id="tip"><h5 id="tipt"></h5><canvas id="tipc"></canvas><div class="tm"><span id="tipa"></span><span id="tipb"></span></div><div class="ft"><span class="dgc" id="tipd" draggable="true" title="Drag out of the page to save the clip as a .mid file. Copy/move between cells: Editing modules needs an engine command (not available yet)" aria-label="Drag handle: drop the clip as a MIDI file">⠿ .MID</span><button type="button" class="tdel" id="tipx" disabled title="Editing modules needs an engine command (not available yet)" aria-label="Delete clip (not available yet)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6"/></svg></button></div></div>
 <div id="pinscr"><h1>MOVY BRAIN</h1><div class="mut" style="font:500 11px ui-monospace,Menlo,monospace">PIN shown on the Move screen</div>
 <input id="pinin" maxlength="4" inputmode="numeric" autocomplete="off"><div id="pinerr"></div></div>
 <script>
@@ -640,6 +656,45 @@ function setSetColorOp(c){
   op('setSetColor',{set:id,color:c});
 }
 
+/* ---- track modules: chains[] from GET /api/set/<id> (engine chains.json). Unknown ids show as-is, type SYNTH ---- */
+var NOEDIT='Editing modules needs an engine command (not available yet)';
+var MODS={obxd:['OB-Xd','SYNTH','OBXD'],minijv:['MiniJV','SYNTH','MJV'],mjv:['MiniJV','SYNTH','MJV'],'8w8':['8w8 drum rack','DRUM','8w8'],surge:['Surge','SYNTH','SRG'],
+  moog:['Moog','SYNTH','MOOG'],hera:['Hera','SYNTH','HERA'],chiptune:['Chiptune','SYNTH','CHIP'],'303':['TB-303','SYNTH','303'],hush1:['Hush1','SYNTH','HUSH'],
+  osirus:['Osirus','SYNTH','OSI'],'model-72':['Model-72','SYNTH','M72'],sampler:['Sampler','SOUND','SMP']};
+function modInfo(id){var m=MODS[id];return m?{n:m[0],t:m[1],a:m[2]}:{n:id,t:'SYNTH',a:String(id).slice(0,4).toUpperCase()}}
+function chainOf(id,t){var c=S.sets[id],a=c&&c.chains;if(!a)return null;for(var i=0;i<a.length;i++)if(a[i].track===t)return a[i];return null}
+function presetLbl(k){return k.preset===null||k.preset===undefined?'—':'Preset '+k.preset}
+/* clipToMidi(clip): standard MIDI file, format 0, 96 PPQN, one track.
+   clip = {n:[{t,g,p,v}] (ticks/gate/pitch/velocity), len:ticks, m:track name, bpm:Set tempo, ch:MIDI channel 0-15} */
+var PPQN=96;
+function clipToMidi(clip){
+ function vlq(n){var b=[n&127];while((n>>=7))b.unshift((n&127)|128);return b}
+ var tr=[],nm=[],i,us=Math.round(6e7/(clip.bpm>0?clip.bpm:120)),ch=clip.ch||0;
+ for(i=0;i<clip.m.length;i++)nm.push(clip.m.charCodeAt(i)&127);
+ tr.push(0,0xFF,0x03,nm.length);tr=tr.concat(nm);
+ tr.push(0,0xFF,0x51,3,(us>>16)&255,(us>>8)&255,us&255);
+ tr.push(0,0xFF,0x58,4,4,2,24,8);
+ var ev=[];clip.n.forEach(function(n){ev.push([n.t,1,n.p,n.v],[n.t+Math.max(1,n.g),0,n.p,0])});
+ ev.sort(function(a,b){return a[0]-b[0]||a[1]-b[1]});
+ var last=0;ev.forEach(function(e){tr=tr.concat(vlq(e[0]-last),[(e[1]?0x90:0x80)|ch,e[2]&127,e[3]&127]);last=e[0]});
+ tr=tr.concat(vlq(Math.max(0,clip.len-last)),[0xFF,0x2F,0]);
+ var n=tr.length,h=[0x4D,0x54,0x68,0x64,0,0,0,6,0,0,0,1,0,PPQN,0x4D,0x54,0x72,0x6B,(n>>24)&255,(n>>16)&255,(n>>8)&255,n&255];
+ return new Uint8Array(h.concat(tr))}
+window.clipToMidi=clipToMidi;
+/* set a drag payload that makes the browser save the clip as .mid when dropped outside the page */
+function clipDragOut(e,r,t){
+  var id=S.sel.set,c=S.sets[id],k=clipOf(r,t);if(!k||!c)return;
+  var dt=e.dataTransfer,ch=chainOf(id,r),mi=ch&&ch.module?modInfo(ch.module):null;
+  dt.effectAllowed='copy';dt.setData('text/plain','Track '+(r+1)+' clip');
+  try{
+    var fn=((setName(id)||id)+'_T'+(r+1)+'_S'+(t+1)).replace(/[^A-Za-z0-9_-]+/g,'_')+'.mid',
+        bytes=clipToMidi({n:k.notes.map(function(n){return {t:n.tick,g:n.gate,p:n.pitch,v:n.vel||100}}),len:k.len*TPS,m:mi?mi.n:'Track '+(r+1),bpm:c.bpm,ch:mi&&mi.t==='DRUM'?9:0}),
+        url=URL.createObjectURL(new Blob([bytes],{type:'audio/midi'}));
+    dt.setData('DownloadURL','audio/midi:'+fn+':'+url);dt.setData('text/uri-list',url);
+    setTimeout(function(){URL.revokeObjectURL(url)},120000);
+  }catch(x){}
+}
+
 /* clip grid of the selected Set */
 var tipCell=null,tipTimer=0,tipSwitch=0;
 function renderGrid(){
@@ -678,11 +733,11 @@ function renderGrid(){
     var cnt=per[r].filter(Boolean).length,row=el('div','pr'+(r%4===0&&r?' nx':'')+(cnt?'':' em'));
     row.style.setProperty('--tc',GC[r]);
     row.appendChild(el('span','bl',r%4===0?bl[r/4]:''));
-    var lb=el('div','lb');lb.appendChild(el('b',null,r+1));lb.appendChild(el('small',null,cnt?cnt+' CL':'—'));row.appendChild(lb);
+    var lb=el('div','lb');lb.appendChild(el('b',null,r+1));var gch=c&&chainOf(id,r);lb.appendChild(el('small',null,gch&&gch.module?modInfo(gch.module).a:cnt?cnt+' CL':'—'));lb.title='Track '+(r+1)+(gch&&gch.module?' · '+modInfo(gch.module).n:'')+' · '+plu(cnt,'clip');row.appendChild(lb);
     for(t=0;t<SCENES;t++){
       var k=per[r][t],cell=el('div','c'+(k?' f':''));
       if(k){
-        cell.tabIndex=0;cell.setAttribute('role','button');
+        cell.tabIndex=0;cell.setAttribute('role','button');cell.draggable=true;cell.title='Drag out of the page to save as .mid';
         cell.dataset.r=r;cell.dataset.t=t;
         cell.setAttribute('aria-label','Track '+(r+1)+', scene '+(t+1)+(names[t]?' '+names[t]:'')+', MIDI clip, '+k.notes.length+' notes. Enter shows the preview');
       }
@@ -774,6 +829,9 @@ function tipClose(now){
     if(e.key==='Enter'){e.preventDefault();tipCell===c?tipClose(true):tipOpen(c)}else if(e.key==='Escape')tipClose(true);
   });
   g.addEventListener('focusout',function(e){var c=e.target.closest&&e.target.closest('.c.f');if(c&&!c.contains(e.relatedTarget))tipClose()});
+  g.addEventListener('dragstart',function(e){var c=e.target.closest&&e.target.closest('.c.f');if(!c)return;clipDragOut(e,+c.dataset.r,+c.dataset.t);tipClose(true)});
+  $('tipd').addEventListener('dragstart',function(e){if(!tipCell)return;clipDragOut(e,+tipCell.dataset.r,+tipCell.dataset.t)});
+  g.addEventListener('keydown',function(e){if(e.key==='Delete'||e.key==='Backspace'){var c=e.target.closest&&e.target.closest('.c.f');if(c){e.preventDefault();toast(NOEDIT,true)}}});
   tip.addEventListener('mouseenter',function(){clearTimeout(tipTimer)});
   tip.addEventListener('mouseleave',function(){tipClose()});
   window.addEventListener('resize',function(){tipClose(true)});
@@ -1350,15 +1408,31 @@ function tlDraw(c,ovI,ovBars){
   var all=0;st.forEach(function(s){all+=s.bars});
   fill($('tlr'),[el('span',null,'0:00'),el('span',null,plu(all,'bar')+(bpm>0?' · '+mmss(secsOf(all,bpm)):''))]);
 }
-/* TRACKS footer: phase D. Hooks: sctx() gives the effective song, setFacts(id).any[t] = clips on track t, .at[t][scene]. */
+/* TRACKS footer: read-only (module + preset come from chains.json via GET /api/set/<id>). Editing needs an engine command. */
+function otag(k){return k==='user'?el('span','to u','USER',{title:'USER preset'}):k==='factory'?el('span','to f','FACTORY',{title:'FACTORY preset'}):el('span','to q','?',{title:'Origin of the preset is not stored in the Set'})}
 function renderTracks(c){
-  var f=c&&setFacts(c.id),g=el('div','tg2'),t,tot=0;
+  var f=c&&setFacts(c.id),g=el('div','tg2'),t,tot=0,known=0;
   for(t=0;t<TRACKS;t++){
-    var n=f?f.any[t]:0;tot+=n?1:0;
-    var r=el('div','tr'+(n?'':' em'));r.style.setProperty('--tc',GC[t]);
-    r.appendChild(el('span','tbar'));r.appendChild(el('span','tn',t+1));r.appendChild(el('span','tc',n?plu(n,'clip'):'—'));g.appendChild(r);
+    var n=f?f.any[t]:0,ch=c?chainOf(c.id,t):null,mod=ch&&ch.module,r;
+    tot+=n?1:0;
+    if(mod){
+      known++;var mi=modInfo(mod);
+      r=el('div','tr');r.style.setProperty('--tc',GC[t]);
+      r.appendChild(el('span','tbar'));r.appendChild(el('b','tn',t+1));
+      r.appendChild(el('span','tb '+mi.t,mi.t,{title:mi.t+' module'}));
+      r.appendChild(el('button','tm',mi.n,{type:'button',disabled:'',title:NOEDIT+' · '+mi.n+(ch.fx&&ch.fx.length?' · FX: '+ch.fx.join(', '):'')}));
+      r.appendChild(el('button','tp',presetLbl(ch),{type:'button',disabled:'',title:NOEDIT+(ch.presetName?'':' · preset name is not stored in the Set')}));
+      r.appendChild(otag(ch.origin));
+    }else{
+      r=el('div','tr em');r.style.setProperty('--tc',GC[t]);
+      r.appendChild(el('span','tbar'));r.appendChild(el('b','tn',t+1));
+      r.appendChild(el('button','ta',c&&c.chains?'+ add module':(n?plu(n,'clip'):'—'),{type:'button',disabled:'',title:c&&c.chains?NOEDIT:''}));
+    }
+    g.appendChild(r);
   }
-  fill($('sfoot'),[(function(){var h=el('div','th');h.appendChild(el('b',null,'TRACKS'));h.appendChild(el('span',null,tot?tot+' with clips':''));return h})(),g]);
+  var th=el('div','th');th.appendChild(el('b',null,'TRACKS'));th.appendChild(el('span',null,known?known+' / 16 modules':tot?tot+' with clips':''));
+  th.appendChild(el('button','sv','Save as USER preset',{type:'button',disabled:'',title:NOEDIT}));
+  fill($('sfoot'),[th,g]);
 }
 function secPanel(c,i){
   var box=$('secs'),st=c.eff.steps,n=st.length,sf=setFacts(c.id),bpm=c.eff.bpm;
@@ -1387,7 +1461,7 @@ function secPanel(c,i){
     if(!any){bt=el('button','em',j+1,{disabled:'',title:'Track '+(j+1)+' has no clips in this Set','aria-label':'Track '+(j+1)+' has no clips'})}
     else{
       live.push(j);if(!m)na++;if(has)cl++;
-      bt=el('button',m?'mu':has?'':'nc',j+1,{'data-a':'tm','data-j':j,'aria-pressed':String(!m),title:'Track '+(j+1)+' · '+(m?'muted — click to unmute':'unmuted — click to mute')+(has?'':' · no clip in this scene')+' · Shift+click = solo','aria-label':'Track '+(j+1)+(has?'':', no clip in this scene')+(m?', muted':', unmuted')});
+      bt=el('button',m?'mu':has?'':'nc',j+1,{'data-a':'tm','data-j':j,'aria-pressed':String(!m),title:'Track '+(j+1)+(chainOf(c.id,j)&&chainOf(c.id,j).module?' · '+modInfo(chainOf(c.id,j).module).n:'')+' · '+(m?'muted — click to unmute':'unmuted — click to mute')+(has?'':' · no clip in this scene')+' · Shift+click = solo','aria-label':'Track '+(j+1)+(has?'':', no clip in this scene')+(m?', muted':', unmuted')});
     }
     bt.style.setProperty('--tc',GC[j]);q.appendChild(bt);dots.appendChild(q);
   }

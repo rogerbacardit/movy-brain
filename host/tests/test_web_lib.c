@@ -29,6 +29,13 @@ int main(int argc, char **argv) {
     put(root, "Sets/bad1/seq-state.json", "\x01garbage\n{{{ cl 0 0\n");
     put(root, "Sets/bad2/seq-state.json", "movy1\nbpm zz\ntk x\ncl 0 0 16 0 1:2:3\ncl 2 2 4 0 9:8:7:6:5;junk\n");
 
+    /* bulk chains.json: track0 obxd preset 4 Factory + fx; track2 8w8 (no preset); slot 19 = bus (skipped);
+     * item lengths are BYTES */
+    put(root, "Sets/abc1/chains.json", "24\n1\n05\nsynth4\nobxd51\n{\"preset\":4,\"bank_name\":\"Factory\",\"x\":{\"preset\":9}}0\n0\n1\n08\nmidi_fx19\nbranchage0\n0\n0\n1\n25\nsynth3\n8w87\n{\"v\":4}0\n0\n2\n198\nimported1\n10\n0\n0\n");
+    put(root, "Sets/bad3/chains.json", "30\n1\n0\n5\nsynth\n99\nobxd\n");   /* truncated */
+    put(root, "Sets/bad4/chains.json", "99999999999\nxx");
+    put(root, "Sets/bad5/chains.json", "6\n1\n0\n5\nsynth\n6\n../x/y\n1\n{\n0\n\n0\n\n");
+
     char o[4096];
     int n = web_lib_list(root, o, sizeof o);
     CHECK(n == (int)strlen(o));
@@ -44,6 +51,19 @@ int main(int argc, char **argv) {
     CHECK(strstr(o, "{\"i\":1,\"active\":0,\"mute\":1}"));
     CHECK(strstr(o, "{\"track\":0,\"slot\":1,\"len\":16,\"loop\":4,\"notes\":[{\"tick\":0,\"gate\":24,\"pitch\":36,\"vel\":29,\"step\":0},{\"tick\":96,"));
     CHECK(strstr(o, "{\"track\":1,\"slot\":0,\"len\":8,\"loop\":0,\"notes\":[]}"));
+
+    n = web_lib_set(root, "abc1", o, sizeof o);
+    CHECK(strstr(o, "\"chains\":[{\"track\":0,\"module\":\"obxd\",\"preset\":4,\"presetName\":null,\"origin\":\"factory\",\"fx\":[\"branchage\"]}"));
+    CHECK(strstr(o, "{\"track\":2,\"module\":\"8w8\",\"preset\":null,\"presetName\":null,\"origin\":\"unknown\",\"fx\":[]}"));
+    CHECK(!strstr(o, "imported") && !strstr(o, "\"track\":19"));
+    n = web_lib_set(root, "bad1", o, sizeof o);
+    CHECK(strstr(o, "\"chains\":[]"));
+    n = web_lib_set(root, "bad3", o, sizeof o);
+    CHECK(n > 0 && strstr(o, "\"chains\":[]"));
+    n = web_lib_set(root, "bad4", o, sizeof o);
+    CHECK(n > 0 && strstr(o, "\"chains\":[]"));
+    n = web_lib_set(root, "bad5", o, sizeof o);
+    CHECK(n > 0 && strstr(o, "\"chains\":[]"));
 
     const char *evil[] = { "../abc1", "abc1/../x", "..", "", "ABC", "a.b", "-x", "abc1\n",
                            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "/etc" };

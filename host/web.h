@@ -17,7 +17,7 @@
 #define WEB_PORT 7750
 #define WEB_MAX_HEADER 8192
 #define WEB_MAX_BODY 65536
-#define WEB_MAX_CLIENTS 4
+#define WEB_MAX_CLIENTS 8
 #define WEB_OP_MAX 4096        /* an op, with its NUL */
 #define WEB_OP_SLOTS 16
 #define WEB_SNAP_MAX 245760    /* a snapshot, with its NUL (240 KB: many Sets with livesets and overrides) */

@@ -242,7 +242,7 @@ static void test_integration(const char *root) {
     CHECK(strstr(ev, "event: rev\ndata: 2\n\n"));
     close(fd);
 
-    /* client limit: 4 idle sockets hold every slot, the 5th is refused */
+    /* client limit: WEB_MAX_CLIENTS idle sockets hold every slot, one more is refused */
     int idle[WEB_MAX_CLIENTS];
     for (int i = 0; i < WEB_MAX_CLIENTS; i++) idle[i] = conn(port);
     usleep(200000);
