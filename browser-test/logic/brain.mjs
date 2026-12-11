@@ -317,4 +317,24 @@ export async function run() {
     eq('panic needs both pads', P.panicDue(dn, 2000), false);
     dn.set(7, 1100);
     eq('not before 500 ms of both held', [P.panicDue(dn, 1599), P.panicDue(dn, 1600)].join(), 'false,true');
+
+    /* ---- per-section options: glide on the last section, mute mask, INTRO ---- */
+    {
+        const sg = (o) => ({ ...M.newSong('S', [0, 1]), bars: 1, bpm: 100, ...o });
+        const gl = { v: 1, intro: -1, songs: [sg({ stepEnd: [{ glide: false, ramp: 0 }, { glide: true, ramp: 3 }] }), { ...sg({}), bpm: 140 }] };
+        eq('GLIDE on the last section ramps its bars toward the next song', drive(started(gl), gl, 0, 6), '0:L1 4:L0 5:B14000 5:L1');
+        const stg = started(gl); drive(stg, gl, 0, 2);
+        eq('...and the ramp is as long as the glide', S.schedRampBpm(stg, 5 * 384 - 1), 13998);
+        const gm = { v: 1, intro: -1, songs: [sg({ stepEnd: [{ glide: true, ramp: 3 }, { glide: false, ramp: 0 }] })] };
+        eq('GLIDE on a middle section is inert', drive(started(gm), gm, 0, 3), '0:L1 2:STOP');
+        const mu = { v: 1, intro: -1, songs: [sg({ stepMute: [0b01, 0b10] })] };
+        const stm = S.schedNew();
+        eq('Play carries the first section mask', S.schedPlay(stm, mu)[0].mute, 1);
+        eq('the next section launch carries its mask', S.schedBar(stm, mu, 0, BPM)[0].mute, 2);
+        eq('no stepMute = no mute field', S.schedPlay(S.schedNew(), mk({}))[0].mute, undefined);
+        const it = { v: 1, intro: -1, songs: [sg({ stepIntro: 1 })] };
+        const sti = S.schedNew();
+        eq('INTRO section loops before the song', [S.schedPlay(sti, it)[0].scene, sti.phase].join(), '1,intro');
+        eq('Skip from the intro starts the song at step 1', (S.schedSkip(sti), S.schedBar(sti, it, 0, BPM)[0].scene), 0);
+    }
 }

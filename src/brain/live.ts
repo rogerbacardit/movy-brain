@@ -227,6 +227,10 @@ function run(actions: BrainAction[], boundary: number): void {
             if (!a.now) seqCmd('scene ' + a.scene);
             const song = a.song !== undefined ? brain.songs[a.song] : undefined;
             if (song) cueEnqueue(cueQ, cueCompile(song.cues[a.scene], devices, boundary));
+            if (a.mute !== undefined) {         // the section's muted-track mask lands on its bar line
+                const m = a.mute;
+                for (let tr = 0; tr < 16; tr++) cueEnqueue(cueQ, [{ at: boundary, kind: 'mute', track: tr, on: (m & (1 << tr)) !== 0 }]);
+            }
         } else if (a.kind === 'stop') { seqCmd('stop'); seqState.playing = false; }
         else if (a.kind === 'handoff') slHandoff();
     }
