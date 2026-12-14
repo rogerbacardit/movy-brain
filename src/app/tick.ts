@@ -1,7 +1,7 @@
 import { paramGet } from '../host/param.js';
 import { nightLED, nightButtonLED, nightTakeChanged, nightToast } from './night.js';
 import { portFor } from '../track/registry.js';
-import { appState, padOwnerModel, VIEW_KEYS, VIEW_KNOBS, VIEW_BROWSE, VIEW_CHAIN, VIEW_FILE_BROWSE, VIEW_MAIN_PARAMS, VIEW_CLIP_PARAMS, VIEW_FLAGS, VIEW_CPU, VIEW_VERSIONS, VIEW_SETS, VIEW_MIXER, VIEW_BRAIN } from './state.js';
+import { appState, padOwnerModel, VIEW_KEYS, VIEW_KNOBS, VIEW_BROWSE, VIEW_CHAIN, VIEW_FILE_BROWSE, VIEW_MAIN_PARAMS, VIEW_CLIP_PARAMS, VIEW_FLAGS, VIEW_CPU, VIEW_VERSIONS, VIEW_SETS, VIEW_MIXER, VIEW_BRAIN, VIEW_FAVS } from './state.js';
 import { mainPageActive } from '../seq/main-page.js';
 import { mixerHoldTick, mixerMeterDue, mixerPageActive } from '../seq/mixer-page.js';
 import { headerOnlyVM } from '../seq/header-vm.js';
@@ -21,6 +21,8 @@ import { renderCpuView, barPixels } from '../renderer/cpu-view.js';
 import { buildCpuPageVM } from '../seq/cpu-page-vm.js';
 import { cpuPageActive } from '../seq/cpu-page.js';
 import { brainLiveActive, brainPadColor, brainTick, buildBrainVM } from '../brain/live.js';
+import { renderFavsView } from '../renderer/favs-view.js';
+import { favsPageVM } from '../midi/favs-page.js';
 import { renderBrainView } from '../renderer/brain-view.js';
 import { keyboardState, baseNoteFor, padMapFor } from '../keyboard/state.js';
 import { isSounding } from '../keyboard/held-notes.js';
@@ -866,6 +868,9 @@ function tickBody(): void {
                             schwungBankFor(drawnPageOwner, schwungBody), chrome);
             jogToastShown = !!(chrome && chrome.footer);
             lightKnobRow(schwungBody);
+        } else if (appState.currentView === VIEW_FAVS) {
+            renderFavsView(favsPageVM());
+            updateSingleKnobLED(-1, 0);
         } else if (appState.currentView === VIEW_BRAIN) {
             renderBrainView(buildBrainVM());
             updateSingleKnobLED(-1, 0);   // nothing on this page turns
@@ -1172,7 +1177,7 @@ function tickBody(): void {
     // The CPU meter owns the whole screen down to row 62, and the strip's
     // per-tick clear would take its label row.
     const isFullScreenView = isBrowseView || appState.currentView === VIEW_CPU
-        || appState.currentView === VIEW_BRAIN
+        || appState.currentView === VIEW_BRAIN || appState.currentView === VIEW_FAVS
         || appState.currentView === VIEW_SETS || textEntryActive();
     // The strip repaints every tick, outside the dirty-frame block, so anything
     // that owns the whole screen has to be excluded here or the strip draws back

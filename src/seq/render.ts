@@ -42,14 +42,13 @@ export function resetSeqHeader(): void { headerText = ''; headerTtl = 0; }
 let text = '';
 let ttl = 0;
 
-/* Flat toast duration: ~1s at the device's ~196 ticks/s. Toasts were too
- * brief to read; every toast now shows for this fixed time regardless of any
- * value a caller passes. */
-const TOAST_TTL = 196;
+/* Default toast duration: ~1s at the device's ~196 ticks/s. A caller with
+ * something longer to read (the favourite toasts) passes its own `ticks`. */
+export const TOAST_TTL = 196;
 
-export function seqToast(msg: string): void {
+export function seqToast(msg: string, ticks?: number): void {
     text = msg;
-    ttl = TOAST_TTL;
+    ttl = ticks || TOAST_TTL;
 }
 
 export function seqToastActive(): boolean {

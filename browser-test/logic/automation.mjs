@@ -230,17 +230,17 @@ _log('\nclear + automation knob:');
         peekSeqCmdQueue().some((o) => o.startsWith('clipdel')), false);
 }
 
-/* ── toast shows a flat ~1s regardless of requested ttl ─────────────────── */
+/* ── toast shows a flat ~1s by default (a caller may ask for longer: favs) ─────────────────── */
 _log('\ntoast duration:');
 {
     const { seqToast, seqToastActive, seqToastTick, resetSeqToast } =
         await import('../../dist/esm/seq/render.js');
     resetSeqToast();
-    seqToast('hi', 10);            // request a short ttl (ignored)
+    seqToast('hi');                // default ttl
     let ticks = 0;
     while (seqToastActive()) { seqToastTick(); ticks++; if (ticks > 1000) break; }
-    // ~1s at the device's ~196 ticks/s; flat regardless of the requested ttl.
-    eq('toast shows ~1s (180–210 ticks) regardless of requested ttl', ticks >= 180 && ticks <= 210, true);
+    // ~1s at the device's ~196 ticks/s; flat by default.
+    eq('toast shows ~1s (180–210 ticks) by default', ticks >= 180 && ticks <= 210, true);
 }
 
 /* ── duplicate gesture (Copy held → source → dest, replace) ──────────────── */

@@ -72,6 +72,8 @@ import { padsPlayNotes } from '../seq/router-pads.js';
 import { padMuteGesture } from '../mixer/pad-mutes.js';
 import { openBrowser, loadSelectedModule } from '../browser/handler.js';
 import { openFileBrowser, navigateFileBrowser, activateFileBrowserItem, cancelFileBrowser } from '../browser/file-handler.js';
+import { favsPageIntercept, favsPageActive } from './favs-page.js';
+import { muteFavIntercept } from './mute-fav.js';
 import { seqHandleMidi, seqNotePadPlayed, seqNotePadReleased, muteHeld, muteMarkGestured, muteShiftHeld, muteTrack } from '../seq/router.js';
 import { anyStepHeld } from '../seq/step-edit.js';
 import { stepPageState, setStepPageSelected, stepPageAvailable } from '../seq/step-page.js';
@@ -309,6 +311,8 @@ export function onMidiMessageInternal(data: number[]): void {
     /* The track menu owns the controls while it is up (seq/track-menu-input.ts). */
     if (trackMenuMidi(data)) { appState.dirty = true; return; }
 
+    if (favsPageIntercept(data)) return;
+    if (!favsPageActive() && muteFavIntercept(data)) return;
     if (seqHandleMidi(data, appState.shiftHeld)) return;
     const status = data[0];
     const d1     = data[1];

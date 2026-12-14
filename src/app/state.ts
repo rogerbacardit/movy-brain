@@ -16,6 +16,7 @@ export const VIEW_VERSIONS    = 10;  // Backups (Settings -> BACKUPS)
 export const VIEW_SETS        = 11;  // movy's own Sets (Shift+Step 1)
 export const VIEW_MIXER       = 12;  // Session mixer (hold Session while latched)
 export const VIEW_BRAIN       = 13;  // Brain Live screen (Shift+Step 4)
+export const VIEW_FAVS        = 14;  // Favourite kits (hold Mute + Capture)
 
 /* A stable name for the screen constants above, for anything that has to SAY
  * which one is up: the probe, and whatever device scenario reads it. It lives
@@ -38,6 +39,7 @@ const VIEW_NAMES: Record<number, string> = {
     [VIEW_SETS]:        'sets',
     [VIEW_MIXER]:       'mixer',
     [VIEW_BRAIN]:       'brain',
+    [VIEW_FAVS]:        'favs',
 };
 
 export function viewName(view: number): string { return VIEW_NAMES[view] ?? 'unknown'; }

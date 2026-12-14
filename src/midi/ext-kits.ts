@@ -12,7 +12,9 @@
 import { pageOwnerOf } from '../app/page-owner.js';
 import { appState } from '../app/state.js';
 import { mlog } from '../log.js';
-import { seqToast } from '../seq/render.js';
+import { seqToast, TOAST_TTL } from '../seq/render.js';
+import { componentPort } from '../track/registry.js';
+import { moduleReadKey } from '../chain/config.js';
 import { platform } from '../platform/index.js';
 import { knobModel } from './router.js';
 import { extBaseForget } from './ext-param.js';
@@ -24,7 +26,13 @@ import {
 
 /* The file is read once and kept: a toggle is rare and a read is a host call. */
 let store: FavStore | null = null;
-const favs = (): FavStore => store ?? (store = loadFavorites((p) => platform.readFile(p)));
+export const favs = (): FavStore => store ?? (store = loadFavorites((p) => platform.readFile(p)));
+
+/** Toggle one favourite of module `id` and save the file (the favourites page's delete). */
+export function favToggleSaved(id: string, key: string): void {
+    store = toggleFavorite(favs(), id, key);
+    mlog('kits: favs page delete saved=' + saveFavorites(store, (p, d) => platform.writeFile(p, d)));
+}
 
 /* The name of the kit now loaded, as a toast. The module names a kit only once it
  * has loaded it, so the toast waits a few ticks (~0.35 s at ~196 ticks/s) before
@@ -32,7 +40,7 @@ const favs = (): FavStore => store ?? (store = loadFavorites((p) => platform.rea
 const TOAST_WAIT = 70;
 let toastIn = 0;
 let toastPrefix = '';
-function announceKit(prefix: string): void { toastPrefix = prefix; toastIn = TOAST_WAIT; }
+export function announceKit(prefix: string): void { toastPrefix = prefix; toastIn = TOAST_WAIT; }
 
 /* And the header names the kit for a few seconds, in the place that names the pad
  * (see app/tick.ts `schwungChromeFor`). A kit has dozens of pads, so the pad name
@@ -64,21 +72,27 @@ const favAccum: number[] = [];
 
 /* A favourite is "bank|index|name": the bank and index to jump to, and the name
  * to tell the entry apart if a module update reorders its list. */
-const keyOf = (bank: number | null, index: number, name: string | null): string =>
+export const keyOf = (bank: number | null, index: number, name: string | null): string =>
     `${bank ?? ''}|${index}|${name ?? ''}`;
 
-interface Target { page: NonNullable<ReturnType<typeof pageOwnerOf>['page']>; ref: ReturnType<typeof pageOwnerOf>['ref']; id: string }
+export interface Target { page: NonNullable<ReturnType<typeof pageOwnerOf>['page']>; ref: ReturnType<typeof pageOwnerOf>['ref']; id: string }
 
-function target(): Target | null {
+export function target(): Target | null {
     const model = knobModel();
     const owner = pageOwnerOf(model);
     if (!owner.page) { mlog('kits: no page under the knobs (module still loading, or none)'); return null; }
-    const id = (model as { moduleId?: string }).moduleId || (owner.ref ? owner.ref.componentKey : '');
+    /* The id the module reports for itself wins over the component key, so a
+     * favourite is filed under the module and not under "synth". */
+    let realId = '';
+    try {
+        if (owner.ref) realId = String(componentPort(owner.ref.track, owner.ref.componentKey).getParam(moduleReadKey(owner.ref.componentKey)) || '');
+    } catch { /* the port may not answer yet */ }
+    const id = (model as { moduleId?: string }).moduleId || realId || (owner.ref ? owner.ref.componentKey : '');
     if (!id) mlog('kits: page found but no module id');
     return id ? { page: owner.page, ref: owner.ref, id } : null;
 }
 
-const landed = (t: Target): void => { extBaseForget(t.ref); appState.dirty = true; };
+export const landed = (t: Target): void => { extBaseForget(t.ref); appState.dirty = true; };
 
 /** Push encoder 3: a random kit of the current bank; with Shift — or when the bank
  *  has nothing to draw from, like DR32's one-kit "Init" — of another bank. */
@@ -117,7 +131,7 @@ export function kitFavToggle(): void {
     if (!t || !at || !at.name) return;
     store = toggleFavorite(favs(), t.id, keyOf(at.bank, at.index, at.name));
     mlog('kits: fav saved=' + saveFavorites(store, (p, d) => platform.writeFile(p, d)));
-    seqToast(`FAV ${isFavorite(store, t.id, keyOf(at.bank, at.index, at.name)) ? '+' : '-'} ${at.name}`.slice(0, 26));
+    seqToast(`FAV ${isFavorite(store, t.id, keyOf(at.bank, at.index, at.name)) ? '+' : '-'} ${at.name}`.slice(0, 26), TOAST_TTL * 3);
     showKitInHeader(at.name);
 }
 
