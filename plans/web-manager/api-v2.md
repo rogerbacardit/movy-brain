@@ -84,6 +84,15 @@ Errors (strings): `bad op`, `unknown op`, `no such set`, `no such song`, `no suc
 `bad override field`, `bad steps override`, `song cannot move that way`, `no target liveset`, `unknown field`.
 Service-level: `editing on the Move`, `stop before deleting a song`, `set file unreadable`, `could not save ...`.
 
+## Clip ops (open Set only; no new Rust)
+
+`clipDel {set,track,slot}`, `clipCopy {set,track,from,to,replace?}`, `clipMove {set,track,from,to,replace?}`.
+Run by `web-clip.ts` with the engine's own session verbs (`clipdelat`, `clipcopy`+`clippaste`); `set` must be the
+open Set (`snapshot.open`), else `open this Set on the Move to edit its clips`. Errors: `track out of range`,
+`slot out of range`, `no clip there`, `slot occupied` (unless `replace:true`), `same slot`,
+`stop before editing clips` (delete / move while playing). Note: they overwrite the engine's clip clipboard and select the pasted slot.
+Still needing Rust: change module/preset on a track, "save as USER preset".
+
 ## Pendiente: scheduler (NOT implemented)
 
 `sched.ts` ignores all of this: `stepEnd` (glide/ramp per section end), `stepMute`, `stepIntro`, per-liveset

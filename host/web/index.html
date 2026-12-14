@@ -91,6 +91,7 @@ h1.tc{color:var(--sc)}
 .pr .c{height:15px;border-radius:2px;position:relative;background:#1b1b1e}
 .pr .c.f{background:var(--tc)}
 .pr .c.f:hover{outline:1px solid #fff;z-index:2}
+.pr .c.dov{outline:2px dashed #fff;z-index:3}
 .pr .c.f:focus-visible{outline:2px solid #fff;outline-offset:1px;z-index:3}
 /* clip popup: ONE fixed element at the right of the SETS column, never clipped by a scroll container */
 #tip{position:fixed;left:0;top:0;display:none;z-index:60;width:196px;background:#18181d;border:1px solid #3a3a42;border-radius:8px;padding:8px 9px;box-shadow:0 10px 30px #000c}
@@ -682,6 +683,21 @@ function clipToMidi(clip){
  return new Uint8Array(h.concat(tr))}
 window.clipToMidi=clipToMidi;
 /* set a drag payload that makes the browser save the clip as .mid when dropped outside the page */
+var dragClip=null;
+/* Clip edits go to the OPEN Set only (engine session verbs); the .mid of a closed Set is read from its file. */
+function clipEdit(name,r,t,to){
+  var id=S.sel.set;
+  if(!S.snap||S.snap.open!==id){toast('Open this Set on the Move to edit its clips',true);return}
+  var args={set:id,track:r},del=name==='clipDel',nm=del?'DELETE CLIP?':name==='clipMove'?'MOVE CLIP?':'COPY CLIP?';
+  if(del)args.slot=t;else{args.from=t;args.to=to}
+  function go(){
+    sop(name,args).then(function(res){if(res&&res.ok){setTimeout(function(){loadSet(id,true)},900);setTimeout(function(){loadSet(id,true)},2500)}});
+  }
+  var occ=!del&&clipOf(r,to);
+  if(del)ask(nm,[document.createTextNode('Track '+(r+1)+' · scene '+(t+1)+' is removed from '),el('b',null,(setName(id)||'').toUpperCase()),document.createTextNode('. The Move is changed too.')],'DELETE',go);
+  else if(occ){args.replace=true;ask('REPLACE CLIP?',[document.createTextNode('Track '+(r+1)+' · scene '+(to+1)+' already has a clip. It is overwritten.')],'REPLACE',go)}
+  else go();
+}
 function clipDragOut(e,r,t){
   var id=S.sel.set,c=S.sets[id],k=clipOf(r,t);if(!k||!c)return;
   var dt=e.dataTransfer,ch=chainOf(id,r),mi=ch&&ch.module?modInfo(ch.module):null;
@@ -736,9 +752,9 @@ function renderGrid(){
     var lb=el('div','lb');lb.appendChild(el('b',null,r+1));var gch=c&&chainOf(id,r);lb.appendChild(el('small',null,gch&&gch.module?modInfo(gch.module).a:cnt?cnt+' CL':'—'));lb.title='Track '+(r+1)+(gch&&gch.module?' · '+modInfo(gch.module).n:'')+' · '+plu(cnt,'clip');row.appendChild(lb);
     for(t=0;t<SCENES;t++){
       var k=per[r][t],cell=el('div','c'+(k?' f':''));
+      cell.dataset.r=r;cell.dataset.t=t;
       if(k){
-        cell.tabIndex=0;cell.setAttribute('role','button');cell.draggable=true;cell.title='Drag out of the page to save as .mid';
-        cell.dataset.r=r;cell.dataset.t=t;
+        cell.tabIndex=0;cell.setAttribute('role','button');cell.draggable=true;cell.title='Drag out of the page to save as .mid · drag to another slot of the track to move (Alt = copy) · Delete removes';
         cell.setAttribute('aria-label','Track '+(r+1)+', scene '+(t+1)+(names[t]?' '+names[t]:'')+', MIDI clip, '+k.notes.length+' notes. Enter shows the preview');
       }
       row.appendChild(cell);
@@ -829,9 +845,12 @@ function tipClose(now){
     if(e.key==='Enter'){e.preventDefault();tipCell===c?tipClose(true):tipOpen(c)}else if(e.key==='Escape')tipClose(true);
   });
   g.addEventListener('focusout',function(e){var c=e.target.closest&&e.target.closest('.c.f');if(c&&!c.contains(e.relatedTarget))tipClose()});
-  g.addEventListener('dragstart',function(e){var c=e.target.closest&&e.target.closest('.c.f');if(!c)return;clipDragOut(e,+c.dataset.r,+c.dataset.t);tipClose(true)});
+  g.addEventListener('dragstart',function(e){var c=e.target.closest&&e.target.closest('.c.f');if(!c)return;clipDragOut(e,+c.dataset.r,+c.dataset.t);dragClip={r:+c.dataset.r,t:+c.dataset.t};e.dataTransfer.effectAllowed='copyMove';tipClose(true)});
+  g.addEventListener('dragend',function(){dragClip=null;var o=g.querySelector('.c.dov');if(o)o.classList.remove('dov')});
+  g.addEventListener('dragover',function(e){var c=e.target.closest('.c');if(!dragClip||!c||+c.dataset.r!==dragClip.r||+c.dataset.t===dragClip.t)return;e.preventDefault();e.dataTransfer.dropEffect=e.altKey?'copy':'move';var o=g.querySelector('.c.dov');if(o&&o!==c)o.classList.remove('dov');c.classList.add('dov')});
+  g.addEventListener('drop',function(e){var c=e.target.closest('.c');if(!dragClip||!c||+c.dataset.r!==dragClip.r||+c.dataset.t===dragClip.t)return;e.preventDefault();c.classList.remove('dov');var d=dragClip;dragClip=null;clipEdit(e.altKey?'clipCopy':'clipMove',d.r,d.t,+c.dataset.t)});
   $('tipd').addEventListener('dragstart',function(e){if(!tipCell)return;clipDragOut(e,+tipCell.dataset.r,+tipCell.dataset.t)});
-  g.addEventListener('keydown',function(e){if(e.key==='Delete'||e.key==='Backspace'){var c=e.target.closest&&e.target.closest('.c.f');if(c){e.preventDefault();toast(NOEDIT,true)}}});
+  g.addEventListener('keydown',function(e){if(e.key==='Delete'||e.key==='Backspace'){var c=e.target.closest&&e.target.closest('.c.f');if(c){e.preventDefault();clipEdit('clipDel',+c.dataset.r,+c.dataset.t)}}});
   tip.addEventListener('mouseenter',function(){clearTimeout(tipTimer)});
   tip.addEventListener('mouseleave',function(){tipClose()});
   window.addEventListener('resize',function(){tipClose(true)});

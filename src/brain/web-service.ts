@@ -13,6 +13,7 @@
  * song; (c) the snapshot is published only if it differs from the last one. */
 
 import { type BrainSet, brainParse, brainSerialize, emptyBrain } from './model.js';
+import { CLIP_OPS, clipOp } from './web-clip.js';
 import { type SetlistStore, slSerialize } from './setlists.js';
 import { type FileIo, safeRead, safeWrite } from './safe-file.js';
 import { type WebOp, type WebState, applyOp, snapshot, webStateNew } from './web-api.js';
@@ -35,6 +36,8 @@ export interface WebCtx {
     editing(song: number): boolean;           // the knob editor has song (-1 = the song list)
     playing(): boolean;
     nowPlaying?(): { list: string; pos: number } | null;   // liveset entry playing now (the page's ▶)
+    clipExists?(track: number, slot: number): boolean;     // open Set's session: slot holds a clip
+    seq?(cmd: string): void;                               // engine command (clip ops)
     setlists(): SetlistStore;
     setSetlists(s: SetlistStore): boolean;    // false = could not be saved
 }
@@ -106,6 +109,7 @@ const SET_LEVEL = ['setSceneName', 'setSetColor'];
 /** Apply one op; returns an error text or null. */
 function handle(ctx: WebCtx, op: any): string | null {
     if (!op || typeof op !== 'object' || typeof op.op !== 'string') return 'bad op';
+    if (CLIP_OPS.includes(op.op)) return ctx.seq && ctx.clipExists ? clipOp({ ...ctx, seq: ctx.seq, clipExists: ctx.clipExists }, op) : 'unknown op';
     const setId = typeof op.set === 'string' ? op.set : '';
     const isOpen = setId !== '' && setId === ctx.openId();
     if (setId && !isOpen) {                    // a closed Set: re-read it so a stale cache never overwrites a hand edit
@@ -155,6 +159,7 @@ export function webServiceTick(ctx: WebCtx): void {
     snap.lastOps = lastOps;
     const np = ctx.nowPlaying?.();
     if (np) snap.playing = np;
+    snap.open = ctx.openId();                   // the Set that is open on the Move: its clips can be edited
     snap.opSeq = opSeq;                         // lets the page tell a new result from an old one
     const out = JSON.stringify(snap);
     if (out === lastJson) return;

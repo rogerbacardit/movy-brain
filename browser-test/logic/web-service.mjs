@@ -110,4 +110,25 @@ export async function run() {
     g.ops.push(j({ op: 'songSet', set: 'u1', song: 0, field: 'bpm', value: 111 }));
     S.webServiceTick(g.ctx);
     eq('not playing: no playing key', last(g).playing, undefined);
+
+    /* ---- clip ops on the open Set: engine verbs, nothing else ---- */
+    S.webServiceReset();
+    const c = mk();
+    const cmds = [], have = new Set(['3:0', '3:2']);
+    c.ctx.clipExists = (tr, sl) => have.has(tr + ':' + sl);
+    c.ctx.seq = (x) => cmds.push(x);
+    const run1 = (o) => { cmds.length = 0; c.ops.push(j(o)); S.webServiceTick(c.ctx); const r = last(c).lastOps.at(-1); return (r.ok ? 'ok' : r.error) + '|' + cmds.join(';'); };
+    eq('clipDel sends clipdelat', run1({ op: 'clipDel', set: 'u1', track: 3, slot: 2 }), 'ok|clipdelat 3 2');
+    eq('clipDel on an empty slot', run1({ op: 'clipDel', set: 'u1', track: 3, slot: 5 }), 'no clip there|');
+    eq('clipCopy = copy + paste', run1({ op: 'clipCopy', set: 'u1', track: 3, from: 0, to: 1 }), 'ok|clipcopy 3 0;clippaste 3 1');
+    eq('clipCopy onto a clip is refused...', run1({ op: 'clipCopy', set: 'u1', track: 3, from: 0, to: 2 }), 'slot occupied|');
+    eq('...unless replace', run1({ op: 'clipCopy', set: 'u1', track: 3, from: 0, to: 2, replace: true }), 'ok|clipcopy 3 0;clippaste 3 2');
+    eq('clipMove = copy + paste + delete the source', run1({ op: 'clipMove', set: 'u1', track: 3, from: 0, to: 4 }), 'ok|clipcopy 3 0;clippaste 3 4;clipdelat 3 0');
+    eq('a closed Set is refused', run1({ op: 'clipDel', set: 'u2', track: 3, slot: 0 }), 'open this Set on the Move to edit its clips|');
+    eq('bad track', run1({ op: 'clipDel', set: 'u1', track: 16, slot: 0 }), 'track out of range|');
+    eq('same slot', run1({ op: 'clipMove', set: 'u1', track: 3, from: 0, to: 0 }), 'same slot|');
+    c.playing = true;
+    eq('no delete / move while playing', [run1({ op: 'clipDel', set: 'u1', track: 3, slot: 0 }), run1({ op: 'clipMove', set: 'u1', track: 3, from: 0, to: 4 })].join(' / '), 'stop before editing clips| / stop before editing clips|');
+    eq('copy is fine while playing', run1({ op: 'clipCopy', set: 'u1', track: 3, from: 0, to: 4 }), 'ok|clipcopy 3 0;clippaste 3 4');
+    eq('snapshot says which Set is open', last(c).open, 'u1');
 }

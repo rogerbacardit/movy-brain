@@ -11,6 +11,7 @@ import { safeRead, safeWrite } from './safe-file.js';
 import { store, pl, ui, list } from './setlist-state.js';
 import { plCur, plReset } from './setlist-play.js';
 import { seqState } from '../seq/state.js';
+import { seqCmd } from '../seq/engine.js';
 import { appState } from '../app/state.js';
 import { type WebCtx, webServiceTick } from './web-service.js';
 
@@ -56,6 +57,8 @@ const ctx: WebCtx = {
     editing: brainWebEditing,
     playing: brainWebPlaying,
     nowPlaying,
+    clipExists: (t, s) => ((seqState.session[t]?.exist ?? 0) & (1 << s)) !== 0,
+    seq: seqCmd,
     setlists,
     setSetlists,
 };
