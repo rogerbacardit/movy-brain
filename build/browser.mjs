@@ -164,6 +164,7 @@ await esbuild.build({
         resolve(root, 'src/seq/mixer-input.ts'),
         resolve(root, 'src/mixer/track-volume.ts'),
         resolve(root, 'src/mixer/master-volume.ts'),
+        resolve(root, 'src/app/night.ts'),
         resolve(root, 'src/mixer/track-mutes.ts'),
         resolve(root, 'src/mixer/pad-mutes.ts'),
         resolve(root, 'src/seq/leds.ts'),

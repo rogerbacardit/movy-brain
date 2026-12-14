@@ -1,4 +1,5 @@
 import { portFor } from '../track/registry.js';
+import { nightLED } from '../app/night.js';
 import { engineOwnsPads } from '../track/pad-route.js';
 import { TRACK_COUNT } from '../track/ref.js';
 import { keyboardState, OCT_MIN, OCT_MAX } from './state.js';
@@ -21,7 +22,7 @@ export function noteOn(padNote: number, padMin: number, track: number, vel: numb
      * has already sounded this note from the audio thread, and a second copy
      * from here would double-trigger it. */
     if (!engineOwnsPads(track)) portFor(track).sendMidi(MidiNoteOn, midiNote, vel);
-    setLED(padNote, C_GREEN, true); // immediate green feedback before the next poll
+    nightLED(padNote, C_GREEN, true); // immediate green feedback before the next poll
 }
 
 /* The ledger — not the caller and not the currently active track — decides
@@ -31,7 +32,7 @@ export function noteOff(padNote: number, padMin: number): void {
     const n = noteReleased(padNote);
     if (n === undefined) return;
     emitNoteOff(n.track, n.pitch);
-    setLED(padNote, padColor(padNote, padMin, n.track, false), true);
+    nightLED(padNote, padColor(padNote, padMin, n.track, false), true);
 }
 
 /* Set the global tonic's pitch class, wrapping at the octave edges (B↔C).

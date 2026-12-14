@@ -13,6 +13,7 @@
  * router-buttons.ts (the modal/edit buttons). This file keeps the routing plus
  * the transport, encoders and arrows, which are one branch each. */
 
+import { nightButtonLED } from '../app/night.js';
 import {
     CC_PLAY, CC_REC,
     NUM_STEP_BUTTONS, PAD_MAX, PAD_MIN, STEP_NOTE_BASE,
@@ -147,9 +148,9 @@ export function seqHandleMidi(data: number[], shiftHeld: boolean): boolean {
             appState.initLedsDone = false; appState.initLedIndex = 0;
             seqToast('TRACKS ' + (g * GROUP_SIZE + 1) + '-' + (g * GROUP_SIZE + GROUP_SIZE)
                      + (g === before ? ' (only bank)' : ''));
-            setButtonLED(d1, WHITE_BRIGHT, true);
+            nightButtonLED(d1, WHITE_BRIGHT, true);
         } else {
-            setButtonLED(d1, WHITE_DIM, true);
+            nightButtonLED(d1, WHITE_DIM, true);
         }
         appState.dirty = true;
         return true;

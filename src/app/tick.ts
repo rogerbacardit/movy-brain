@@ -1,4 +1,5 @@
 import { paramGet } from '../host/param.js';
+import { nightLED, nightButtonLED, nightTakeChanged, nightToast } from './night.js';
 import { portFor } from '../track/registry.js';
 import { appState, padOwnerModel, VIEW_KEYS, VIEW_KNOBS, VIEW_BROWSE, VIEW_CHAIN, VIEW_FILE_BROWSE, VIEW_MAIN_PARAMS, VIEW_CLIP_PARAMS, VIEW_FLAGS, VIEW_CPU, VIEW_VERSIONS, VIEW_SETS, VIEW_MIXER, VIEW_BRAIN } from './state.js';
 import { mainPageActive } from '../seq/main-page.js';
@@ -543,6 +544,14 @@ function tickBody(): void {
     if (undoToastTick()) appState.dirty = true;
     /* Session toggle changes pad ownership: invalidate the seq LED cache and
      * re-init the instrument pad LEDs when returning to Note mode. */
+    if (nightTakeChanged()) {   /* LED brightness level changed: every LED repaints */
+        seqLedsInvalidate();
+        chromaticCache.fill(0);
+        drumCache.fill(255);
+        brainPadCache.fill(255);
+        seqToast(nightToast());
+        appState.dirty = true;
+    }
     if (seqState.sessionMode !== lastSessionMode) {
         lastSessionMode = seqState.sessionMode;
         seqLedsInvalidate();
@@ -621,15 +630,15 @@ function tickBody(): void {
             const p = PAD_MIN + i;
             const color = padColor(p, PAD_MIN, appState.activeTrack.index, false);
             chromaticCache[i] = color;
-            setLED(p, color, true);
+            nightLED(p, color, true);
         }
         appState.initLedIndex = i;
         /* The octave arrows finish the layout, so they are part of it: if the
          * budget cannot take them, do not mark the init done — retry next tick
          * rather than leave them dark for good. */
         if (appState.initLedIndex >= total && ledBudgetTake(2)) {
-            setButtonLED(MoveUp, WHITE_DIM, true);
-            setButtonLED(MoveDown, WHITE_DIM, true);
+            nightButtonLED(MoveUp, WHITE_DIM, true);
+            nightButtonLED(MoveDown, WHITE_DIM, true);
             appState.initLedsDone = true; appState.dirty = true;
         }
         return;
@@ -1075,8 +1084,8 @@ function tickBody(): void {
             // pads. (A track switch already opened one above.)
             if (!appState.drumActive) {
                 drumCacheStale = true;
-                setButtonLED(MoveUp, Black, true);
-                setButtonLED(MoveDown, Black, true);
+                nightButtonLED(MoveUp, Black, true);
+                nightButtonLED(MoveDown, Black, true);
             }
             // Invalidate once so non-grid pads (past the rack's width → Black) and every grid
             // pad overwrite colours left by the previous layout, which the
@@ -1105,7 +1114,7 @@ function tickBody(): void {
                 if (drumCache[i] !== color) {
                     if (!ledBudgetTake()) continue;   // cache left stale: retries next tick
                     drumCache[i] = color;
-                    setLED(p, color, true);
+                    nightLED(p, color, true);
                 }
             }
             appState.drumActive = true;
@@ -1117,8 +1126,8 @@ function tickBody(): void {
         chromaticCache.fill(0);
         drumCache.fill(0);
         if (!seqState.sessionMode) {
-            setButtonLED(MoveUp, WHITE_DIM, true);
-            setButtonLED(MoveDown, WHITE_DIM, true);
+            nightButtonLED(MoveUp, WHITE_DIM, true);
+            nightButtonLED(MoveDown, WHITE_DIM, true);
         }
     }
 
@@ -1133,7 +1142,7 @@ function tickBody(): void {
             if (brainPadCache[i] !== color) {
                 if (!ledBudgetTake()) continue;   // retries next tick
                 brainPadCache[i] = color;
-                setLED(PAD_MIN + i, color, true);
+                nightLED(PAD_MIN + i, color, true);
             }
         }
     } else if (!seqState.sessionMode && !isDrum && appState.initLedsDone) {
@@ -1149,7 +1158,7 @@ function tickBody(): void {
             if (chromaticCache[i] !== color) {
                 if (!ledBudgetTake()) continue;   // cache left stale: retries next tick
                 chromaticCache[i] = color;
-                setLED(p, color, true);
+                nightLED(p, color, true);
             }
         }
     }

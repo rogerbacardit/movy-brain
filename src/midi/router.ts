@@ -1,4 +1,5 @@
 import { trackRef } from '../track/ref.js';
+import { nightButtonLED, nightTurn } from '../app/night.js';
 import { pageOwnerOf, pageRefOf } from '../app/page-owner.js';
 import { schwungGridDrop } from '../renderer/schwung-grid.js';
 import { pageOwnerForComponent } from '../app/page-owner-virtual.js';
@@ -634,6 +635,12 @@ export function onMidiMessageInternal(data: number[]): void {
     /* Master volume knob (CC 79): with a track button held it edits that track's
      * level; otherwise it is the master (master-volume.ts). */
     if ((status & 0xF0) === 0xB0 && d1 === MASTER_CC) {
+        if (appState.shiftHeld) {   /* Shift + volume = LED brightness (night mode) */
+            const dl = decodeDelta(d2);
+            if (dl !== 0) nightTurn(dl);
+            appState.dirty = true;
+            return;
+        }
         if (volumeKnobDelta(d2)) {
             momentaryGesture();   // a volume edit means the release must not latch
             appState.dirty = true;
@@ -1220,16 +1227,16 @@ export function onMidiMessageInternal(data: number[]): void {
             if (d2 > 0 && focusGroupStep(gdir)) {
                 appState.initLedsDone = false; appState.initLedIndex = 0;
             }
-            setButtonLED(d1, d2 > 0 ? WHITE_BRIGHT : WHITE_DIM, true);
+            nightButtonLED(d1, d2 > 0 ? WHITE_BRIGHT : WHITE_DIM, true);
             appState.dirty = true;
             return;
         }
         if (trackIsDrum(appState.activeTrack.index)) return;
         if (d2 > 0) {
             changeOctave(appState.activeTrack.index, dir);
-            setButtonLED(d1, WHITE_BRIGHT, true);
+            nightButtonLED(d1, WHITE_BRIGHT, true);
         } else {
-            setButtonLED(d1, WHITE_DIM, true);
+            nightButtonLED(d1, WHITE_DIM, true);
         }
         appState.dirty = true;
         return;

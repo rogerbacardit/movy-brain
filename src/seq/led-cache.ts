@@ -1,4 +1,5 @@
 import { buttonHeld } from './button-held.js';
+import { nightLED, nightButtonLED } from '../app/night.js';
 import { WHITE_BRIGHT, WHITE_DIM } from './colors.js';
 /* Cached LED diff layer for the sequencer. Only changed colors are sent — so
  * unchanged frames cost nothing on the wire (davebox pattern).
@@ -45,7 +46,7 @@ export function cachedSetLED(note: number, color: number): void {
     if (lastNoteLed.get(note) === color) return;
     if (sentThisFrame >= FRAME_BUDGET) return; // over budget: retry next tick
     lastNoteLed.set(note, color);
-    setLED(note, color, true);
+    nightLED(note, color, true);
     sentThisFrame++;
 }
 
@@ -58,7 +59,7 @@ export function cachedSetButtonLED(cc: number, color: number): void {
     if (lastButtonLed.get(cc) === color) return;
     if (sentThisFrame >= FRAME_BUDGET) return; // over budget: retry next tick
     lastButtonLed.set(cc, color);
-    setButtonLED(cc, color, true);
+    nightButtonLED(cc, color, true);
     sentThisFrame++;
 }
 

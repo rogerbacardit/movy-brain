@@ -1,4 +1,5 @@
 import { mlog } from '../log.js';
+import { nightLED, nightButtonLED } from '../app/night.js';
 import { ledBudgetTake } from '../seq/led-cache.js';
 import { twisterFollow } from '../midi/ext-follow.js';
 
@@ -63,9 +64,9 @@ function writeKnobRow(colors: number[], nvs: (number | null)[]): void {
             if (!ledBudgetTake(2)) continue;
             lastKnobColor[physK] = color;
             /* notes 0-7: knob touch LEDs */
-            setLED(physK, color, true);
+            nightLED(physK, color, true);
             /* CC 71-78: knob indicator LEDs (same physical knob, different LED channel) */
-            setButtonLED(MoveKnob1 + physK, color, true);
+            nightButtonLED(MoveKnob1 + physK, color, true);
             /* A CHANGE IS LOGGED AS IT HAPPENS, beside the periodic sample: the
              * row is only written on a rendered frame, and an idle page renders
              * almost none, so a sample alone can miss the row lighting up when
@@ -106,7 +107,7 @@ export function updateSingleKnobLED(knob: number, nv: number): void {
         if (lastKnobColor[k] === color) continue;
         if (!ledBudgetTake(2)) continue;
         lastKnobColor[k] = color;
-        setLED(k, color, true);
-        setButtonLED(MoveKnob1 + k, color, true);
+        nightLED(k, color, true);
+        nightButtonLED(MoveKnob1 + k, color, true);
     }
 }
