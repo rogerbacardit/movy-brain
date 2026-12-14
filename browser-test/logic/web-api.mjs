@@ -86,14 +86,14 @@ export async function run() {
     bad('no set', { op: 'songSet', song: 0, field: 'name', value: 'x' });
     bad('unknown set', { op: 'songSet', set: 'nope', song: 0, field: 'name', value: 'x' });
     bad('__proto__ set', { op: 'songAdd', set: '__proto__' });
-    bad('songAdd bad scene', { op: 'songAdd', set: 'u1', order: [8] });
+    bad('songAdd bad scene', { op: 'songAdd', set: 'u1', order: [32] });
     bad('songDel unknown set', { op: 'songDel', set: 'nope', song: 0 });
     bad('songDel bad index', { op: 'songDel', set: 'u1', song: 2 });
     bad('stepBars 65', { op: 'stepBars', set: 'u1', song: 0, step: 0, bars: 65 });
     bad('stepBars bad step', { op: 'stepBars', set: 'u1', song: 0, step: 2, bars: 4 });
     bad('stepBars fractional', { op: 'stepBars', set: 'u1', song: 0, step: 0, bars: 1.5 });
     bad('stepAdd at out of range', { op: 'stepAdd', set: 'u1', song: 0, at: 2, scene: 0 });
-    bad('stepAdd scene 8', { op: 'stepAdd', set: 'u1', song: 0, at: 0, scene: 8 });
+    bad('stepAdd scene 32', { op: 'stepAdd', set: 'u1', song: 0, at: 0, scene: 32 });
     bad('stepAdd bars -1', { op: 'stepAdd', set: 'u1', song: 0, at: 0, scene: 0, bars: -1 });
     bad('stepDel last step', { op: 'stepDel', set: 'u1', song: 1, step: 0 });
     bad('stepDel bad step', { op: 'stepDel', set: 'u1', song: 0, step: 5 });
@@ -105,7 +105,7 @@ export async function run() {
     bad('setlistSongDel bad index', { op: 'setlistSongDel', list: 'sl1', song: 3 });
     bad('setlistSongMove first up', { op: 'setlistSongMove', list: 'sl1', song: 0, dir: -1 });
     bad('setlistSongMove bad dir', { op: 'setlistSongMove', list: 'sl1', song: 0, dir: 0 });
-    /* limits: 32 songs per setlist, 16 setlists, 128 steps, 8 songs per Set */
+    /* limits: 32 songs per setlist, 16 setlists, 128 steps, 32 songs per Set */
     let full = s0;
     for (let i = 0; i < 29; i++) full = W.applyOp(full, { op: 'setlistSongAdd', list: 'sl1', set: 'x' + i }).state;
     eq('setlist fills to 32', full.setlists.lists[0].songs.length, 32);
@@ -117,9 +117,9 @@ export async function run() {
     const big = W.applyOp(s0, { op: 'songSteps', set: 'u1', song: 0, steps: new Array(128).fill(1) }).state;
     eq('129th step rejected', W.applyOp(big, { op: 'stepAdd', set: 'u1', song: 0, at: 0, scene: 0 }).ok, false);
     let sg = s0;
-    for (let i = 0; i < 6; i++) sg = W.applyOp(sg, { op: 'songAdd', set: 'u1' }).state;
-    eq('8 songs per Set', sg.brains.u1.songs.length, 8);
-    eq('9th song rejected', W.applyOp(sg, { op: 'songAdd', set: 'u1' }).ok, false);
+    for (let i = 0; i < 30; i++) sg = W.applyOp(sg, { op: 'songAdd', set: 'u1' }).state;
+    eq('32 songs per Set', sg.brains.u1.songs.length, 32);
+    eq('33rd song rejected', W.applyOp(sg, { op: 'songAdd', set: 'u1' }).ok, false);
     bad('unknown field', { op: 'songSet', set: 'u1', song: 0, field: 'cues', value: 1 });
     bad('bad song index', { op: 'songSet', set: 'u1', song: 2, field: 'name', value: 'x' });
     bad('negative song index', { op: 'songSet', set: 'u1', song: -1, field: 'name', value: 'x' });
@@ -132,11 +132,11 @@ export async function run() {
     bad('unknown end', { op: 'songSet', set: 'u1', song: 0, field: 'end', value: 'loop' });
     bad('ramp 0', { op: 'songSet', set: 'u1', song: 0, field: 'ramp', value: 0 });
     bad('ramp 33', { op: 'songSet', set: 'u1', song: 0, field: 'ramp', value: 33 });
-    bad('intro 8', { op: 'songSet', set: 'u1', song: 0, field: 'intro', value: 8 });
+    bad('intro 32', { op: 'songSet', set: 'u1', song: 0, field: 'intro', value: 32 });
     bad('bridge -2', { op: 'songSet', set: 'u1', song: 0, field: 'bridge', value: -2 });
     bad('empty steps', { op: 'songSteps', set: 'u1', song: 0, steps: [] });
     bad('129 steps', { op: 'songSteps', set: 'u1', song: 0, steps: new Array(129).fill(0) });
-    bad('scene 8', { op: 'songSteps', set: 'u1', song: 0, steps: [8] });
+    bad('scene 32', { op: 'songSteps', set: 'u1', song: 0, steps: [32] });
     bad('scene 1.5', { op: 'songSteps', set: 'u1', song: 0, steps: [1.5] });
     bad('step bars 65', { op: 'songSteps', set: 'u1', song: 0, steps: [{ scene: 0, bars: 65 }] });
     bad('steps not an array', { op: 'songSteps', set: 'u1', song: 0, steps: 'x' });

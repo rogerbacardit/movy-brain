@@ -7,7 +7,8 @@
  *   section  SCENE n .......... STEP x/y
  *   progress bar of the bars played in the step, bars left beside it
  *   next     what comes after (scene / song / ramp / end)
- *   footer   status pills: 1 HOLD, 2 SKIP (inverted while active), armed song
+ *   footer   status pills: HOLD, SKIP, FILL (inverted while active), armed song
+ * While the PANIC pad (bottom-right) is held the screen counts down PANIC 4..1.
  *
  * The editor pages (songs, settings, order, cues) keep the frame: inverted
  * header with the title, the cursor row inverted, a detail line, then the icon
@@ -61,8 +62,47 @@ function nextLine(vm: BrainVM): string {
     return '';
 }
 
+/* Progress: bars played in the step, bars left beside the bar. Shared by the Live
+ * screen and the KO FX view (so the bar stays visible while an effect is held). */
+function drawProgress(vm: BrainVM, y4: number): void {
+    const BAR_X = 2, BAR_W = 92;
+    outline(BAR_X, y4, BAR_W, 6);
+    if (vm.bars > 0 && vm.step > 0) {
+        const played = Math.max(0, Math.min(vm.bars, vm.bars - vm.remaining + 1));
+        const fw = Math.round((BAR_W - 4) * played / vm.bars);
+        if (fw > 0) fill_rect(BAR_X + 2, y4 + 2, fw, 2, 1);
+    }
+    const left = vm.step > 0 ? vm.remaining + (vm.remaining === 1 ? ' BAR' : ' BARS') : '-';
+    fontPrint(W - fontWidth(left) - 2, y4 + 1, left, 1);
+}
+
+/* KO FX held on the two bottom pad rows: the mode in the big face, K1-K8 as 4+4 cells. */
+function renderKofx(vm: BrainVM): void {
+    const k = vm.kofx!;
+    /* 128x64: title 10-21, cells rows at 23 and 35 (label+value, 12px), bar on the last rows. */
+    fontPrintBig(2, 10, 'KO ' + k.name, 1);
+    const w = 32;
+    k.cells.forEach((c, i) => {
+        const x = (i & 3) * w, y = i < 4 ? 23 : 35;
+        fontPrint(x + ((w - fontWidth(c.label)) >> 1), y, trunc(c.label, w - 2), 1);
+        fontPrint(x + ((w - fontWidth(c.value)) >> 1), y + 7, c.value, 1);
+    });
+    drawProgress(vm, 57);
+}
+
+/* PANIC pad held: big countdown (nothing but the word in the first second). */
+function renderPanicHold(vm: BrainVM): void {
+    const t = vm.panicHold > 0 ? 'PANIC ' + vm.panicHold : 'PANIC';
+    fontPrintBig((W - fontWidthBig(t)) >> 1, 22, t, 1);
+    const h = 'KEEP HOLDING';
+    fontPrint((W - fontWidth(h)) >> 1, 42, h, 1);
+}
+
 function renderLive(vm: BrainVM): void {
-    drawHeader('LIVE', state(vm), true);
+    /* The pad rows' pages: S = scenes (< >), G = songs (Shift + < >, shown when there are several). */
+    drawHeader('LIVE S' + ((vm.scenePage ?? 0) + 1) + (vm.songPages > 1 ? ' G' + (vm.songPage + 1) : ''), state(vm), true);
+    if (vm.panicHeld) { renderPanicHold(vm); return; }
+    if (vm.kofx) { renderKofx(vm); return; }
     const name = vm.song ? vm.song.name + (vm.custom ? '*' : '') : 'NO SONG';
     fontPrintBig(2, 10, trunc(name, W - 4, fontWidthBig), 1);
     /* Secondary: tempo in a box, key, how the song ends. */
@@ -78,25 +118,16 @@ function renderLive(vm: BrainVM): void {
     const extra = [vm.intro ? 'INTRO' : '', vm.mute ? 'M' + popcount(vm.mute) : ''].filter(Boolean).join(' ');
     if (extra) fontPrint(2 + fontWidth(scn) + 6, y3, trunc(extra, W - 2 - fontWidth('STEP ' + step) - 6 - (2 + fontWidth(scn) + 6)), 1);
     fontPrint(W - fontWidth('STEP ' + step) - 2, y3, 'STEP ' + step, 1);
-    /* Progress: bars played in the step, bars left beside the bar. */
-    const BAR_X = 2, BAR_W = 92, y4 = 41;
-    outline(BAR_X, y4, BAR_W, 6);
-    if (vm.bars > 0 && vm.step > 0) {
-        const played = Math.max(0, Math.min(vm.bars, vm.bars - vm.remaining + 1));
-        const fw = Math.round((BAR_W - 4) * played / vm.bars);
-        if (fw > 0) fill_rect(BAR_X + 2, y4 + 2, fw, 2, 1);
-    }
-    const left = vm.step > 0 ? vm.remaining + (vm.remaining === 1 ? ' BAR' : ' BARS') : '-';
-    fontPrint(W - fontWidth(left) - 2, y4 + 1, left, 1);
+    drawProgress(vm, 41);
     const e = vm.song ? endTag(vm) : '';
     fontPrint(W - fontWidth(e) - 2, 49, e, 1);
     fontPrint(2, 49, trunc(vm.macroText || nextLine(vm), W - 8 - fontWidth(e)), 1);
     /* Footer: pills; inverted = active. */
     const FY = FOOTER_Y - 2;                       /* 9px pills end on the last row */
     fill_rect(0, FY, W, 9, 0);
-    let fx = tag(1, FY, '1 HOLD', vm.held) + 3;
-    fx = tag(fx, FY, '2 SKIP', vm.queued) + 3;
-    if (vm.hasFill) fx = tag(fx, FY, '3 FILL', vm.filling) + 3;
+    let fx = tag(1, FY, 'HOLD', vm.held) + 3;
+    fx = tag(fx, FY, 'SKIP', vm.queued) + 3;
+    if (vm.hasFill) fx = tag(fx, FY, 'FILL', vm.filling) + 3;
     if (vm.armedName) tag(fx, FY, 'ARM ' + trunc(vm.armedName, W - fx - 22), true);
     else if (vm.warn) fontPrint(fx, FY + 2, vm.warn, 1);
 }

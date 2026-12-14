@@ -1,7 +1,7 @@
 /* Brain data model — the songs of a Set, as plain data.
  *
  * Pure: no engine, no screen, no storage. A Set holds up to MAX_SONGS songs; a
- * song is an ORDER of scene refs (0-7, any order, repeats allowed, capped at
+ * song is an ORDER of scene refs (0-31, any order, repeats allowed, capped at
  * MAX_ORDER steps), how many bars each step lasts, what happens at its end and
  * its BPM. `intro` is the scene that loops, with no auto-advance, from Play
  * until the first song is launched.
@@ -18,8 +18,11 @@ import {
 } from './brain-ext.js';
 
 export const BRAIN_VERSION = 1;
-export const SCENES = 8;          // clip slots per track = scenes
-export const MAX_SONGS = 8;
+export const SCENES = 32;         // clip slots per track = scenes (engine CLIPS_PER_TRACK)
+export const SCENE_PAGE = 7;      // scenes per page of the Live pad row (column 7 is reserved)
+export const SCENE_PAGES = Math.ceil(SCENES / SCENE_PAGE);   // 5: the last page holds scenes 29-32
+export const MAX_SONGS = 32;
+export const SONG_PAGE = 7;       // songs per page of the Live pad row (column 7 is reserved)
 export const MAX_ORDER = 128;     // steps in one song's order
 export const MAX_BARS = 64;       // bars per step
 export const DEF_BARS = 4;
@@ -50,7 +53,7 @@ export interface Cue { t: CueKind; dev: number; a: number; b: number; c: number;
 
 export interface BrainSong extends StepExt {
     name: string;
-    /** Scene (0-7) played at each step, in order. Repeats are fine. */
+    /** Scene (0-31) played at each step, in order. Repeats are fine. */
     order: number[];
     /** Bars every step lasts, unless `stepBars` says otherwise. */
     bars: number;
@@ -66,9 +69,9 @@ export interface BrainSong extends StepExt {
     bpm: number;
     /** Musical key, shown on the Live screen (KEYS); '' = none. No transposition. */
     key: string;
-    /** Cues per scene (0-7), sent when that section starts. Always SCENES long. */
+    /** Cues per scene (0-31), sent when that section starts. Always SCENES long. */
     cues: Cue[][];
-    /** Scene (0-7) the Fill pad plays for one bar; -1 = no fill. */
+    /** Scene (0-31) the Fill pad plays for one bar; -1 = no fill. */
     fill: number;
     /** Live knobs 1-8: CC destination + last value. Always MACROS long. */
     macros: Macro[];
@@ -125,11 +128,11 @@ export function cueNorm(o: any): Cue {
 }
 
 /** The temporary default song: the scenes that hold a clip, in order (scenes
- *  1..8 when none does yet). `existing` is a bit per scene. */
+ *  1..8 when none does yet). `existing` is a bit per scene (32 bits). */
 export function defaultSong(existing: number): BrainSong {
     const order: number[] = [];
     for (let s = 0; s < SCENES; s++) if (existing & (1 << s)) order.push(s);
-    if (order.length === 0) for (let s = 0; s < SCENES; s++) order.push(s);
+    if (order.length === 0) for (let s = 0; s < 8; s++) order.push(s);   // nothing held: the first 8 scenes
     return newSong('SONG 1', order);
 }
 

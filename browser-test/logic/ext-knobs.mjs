@@ -13,7 +13,9 @@ export async function run() {
     const K1 = globalThis.MoveKnob1, JOG = globalThis.MoveMainKnob;
     const show = (as) => as.map((a) => a.kind === 'cc' ? `cc${a.cc}:${a.value}`
         : a.kind === 'knob' ? `knob${a.knob}:${a.delta}@${a.pos}`
-        : a.kind === 'reset' ? `reset${a.knob}` : `preset:${a.delta}`).join(' ');
+        : a.kind === 'reset' ? `reset${a.knob}`
+        : a.kind === 'random' ? 'random' : a.kind === 'fav' ? 'fav'
+        : a.kind === 'favTurn' ? `favTurn:${a.delta}` : `preset:${a.delta}`).join(' ');
 
     let st = createExtKnobState();
     const act = (ch, cc, v) => show(extKnobActions(st, ch, cc, v));
@@ -33,9 +35,14 @@ export async function run() {
     act(1, 15, 10);
     eq('Twister CC 15 is knob 8, signed', act(1, 15, 9), 'knob7:-1@9');
 
-    /* Encoder 2 sends CC 1 — the engine's mod wheel. Never a knob. */
-    act(1, 1, 10);
-    eq('Twister CC 1 (mod wheel) maps to nothing', act(1, 1, 20), '');
+    /* Encoder 2 sends CC 1 — the engine's mod wheel. Never a knob: it walks the
+     * favourite kits (the first value only sets the origin), and a push toggles. */
+    eq('Twister CC 1: the first value only sets the origin', act(1, 1, 10), '');
+    eq('Twister CC 1 turns through the favourites', act(1, 1, 20), 'favTurn:10');
+    eq('Twister CC 1 push (ch2) toggles a favourite', act(2, 1, 127), 'fav');
+    eq('Twister CC 1 release does nothing', act(2, 1, 0), '');
+    eq('Twister CC 2 push (ch2) is a random kit', act(2, 2, 127), 'random');
+    eq('Twister CC 2 release does nothing', act(2, 2, 0), '');
 
     /* The jog is geared down. */
     act(1, 0, 0);
@@ -131,8 +138,8 @@ export async function run() {
         eq('track 4 is purple', cs.trackColor(3), cs.PURPLE_T);
         eq('green is green on the Twister', co.twisterHue(cs.GREEN_T), 50);
         eq('an unknown colour falls back to green', co.twisterHue(999), co.TW_HUE_DEFAULT);
-        eq('assigned encoders get the colour', colours.filter((c) => c.startsWith('b1/')).length, 11);
-        eq('the 5 unassigned are put dark', colours.filter((c) => c.endsWith(':17')).length, 5);
+        eq('assigned encoders get the colour', colours.filter((c) => c.startsWith('b1/')).length, 12);
+        eq('the 5 unassigned are put dark', colours.filter((c) => c.endsWith(':17')).length, 4);
         colours.length = 0;
         fo.twisterFollow([0.5, null, null, null, null, null, null, null], 2000);
         drain();

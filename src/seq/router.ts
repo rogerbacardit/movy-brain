@@ -22,7 +22,7 @@ import { recToggle } from '../undo/rec-pass.js';
 import { loopHeld, loopWheel } from './loop-mode.js';
 import { momentaryGesture } from './momentary.js';
 import { sessionPad } from './session.js';
-import { brainLiveActive, brainPad, brainPadUp, brainPlay, brainStep } from '../brain/live.js';
+import { brainArrow, brainLiveActive, brainPad, brainPadUp, brainPlay, brainStep } from '../brain/live.js';
 import { requestLoopWindowAdopt, seqState } from './state.js';
 import { anyStepHeld, editNudge, editTranspose, editVelocity } from './step-edit.js';
 import { stepRecArrow, stepRecDown, stepRecEnd, stepRecUp } from './step-rec.js';
@@ -162,6 +162,7 @@ export function seqHandleMidi(data: number[], shiftHeld: boolean): boolean {
      * else fall through to the existing param page/chain nav. */
     if ((d1 === CC_LEFT || d1 === CC_RIGHT) && d2 > 0) {
         const dir = d1 === CC_RIGHT ? 1 : -1;
+        if (brainLiveActive()) { brainArrow(dir, shiftHeld); return true; }   // Live: scene / song pages
         if (stepRecArrow(dir)) return true;
         if (moduleBankArrow(dir)) return true;      // looper PERFORM: < > = effect page
         if (anyStepHeld()) return editNudge(dir, shiftHeld);

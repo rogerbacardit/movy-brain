@@ -11,6 +11,7 @@ export async function run() {
     const M = await import('../../dist/esm/brain/model.js');
     const S = await import('../../dist/esm/brain/sched.js');
 
+    eq('pages: 7 scenes and 7 songs, 32 of each = 5 pages', [M.SCENE_PAGE, M.SONG_PAGE, M.SCENE_PAGES, M.MAX_SONGS, M.SCENES].join(), '7,7,5,32,32');
     /* ---- data model ---- */
     eq('default song = scenes that hold a clip, in order', M.defaultSong(0b00000101).order.join(','), '0,2');
     eq('default song with no clips = scenes 1..8', M.defaultSong(0).order.join(','), '0,1,2,3,4,5,6,7');
@@ -21,12 +22,16 @@ export async function run() {
         [rt.songs[0].end, rt.songs[0].bridge, rt.songs[0].bpm, rt.intro].join(','), 'transition,5,120,3');
     eq('a newer version is dropped to no songs', M.brainParse({ v: 99, songs: [{ order: [0] }] }).songs.length, 0);
     eq('garbage is no songs', M.brainParse('x').songs.length, 0);
-    const wild = M.brainParse({ v: 1, intro: 99, songs: [{ order: [0, 9, -1, 2, 'x'], bars: 0, end: 'zzz', bpm: 5 }] });
+    const wild = M.brainParse({ v: 1, intro: 99, songs: [{ order: [0, 99, -1, 2, 'x'], bars: 0, end: 'zzz', bpm: 5 }] });
     eq('out-of-range scenes dropped', wild.songs[0].order.join(','), '0,2');
     eq('bars clamped, end falls back to stop, bpm to the floor',
-        [wild.songs[0].bars, wild.songs[0].end, wild.songs[0].bpm, wild.intro].join(','), '1,stop,20,7');
+        [wild.songs[0].bars, wild.songs[0].end, wild.songs[0].bpm, wild.intro].join(','), '1,stop,20,31');
     eq('order capped at 128 steps', M.brainParse({ v: 1, songs: [{ order: new Array(300).fill(1) }] }).songs[0].order.length, 128);
-    eq('songs capped at 8', M.brainParse({ v: 1, songs: new Array(20).fill({ order: [0] }) }).songs.length, 8);
+    eq('songs capped at 32', M.brainParse({ v: 1, songs: new Array(40).fill({ order: [0] }) }).songs.length, 32);
+    eq('scenes 0-31 are valid, 32 is not', M.brainParse({ v: 1, songs: [{ order: [0, 31, 32, 8] }] }).songs[0].order.join(','), '0,31,8');
+    eq('an 8-scene Set (old file) loads unchanged', M.brainParse({ v: 1, intro: 2, songs: [{ order: [0, 7], fill: 7, bridge: 1, cues: [[], [], [{ t: 'cc', dev: 0, a: 1, b: 2 }]] }] }).songs[0].cues.length, 32);
+    eq('fill / bridge / intro up to 31', (() => { const q = M.brainParse({ v: 1, intro: 31, songs: [{ order: [0], fill: 31, bridge: 40 }] }); return [q.intro, q.songs[0].fill, q.songs[0].bridge].join(); })(), '31,31,31');
+    eq('default song takes scenes above 8', M.defaultSong((1 << 31) | 1).order.join(','), '0,31');
     eq('per-step bars override the song default',
         [M.stepBarsOf({ bars: 4, stepBars: [0, 2] }, 0), M.stepBarsOf({ bars: 4, stepBars: [0, 2] }, 1)].join(','), '4,2');
 
@@ -122,6 +127,46 @@ export async function run() {
     st = S.schedNew(); S.schedOff(st);
     eq('off does nothing', drive(st, mk({}), 0, 9), '');
 
+    /* ---- engine status with 32 slots (sess=) ---- */
+    const ST = await import('../../dist/esm/seq/state.js');
+    ST.sessionFromStr('80000001.v.-.u,03.0.1.0');
+    eq('sess= 8-hex bitmap + base-32 slots (new engine)', JSON.stringify(ST.seqState.session[0]), JSON.stringify({ exist: parseInt('80000001', 16), playing: 31, queued: -1, selected: 30 }));
+    eq('sess= old 2-hex / digit groups still parse', JSON.stringify(ST.seqState.session[1]), JSON.stringify({ exist: 3, playing: 0, queued: 1, selected: 0 }));
+    eq('slot 31 bit is testable', (ST.seqState.session[0].exist & (1 << 31)) !== 0, true);
+    ST.songFromStr('0:1,31,40');
+    eq('song= takes scenes up to 31', ST.seqState.songScenes.join(), '1,31');
+
+    /* ---- scene jump (Live scene pad) ---- */
+    const jl = (a) => a.map((x) => 'L' + x.scene + (x.song !== undefined ? '@' + x.song : '')).join(' ');
+    b = mk({ bars: 4 }, [0, 1, 2]);
+    st = started(b);
+    drive(st, b, 0, 0);
+    eq('jump launches the scene (with its song, for the cues) and shows it as playing', [jl(S.schedJump(st, b, 9)), S.schedReadout(st, b, 0).scene].join('|'), 'L9@0|9');
+    eq('the song keeps counting: the step still ends on its own bar and goes to the NEXT step',
+        drive(st, b, 1, 3), '3:L1');
+    eq('the next step landing clears the jump', (drive(st, b, 4, 4), st.jump + ',' + S.schedReadout(st, b, 4).scene), '-1,1');
+    st = started(b); drive(st, b, 0, 0);
+    S.schedJump(st, b, 31); S.schedSkip(st);
+    eq('Skip after a jump goes to the step after the one interrupted', drive(st, b, 1, 1), '1:L1');
+    st = started(b); drive(st, b, 0, 0);
+    eq('jump to the scene already sounding does nothing', S.schedJump(st, b, 0).length, 0);
+    eq('jump past the last scene does nothing', S.schedJump(st, b, 32).length, 0);
+    st = started(b); drive(st, b, 0, 2);
+    S.schedJump(st, b, 20); S.schedHold(st, true);
+    eq('hold after a jump freezes it on the jumped scene (a recall keeps the jumped scene)',
+        [drive(st, b, 3, 12), st.jump].join('|'), '|20');
+    eq('releasing hold resumes the countdown', (S.schedHold(st, false), drive(st, b, 13, 14)), '13:L1');
+    st = started(b); drive(st, b, 0, 3);
+    eq('jump while the next step is in flight is ignored (the last bar)', [st.queued !== null, S.schedJump(st, b, 5).length].join(), 'true,0');
+    st = S.schedNew(); S.schedPlay(st, M.emptyBrain());
+    eq('jump with no song does nothing', S.schedJump(st, M.emptyBrain(), 1).length, 0);
+    const ib = { v: 1, intro: 2, songs: mk({}).songs };
+    st = S.schedNew(); S.schedPlay(st, ib);
+    eq('jump during the intro does nothing', S.schedJump(st, ib, 1).length, 0);
+    b = mk({ bars: 4, fill: 6 }, [0, 1]);
+    st = started(b); drive(st, b, 0, 0); S.schedJump(st, b, 12);
+    eq('a fill after a jump returns to the jumped scene', [jl(S.schedFill(st, b)), drive(st, b, 1, 1)].join('|'), 'L6|1:L12');
+
     /* ---- fase B: editing ---- */
     const E = await import('../../dist/esm/brain/edit.js');
     const D = await import('../../dist/esm/brain/devices.js');
@@ -135,7 +180,7 @@ export async function run() {
     eq('step bars override then clear', (M.songStepBarsAdd(song, 1, 2), M.songStepBarsAdd(song, 1, -9), M.stepBarsOf(song, 1)), song.bars);
     const bb = M.emptyBrain();
     eq('add song names do not collide', (M.brainAddSong(bb), M.brainDeleteSong(bb, 0), M.brainAddSong(bb), bb.songs[0].name), 'SONG 1');
-    eq('song count capped', (() => { const q = M.emptyBrain(); for (let k = 0; k < 12; k++) M.brainAddSong(q); return q.songs.length; })(), 8);
+    eq('song count capped', (() => { const q = M.emptyBrain(); for (let k = 0; k < 40; k++) M.brainAddSong(q); return q.songs.length; })(), 32);
     eq('key round trip, bad key dropped', [M.brainParse(M.brainSerialize({ v: 1, intro: -1, songs: [{ ...M.newSong('K', [0]), key: 'F#m' }] })).songs[0].key,
         M.brainParse({ v: 1, songs: [{ order: [0], key: 'H9' }] }).songs[0].key].join(), 'F#m,');
     /* the editor state machine */
@@ -196,7 +241,7 @@ export async function run() {
     kb.intro = -1;
     eq('INTRO: 4 detents per step, reversal drops the residue', (turn(7, 3), turn(7, -3), kb.intro, turn(7, 4), kb.intro), 0);
     eq('BARS: 2 detents per step', (so.bars = 8, turn(1, 1), so.bars, turn(1, 1), so.bars), 9);
-    eq('BRIDGE clamps at the last scene', (turn(4, 4 * 99), so.bridge), 7);
+    eq('BRIDGE clamps at the last scene', (turn(4, 4 * 99), so.bridge), 31);
     eq('a small knob never jumps: 1 step per 4 detents even when fast', (kb.intro = -1, turn(7, 4, 9000), turn(7, 4, 9001), turn(7, 4, 9002), kb.intro), 2);
     eq('BPM 0.1 survives a round trip', (so.bpm = 124.5, M.brainParse(JSON.parse(JSON.stringify(M.brainSerialize(kb)))).songs[0].bpm), 124.5);
 
@@ -269,7 +314,7 @@ export async function run() {
     b = fb(); st = started(b); drive(st, b, 0, 0); S.schedFill(st, b); S.schedHold(st, true);
     eq('hold + fill: returns and holds the countdown', (drive(st, b, 1, 5), S.schedReadout(st, b, 5).remaining), 4);
     eq('readout flags', (() => { const t = started(fb()); const r = S.schedReadout(t, fb(), 0); return r.hasFill + ',' + r.filling; })(), 'true,false');
-    eq('fill round trips; garbage clamps', M.brainParse(M.brainSerialize(fb())).songs[0].fill + ',' + M.brainParse({ v: 1, songs: [{ order: [0], fill: 99 }] }).songs[0].fill, '5,7');
+    eq('fill round trips; garbage clamps', M.brainParse(M.brainSerialize(fb())).songs[0].fill + ',' + M.brainParse({ v: 1, songs: [{ order: [0], fill: 99 }] }).songs[0].fill, '5,31');
 
     /* ---- Fase C: macros ---- */
     const MA = await import('../../dist/esm/brain/macros.js');
@@ -313,10 +358,16 @@ export async function run() {
     eq('clock: one wanting it turns the single USB bus on', DV.clockWanted([{ name: 'B', channel: 2, clockOut: true, leadMs: 0, acceptsPc: true }]), true);
     const msgs = P.panicMsgs();
     eq('panic = notes off + sound off on 16 channels, then Stop', [msgs.length, msgs[0].join(), msgs[msgs.length - 1].join()].join('|'), '33|11,176,123,0|15,252,0,0');
-    const dn = new Map([[6, 1000]]);
-    eq('panic needs both pads', P.panicDue(dn, 2000), false);
-    dn.set(7, 1100);
-    eq('not before 500 ms of both held', [P.panicDue(dn, 1599), P.panicDue(dn, 1600)].join(), 'false,true');
+    eq('panic pad is index 7, held 5 s', P.PANIC_PAD + ',' + P.PANIC_MS, '7,5000');
+    eq('panic not before 5 s held', [P.panicDue(1000, 5999), P.panicDue(1000, 6000), P.panicDue(0, 99999)].join(), 'false,true,false');
+    eq('panic countdown by elapsed time',
+        [0, 999, 1000, 1999, 2000, 3000, 4000, 4999, 5000].map((e) => P.panicCount(10, 10 + e)).join(), '0,0,4,4,3,2,1,1,0');
+    {
+        let toggles = 0, prev = P.panicBlink(1, 1);
+        const per = [0, 0];
+        for (let e = 0; e < 5000; e += 10) { const b = P.panicBlink(1, 1 + e); if (b !== prev) { toggles++; per[e < 2500 ? 0 : 1]++; } prev = b; }
+        eq('panic blink gets faster (more toggles in the second half)', per[1] > per[0] && toggles > 10, true);
+    }
 
     /* ---- per-section options: glide on the last section, mute mask, INTRO ---- */
     {

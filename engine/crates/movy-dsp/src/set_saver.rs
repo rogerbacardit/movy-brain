@@ -56,6 +56,9 @@ pub enum Job {
     /// a delete can never race an autosave of the same Set.
     Lib(crate::set_lib_jobs::LibCmd),
     Flush,
+    /// Make the Set's live `chains.json` its base (the user's gesture). Queued
+    /// behind the audio thread's save of the work in hand, so it sees it.
+    Base { uuid: String },
     /// Read a Set's chains ahead of its open, for the chain loader to build.
     /// File work, so it is the saver's; the answer is `take_preload`.
     Preload { uuid: String },
@@ -91,6 +94,10 @@ struct Shared {
     phase: Phase,
     gen: u32,
     reason: String,
+    /// Bases written on request, counted so the UI can tell its gesture landed
+    /// (`base=<n>`) or not (`basefail=<n>`).
+    bases: u32,
+    basefails: u32,
     /// Outstanding saves. The UI's `flush` waits for this to reach zero.
     dirty: u32,
     /// Bytes for the audio thread to apply: (payload, chains, gen).
@@ -162,6 +169,7 @@ pub fn parse_cmd(val: &str, cur: &str) -> Option<Job> {
             Some(Job::Gc { keep, paths: crate::set_gc::GcPaths::from_cmd(&sets, &pages) })
         }
         "flush" => Some(Job::Flush),
+        "base" => Some(Job::Base { uuid: cur.to_string() }),
         "preload" => Some(Job::Preload { uuid: it.next()?.to_string() }),
         "unpreload" => Some(Job::Unpreload),
         "lib" => crate::set_lib_jobs::parse(val.trim_start().strip_prefix("lib")?).map(Job::Lib),
@@ -251,6 +259,9 @@ fn do_open(store: &SetStore, shared: &Arc<Mutex<Shared>>, uuid: &str, seed: Opti
         publish_versions(store, shared, uuid);
     }
 
+    /* The base is made BEFORE anything can rewrite chains.json, so it is the
+     * Set as it was last saved. Never overwrites. */
+    store.ensure_base(uuid);
     let had_files = store.has_state(uuid);
     let best = store.read_best(uuid);
     let mut sh = shared.lock().unwrap();
@@ -260,7 +271,7 @@ fn do_open(store: &SetStore, shared: &Arc<Mutex<Shared>>, uuid: &str, seed: Opti
             sh.gen = p.gen;
             sh.phase = Phase::Ready;
             sh.reason.clear();
-            sh.loaded = Some((p.payload, store.read_chains(uuid).unwrap_or_default(), p.gen));
+            sh.loaded = Some((p.payload, store.read_open_chains(uuid).unwrap_or_default(), p.gen));
         }
         /* Files that exist but do not parse are NOT an empty Set. Reading them
          * as one is how a Set gets blanked; the UI's recovery is scoped to a
@@ -509,8 +520,13 @@ fn worker(root: String, shared: Arc<Mutex<Shared>>, rx: std::sync::mpsc::Receive
                 }
             }
             Msg::Work(Job::Flush) => {}
+            Msg::Work(Job::Base { uuid }) => {
+                let ok = store.save_base(&uuid);
+                let mut sh = shared.lock().unwrap();
+                if ok { sh.bases += 1 } else { sh.basefails += 1 }
+            }
             Msg::Work(Job::Preload { uuid }) => {
-                let chains = store.read_chains(&uuid).unwrap_or_default();
+                let chains = store.read_open_chains(&uuid).unwrap_or_default();
                 shared.lock().unwrap().preloaded = Some((uuid, chains));
             }
             Msg::Work(Job::Unpreload) => {}
@@ -527,6 +543,8 @@ impl Saver {
             gen: 0,
             reason: String::new(),
             dirty: 0,
+            bases: 0,
+            basefails: 0,
             loaded: None,
             failed_open: None,
             versions: String::new(),
@@ -583,6 +601,8 @@ impl Saver {
         if !sh.reason.is_empty() {
             s.push_str(&format!(" reason={}", sh.reason));
         }
+        if sh.bases > 0 { s.push_str(&format!(" base={}", sh.bases)); }
+        if sh.basefails > 0 { s.push_str(&format!(" basefail={}", sh.basefails)); }
         s
     }
 
@@ -1160,5 +1180,33 @@ mod tests {
         s2.submit(parse_cmd(&format!("gc keep=other sets={base}/MoveSets"), "").unwrap());
         s2.drain_for_test();
         assert!(std::path::Path::new(&format!("{root}/{id}/seq-state.json")).exists());
+    }
+
+    /* First open makes the base; a later open loads the base even though the
+     * live chains differ; the `base` command replaces it. */
+    #[test]
+    fn open_loads_the_base_and_the_command_replaces_it() {
+        let root = tmp("base");
+        let doc = |m: &str| crate::chain_state::pack(&["0".into(), "synth".into(), m.into(),
+            "".into(), "1.0000,0.0000,0".into(), "".into()]);
+        let st = SetStore::new(&root);
+        st.write("u1", "movy1\ncl 0 0 16 0 0:24:60:100\n", 1, &doc("a")).unwrap();
+        let sv = Saver::new(&root);
+        sv.submit(Job::Open { uuid: "u1".into(), seed: None });
+        sv.drain_for_test();
+        assert_eq!(st.read_base("u1").as_deref(), Some(doc("a").as_str()), "first open makes the base");
+        assert_eq!(sv.take_loaded().unwrap().1, doc("a"));
+
+        st.write("u1", "movy1\ncl 0 0 16 0 0:24:60:100\n", 2, &doc("b")).unwrap();
+        sv.submit(Job::Open { uuid: "u1".into(), seed: None });
+        sv.drain_for_test();
+        assert_eq!(sv.take_loaded().unwrap().1, doc("a"), "the base wins over the live chains");
+
+        sv.submit(Job::Base { uuid: "u1".into() });
+        sv.drain_for_test();
+        assert!(sv.status().contains("base=1"));
+        sv.submit(Job::Open { uuid: "u1".into(), seed: None });
+        sv.drain_for_test();
+        assert_eq!(sv.take_loaded().unwrap().1, doc("b"));
     }
 }

@@ -551,7 +551,7 @@ _origLog('\nTest: Brain setlists');
     const SL = await import('../dist/esm/brain/setlists.js');
     const rows = []; for (let i = 0; i < 34; i++) rows.push((i + 1) + ' SONG NAME ' + i);
     const vm = { phase: 'song', song: null, step: 0, total: 0, remaining: 0, held: false, queued: false, ramp: false, songIdx: 0,
-        armed: -1, scene: -1, bars: 0, next: { kind: 'none' }, bpm: 120, playing: false, enabled: true, scenes: 8, nextText: '',
+        armed: -1, scene: -1, bars: 0, next: { kind: 'none' }, bpm: 120, playing: false, enabled: true, scenes: 32, scenePage: 0, scenePages: 4, songPage: 0, songPages: 1, nextText: '',
         armedName: '', warn: '',
         list: { title: 'TOUR', right: '32/32', rows, rowsRight: rows.map(() => '120 AM'), sel: 20, detail: '', footer: ['delete'], confirm: '' } };
     fillRectCount = 0;

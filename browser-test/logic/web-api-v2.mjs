@@ -22,7 +22,7 @@ export async function run() {
     const oldJson = j(M.brainSerialize(s0.brains.u1));
     eq('old brain serialises without new keys', /sceneNames|color|stepEnd|stepMute|stepIntro/.test(oldJson), false);
     const sn0 = W.snapshot(s0);
-    eq('snapshot defaults', [sn0.brains.u1.sceneNames.join('|'), sn0.brains.u1.color, sn0.brains.u1.songs[0].stepIntro, sn0.brains.u1.songs[0].steps[0].glide, sn0.brains.u1.songs[0].steps[0].mute].join(), '|||||||,-1,-1,false,0');
+    eq('snapshot defaults', [sn0.brains.u1.sceneNames.join('|'), sn0.brains.u1.color, sn0.brains.u1.songs[0].stepIntro, sn0.brains.u1.songs[0].steps[0].glide, sn0.brains.u1.songs[0].steps[0].mute].join(), '|||||||||||||||||||||||||||||||,-1,-1,false,0');
     eq('ARCHIVED is always the last liveset', [sn0.setlists.length, sn0.setlists[2].id, sn0.setlists[2].archived].join(), '3,archived,true');
     eq('limits published', [sn0.limits.livesets, sn0.limits.sections, sn0.limits.livesetSongs].join(), '16,128,32');
 
@@ -34,7 +34,7 @@ export async function run() {
     eq('clearing the last name drops the field', 'sceneNames' in M.brainSerialize(s.brains.u1), false);
     bad('scene name too long', { op: 'setSceneName', set: 'u1', scene: 0, name: 'ABCDEFGHI' });
     bad('scene name non-ascii', { op: 'setSceneName', set: 'u1', scene: 0, name: 'ñ' });
-    bad('scene 8', { op: 'setSceneName', set: 'u1', scene: 8, name: 'X' });
+    bad('scene 32', { op: 'setSceneName', set: 'u1', scene: 32, name: 'X' });
     bad('scene name unknown set', { op: 'setSceneName', set: 'zz', scene: 0, name: 'X' });
     s = ap(s0, { op: 'setSetColor', set: 'u2', color: 15 });
     eq('color set', [W.snapshot(s).brains.u2.color, M.brainSerialize(s.brains.u2).color].join(), '15,15');
@@ -62,7 +62,7 @@ export async function run() {
     bad('stepEnd bad step', { op: 'stepEnd', set: 'u1', song: 0, step: 3, ramp: 1 });
     bad('stepMute 65536', { op: 'stepMute', set: 'u1', song: 0, step: 0, mask: 65536 });
     bad('stepIntro 3', { op: 'stepIntro', set: 'u1', song: 0, step: 3 });
-    bad('stepScene 8', { op: 'stepScene', set: 'u1', song: 0, step: 0, scene: 8 });
+    bad('stepScene 32', { op: 'stepScene', set: 'u1', song: 0, step: 0, scene: 32 });
 
     /* ---- old json with end/mute round trip ---- */
     const rt = (b) => M.brainSerialize(M.brainParse(JSON.parse(j(M.brainSerialize(b)))));
@@ -97,7 +97,7 @@ export async function run() {
     bad('over unknown field', { op: 'lsSongOver', list: 'sl1', song: 0, field: 'cues', value: 1 });
     bad('over bpm 5', { op: 'lsSongOver', list: 'sl1', song: 0, field: 'bpm', value: 5 });
     bad('over steps arrays mismatch', { op: 'lsSongOver', list: 'sl1', song: 0, field: 'steps', value: { order: [0, 1], stepBars: [1] } });
-    bad('over steps scene 8', { op: 'lsSongOver', list: 'sl1', song: 0, field: 'steps', value: { order: [8] } });
+    bad('over steps scene 32', { op: 'lsSongOver', list: 'sl1', song: 0, field: 'steps', value: { order: [32] } });
     bad('over steps intro out of range', { op: 'lsSongOver', list: 'sl1', song: 0, field: 'steps', value: { order: [0], stepIntro: 1 } });
     bad('over bad song', { op: 'lsSongOver', list: 'sl1', song: 5, field: 'bpm', value: 100 });
     bad('section op on missing liveset song', { op: 'stepBars', list: 'sl1', pos: 9, step: 0, bars: 1 });
@@ -154,7 +154,7 @@ export async function run() {
     eq('old setlists.json round trips byte for byte', L.slSerialize(L.slParse(oldFile)), oldFile);
     const newFile = L.slSerialize(o.setlists);
     eq('new setlists.json round trips', L.slSerialize(L.slParse(newFile)), newFile);
-    const junk = L.slParse(j({ v: 1, active: '', lists: [{ id: 'a', name: 'X', songs: [{ uuid: 'u', name: 'n', over: { bpm: 5, key: 'H', end: 'x', steps: { order: [9] } }, from: 5 }] }], archived: 'no' }));
+    const junk = L.slParse(j({ v: 1, active: '', lists: [{ id: 'a', name: 'X', songs: [{ uuid: 'u', name: 'n', over: { bpm: 5, key: 'H', end: 'x', steps: { order: [99] } }, from: 5 }] }], archived: 'no' }));
     eq('junk overrides are dropped, song kept', j(junk.lists[0].songs), '[{"uuid":"u","name":"n"}]');
     eq('effSong without over equals base', j(O.effSong(s0.brains.u1.songs[0])), j(s0.brains.u1.songs[0]));
 }

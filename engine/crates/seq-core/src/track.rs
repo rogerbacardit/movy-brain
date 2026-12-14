@@ -1,10 +1,13 @@
-//! Per-track state: 8 clip slots (one row in session mode), playback
+//! Per-track state: 32 clip slots (one row in session mode, 8 shown per page), playback
 //! position, mute. Playback position lives here; the Engine drives it.
 
 use crate::clip::Clip;
 
 pub const NUM_TRACKS: usize = 16;
-pub const CLIPS_PER_TRACK: usize = 8;
+/// Clip slots per track = Brain scenes. Raised 8 -> 32 (sets saved with slots
+/// 0..7 load unchanged: `cl`/`cp`/`tk` carry the plain slot number). Memory:
+/// 16 x 32 empty `Clip`s, ~45 KB, allocated once.
+pub const CLIPS_PER_TRACK: usize = 32;
 /// Automation lanes per track. Lanes are written straight to their param, so
 /// nothing outside the engine caps them; 32 is Schwung's own `LANE_MAX`.
 pub const LANES: usize = 32;

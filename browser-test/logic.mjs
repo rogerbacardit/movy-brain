@@ -60,6 +60,8 @@ import { run as run_brain } from './logic/brain.mjs';
 import { run as run_web_api } from './logic/web-api.mjs';
 import { run as run_web_service } from './logic/web-service.mjs';
 import { run as run_web_api_v2 } from './logic/web-api-v2.mjs';
+import { run as run_kofx } from './logic/kofx.mjs';
+import { run as run_defaults_colors } from './logic/defaults-colors.mjs';
 import { run as run_setlists } from './logic/setlists.mjs';
 import { run as run_midi_in } from './logic/midi-in.mjs';
 import { run as run_module_feedback } from './logic/module-feedback.mjs';
@@ -102,6 +104,7 @@ import { run as run_step_params_source } from './logic/step-params-source.mjs';
 import { run as run_own_component_source } from './logic/own-component-source.mjs';
 import { run as run_font_parity } from './logic/font-parity.mjs';
 import { run as run_env_identity } from './logic/env-identity.mjs';
+import { run as run_kit_favorites } from './logic/kit-favorites.mjs';
 
 /* Awaited one at a time: the suites share the mock device globals, and the
  * expected output is a fixed transcript, so they must not interleave. */
@@ -164,6 +167,8 @@ const SUITES = [
     run_web_api,
     run_web_service,
     run_web_api_v2,
+    run_kofx,
+    run_defaults_colors,
     run_setlists,
     run_midi_in,
     run_module_feedback,
@@ -205,6 +210,7 @@ const SUITES = [
     run_step_params_source,
     run_own_component_source,
     run_font_parity,
+    run_kit_favorites,
 ];
 
 /* Between suites, drop the port cache: a suite that leaves ports bound to its

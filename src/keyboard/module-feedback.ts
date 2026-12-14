@@ -134,9 +134,9 @@ export interface FeedbackKeys {
     stepLedsKey: string | null;
     stepUpKey: string | null;
     bankKey: string | null;
-    plusMinusKey: string | null;
-    footerKey: string | null;
-    headerKey: string | null;
+    plusMinusKey: string | null;   // plus_minus_param: the +/- buttons go to the module (its own octave)
+    footerKey: string | null;      // footer_param: a line of text for the footer toast
+    headerKey: string | null;      // header_param: a label for the page header
     shiftPadKey: string | null;
     screenKey: string | null;
     loopKnobKey: string | null;
@@ -324,21 +324,24 @@ let pollTick = 0;
 let displayDirty = false;
 let footerDirty = false;
 
-/** The module's header text ("" = none). */
+let lastActivity = -1e12;
+
+/** The module's header label for a track ('' = none). */
 export function feedbackHeader(track: number): string {
     return tracks.get(track)?.header ?? '';
 }
-/** The module's persistent bottom line ("" = none). */
+
+/** The module's footer line for a track ('' = none). */
 export function feedbackFooter(track: number): string {
     return tracks.get(track)?.footer ?? '';
 }
-/** True once after the footer text changed: the caller repaints the frame. */
+
+/** True once after the header/footer text changed. */
 export function footerTakeDirty(): boolean {
     const d = footerDirty;
     footerDirty = false;
     return d;
 }
-let lastActivity = -1e12;
 
 function stateOf(track: number): TrackFeedback {
     let st = tracks.get(track);

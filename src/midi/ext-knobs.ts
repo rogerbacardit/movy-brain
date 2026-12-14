@@ -12,6 +12,8 @@ import { moduleKnobTurn } from '../keyboard/module-input.js';
 import { loopHeld } from '../seq/loop-mode.js';
 import { seqState } from '../seq/state.js';
 import { extBaseForget, extKnobReset, extKnobTurn } from './ext-param.js';
+import { kitRandom, kitFavToggle, kitFavTurn } from './ext-kits.js';
+import { mlog } from '../log.js';
 
 const state = createExtKnobState();
 setTwisterSync((cc, v) => state.abs.set('tw' + cc, v));
@@ -56,6 +58,9 @@ export function onExternalControlChange(data: number[]): void {
             extKnobTurn(a.knob, a.delta, a.pos);
         }
         else if (a.kind === 'reset') extKnobReset(a.knob);
+        else if (a.kind === 'random') { mlog('kits: action random shift=' + appState.shiftHeld); kitRandom(appState.shiftHeld); }
+        else if (a.kind === 'fav') { mlog('kits: action fav'); kitFavToggle(); }
+        else if (a.kind === 'favTurn') kitFavTurn(a.delta);
         else presetTurn(a.delta);
     }
 }

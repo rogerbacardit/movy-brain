@@ -2640,8 +2640,8 @@ impl Engine {
     }
 
     /// Per-track Session grid state for the UI: tracks joined by ',', each
-    /// `EE.P.Q.S` — EE = 2-hex bitmap of occupied slots, P/Q/S = playing /
-    /// queued / selected slot (digit, or '-' for none).
+    /// `EE.P.Q.S` — EE = 8-hex bitmap of occupied slots, P/Q/S = playing /
+    /// queued / selected slot (base-32 digit 0-9a-v, or '-' for none).
     /// `song=` — the raw scene list and which entry is playing, e.g.
     /// `1:1,2,2,3` (on the entry that starts at press 1). `-` when there is no
     /// song. Never contains a space: status is space-separated key=value.
@@ -2662,28 +2662,35 @@ impl Engine {
     }
 
     fn session_state(&self) -> String {
-        let slot = |o: Option<usize>| o.map_or('-', |s| (b'0' + s as u8) as char);
-        let mut out = String::with_capacity(40);
+        // Slot digits are base 32 (0-9, a-v): 32 slots, one char each. 0-7 read
+        // exactly as before.
+        let slot = |o: Option<usize>| o.map_or('-', slot_char);
+        let mut out = String::with_capacity(16 * 15);
         for (i, t) in self.tracks.iter().enumerate() {
             if i > 0 {
                 out.push(',');
             }
-            let mut exist = 0u8;
+            let mut exist = 0u32;
             for (s, c) in t.clips.iter().enumerate() {
                 if c.exists() {
                     exist |= 1 << s;
                 }
             }
             out.push_str(&format!(
-                "{:02x}.{}.{}.{}",
+                "{:08x}.{}.{}.{}",
                 exist,
                 slot(t.playing_slot),
                 slot(t.queued_slot),
-                (b'0' + t.active_clip as u8) as char
+                slot_char(t.active_clip)
             ));
         }
         out
     }
+}
+
+/// A clip slot as one status char: base 32 (0-9, a-v).
+fn slot_char(s: usize) -> char {
+    std::char::from_digit(s as u32, 32).unwrap_or('-')
 }
 
 /// Is `lane` one of the lanes in `mask` (bit `lane`)?
@@ -4766,8 +4773,8 @@ mod tests {
         let s = e.status();
         let sess = s.split("sess=").nth(1).unwrap().split(' ').next().unwrap();
         let t0 = sess.split(',').next().unwrap();
-        // slots 0 and 1 exist → bitmap 0x03; playing 0; queued -; selected 0.
-        assert_eq!(t0, "03.0.-.0");
+        // slots 0 and 1 exist → bitmap 0x00000003; playing 0; queued -; selected 0.
+        assert_eq!(t0, "00000003.0.-.0");
     }
 
     #[test]
@@ -5540,6 +5547,17 @@ mod tests {
         assert!(e.song.is_empty(), "an append with no song to append to is inert");
     }
 
+
+    #[test]
+    fn status_session_group_carries_32_slots() {
+        let mut e = engine();
+        e.tracks[0].clips[0].length_steps = 16;
+        e.tracks[0].clips[31].length_steps = 16;
+        e.tracks[0].active_clip = 31;
+        let s = e.status();
+        let sess = s.split("sess=").nth(1).unwrap().split(' ').next().unwrap();
+        assert_eq!(sess.split(',').next().unwrap(), "80000001.-.-.v");
+    }
 
     #[test]
     fn status_reports_the_song_and_where_we_are_in_it() {

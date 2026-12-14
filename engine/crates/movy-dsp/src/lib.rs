@@ -143,7 +143,7 @@ pub(crate) fn parse_mix(val: &str) -> Option<crate::mixer::TrackMix> {
 }
 
 const DEFAULT_BPM_X100: u32 = 12000;
-const ENGINE_VERSION: &str = "0.106.0";
+const ENGINE_VERSION: &str = "0.107.0";
 
 /* Blocks between autosaves. The callback runs at ~344 Hz, so this is ~2 s —
  * flash on this device is not free and the sequencer is dirty constantly while
@@ -530,6 +530,7 @@ impl Instance {
             "set" => {
                 if let Some(job) = set_saver::parse_cmd(val, &self.set_uuid) {
                     let mut carry: Option<set_saver::Job> = None;
+                    let mut refuse = false;
                     match &job {
                         /* Leaving a Set saves the work in hand first: the
                          * autosave runs every ~2 s, so a switch used to drop
@@ -604,13 +605,24 @@ impl Instance {
                         {
                             carry = self.save_in_hand(src.clone(), false);
                         }
+                        /* The base is the work IN HAND: save it first (the
+                         * saver runs jobs in order, so the copy sees it).
+                         * Not while chains are still being built — the engine
+                         * then holds a mix, and the disk the right one. */
+                        set_saver::Job::Base { uuid } => {
+                            if uuid.is_empty() || self.open_pending || self.chains.restoring() {
+                                refuse = true;
+                            } else {
+                                carry = self.save_in_hand(uuid.clone(), false);
+                            }
+                        }
                         _ => {}
                     }
                     if let Some(s) = &self.saver {
                         if let Some(c) = carry {
                             s.submit(c);
                         }
-                        if !matches!(job, set_saver::Job::Unpreload)
+                        if !refuse && !matches!(job, set_saver::Job::Unpreload)
                             && !matches!(&job, set_saver::Job::Preload { uuid } if !self.pre_waiting && *uuid == self.set_uuid)
                         {
                             s.submit(job);

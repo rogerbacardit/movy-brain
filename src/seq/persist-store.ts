@@ -9,7 +9,7 @@
  * actually go wrong with: ENOSPC, EACCES and short writes. */
 
 import {
-    ensureDir, uuidToChainsPath, uuidToUiStatePath,
+    ensureDir, uuidToChainsBasePath, uuidToChainsPath, uuidToUiStatePath,
 } from './set-context.js';
 import { platform } from '../platform/index.js';
 
@@ -27,6 +27,12 @@ export function safeWrite(path: string, content: string): boolean {
  *  and a second writer is the shape this whole design exists to remove. */
 export function readChainsFile(uuid: string): string | null {
     return readFile(uuidToChainsPath(uuid));
+}
+
+/** The Set's base chains (chains.base.json), or null when it has none. Read-only
+ *  here, for the same reason chains.json is. */
+export function readChainsBase(uuid: string): string | null {
+    return readFile(uuidToChainsBasePath(uuid));
 }
 
 /* The UI blob (tonic, scale, layout, octaves, mutes) is deliberately NOT

@@ -37,7 +37,7 @@ const PRESETS = [
     'session_preparing', 'session_failed', 'session_failed_mismatch', 'versions_empty',
     'versions_list', 'versions_confirm', 'sets_list', 'sets_long_names', 'sets_confirm',
     'brain_live', 'brain_live_armed', 'brain_live_intro', 'brain_songs', 'brain_song_edit', 'brain_seq', 'brain_cues',
-    'brain_live_fill', 'brain_live_extras', 'brain_fill_page', 'brain_macros', 'brain_devices',
+    'brain_live_fill', 'brain_live_extras', 'brain_live_paged', 'brain_live_kofx', 'brain_live_panic', 'brain_fill_page', 'brain_macros', 'brain_devices',
     'brain_setlists', 'brain_setlist_songs', 'brain_setlist_pick',
     'chain_synth', 'chain_empty', 'chain_jog_toast', 'knobs_jog_toast', 'chain_t2',
     'chain_t4', 'lfo_chain', 'mix_page_chain', 'master_send_slot', 'master_send_empty',
@@ -100,7 +100,7 @@ const BASE = {
     page_chrome_held: 'switches', page_chrome_flip: 'switches', page_chrome_file: 'wav_sample',
     brain_live: 'test8', brain_live_armed: 'test8', brain_live_intro: 'test8', brain_songs: 'test8',
     brain_song_edit: 'test8', brain_seq: 'test8', brain_cues: 'test8',
-    brain_live_fill: 'test8', brain_live_extras: 'test8', brain_fill_page: 'test8', brain_macros: 'test8', brain_devices: 'test8',
+    brain_live_fill: 'test8', brain_live_extras: 'test8', brain_live_paged: 'test8', brain_live_kofx: 'test8', brain_live_panic: 'test8', brain_fill_page: 'test8', brain_macros: 'test8', brain_devices: 'test8',
     brain_setlists: 'test8', brain_setlist_songs: 'test8', brain_setlist_pick: 'test8',
     step_indicator: 'test8',
     step_piano_triad: 'test8', step_piano_adjacent: 'test8', step_piano_wide: 'test8',
@@ -446,13 +446,16 @@ function applyView(preset) {
          * source, the open Set's dot at the end, the icon footer. */
         /* Brain: the Live screen (big song name, BPM / KEY / end tags, step
          * progress, next preview, status pills) and the editor pages. */
-        case 'brain_live': case 'brain_live_armed': case 'brain_live_intro': case 'brain_live_fill': case 'brain_live_extras': {
+        case 'brain_live': case 'brain_live_armed': case 'brain_live_intro': case 'brain_live_fill': case 'brain_live_extras': case 'brain_live_paged': case 'brain_live_kofx': case 'brain_live_panic': {
             const song = { ...BM.newSong('NIGHT DRIVE', [0, 1, 1, 2]), key: 'F#m', end: 'transition', transitionBars: 4, bars: 8 };
             const armed = preset === 'brain_live_armed', intro = preset === 'brain_live_intro';
-            const vm = { phase: intro ? 'intro' : 'song', song, step: intro ? 0 : 2, total: 4, remaining: 3, held: armed,
+            const vm = { phase: intro ? 'intro' : 'song', song, step: intro ? 0 : 2, total: 4, remaining: preset === 'brain_live_kofx' ? 5 : 3, held: armed,
                 queued: false, ramp: false, songIdx: 0, armed: armed ? 1 : -1, scene: intro ? 5 : 1, bars: 8,
                 next: intro ? { kind: 'none' } : { kind: 'scene', scene: 1 }, bpm: 124, playing: true, enabled: true,
-                scenes: 8, list: null, nextText: intro ? 'NIGHT DRIVE' : 'SONG 2', armedName: armed ? 'SONG 2' : '', warn: '',
+                scenes: 32, scenePage: preset === 'brain_live_paged' ? 2 : 0, scenePages: 5,
+                songPage: preset === 'brain_live_paged' ? 1 : 0, songPages: preset === 'brain_live_paged' ? 3 : 1, list: null, nextText: intro ? 'NIGHT DRIVE' : 'SONG 2', armedName: armed ? 'SONG 2' : '', warn: '',
+                ...(preset === 'brain_live_panic' ? { panicHeld: true, panicHold: 3 } : {}),
+                ...(preset === 'brain_live_kofx' ? { kofx: { mode: 1, name: 'STUTTER', cells: ['DIV', 'GATE', 'DCY', 'PIT', 'FLT', 'SWG', 'LVL', 'MIX'].map((label, j) => ({ label, value: String([60, 70, 0, 50, 50, 0, 50, 100][j]) })) } } : {}),
                 ...(preset === 'brain_live_fill' ? { hasFill: true, filling: true, macroText: 'K3 PRO-800 CC74=90' } : {}),
                 /* the web manager's extras: liveset overrides (*), an INTRO section that mutes 3 tracks, a ramp ending */
                 ...(preset === 'brain_live_extras' ? { custom: true, intro: true, mute: 0b10110, rampBars: 4, next: { kind: 'ramp', song: 1 }, nextText: 'SUNRISE' } : {}) };
@@ -464,7 +467,7 @@ function applyView(preset) {
         case 'brain_setlists': case 'brain_setlist_songs': case 'brain_setlist_pick': {
             const base = { phase: 'song', song: null, step: 0, total: 0, remaining: 0, held: false, queued: false, ramp: false,
                 songIdx: 0, armed: -1, scene: -1, bars: 0, next: { kind: 'none' }, bpm: 120, playing: false, enabled: true,
-                scenes: 8, nextText: '', armedName: '', warn: '' };
+                scenes: 32, scenePage: 0, scenePages: 4, songPage: 0, songPages: 1, nextText: '', armedName: '', warn: '' };
             const lists = {
                 brain_songs: { title: 'SONGS', right: '3/8', rows: ['1 NIGHT DRIVE >', '2 SONG 2 NEXT', '3 ENCORE', '[NEW]'], rowsRight: ['120 AM', '98 F#M', '-'], sel: 1,
                     detail: 'PADS 25-32 = ARM', footer: ['capture', 'delete'], confirm: '' },

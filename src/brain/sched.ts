@@ -15,9 +15,15 @@
  * Controls. Hold freezes the countdown on the current scene (and recalls a
  * launch already in flight by launching the current scene again). Skip goes to
  * the next step at the next bar, hold or not. Both do nothing during a ramp
- * (hold) or while a launch is already in flight (skip). */
+ * (hold) or while a launch is already in flight (skip).
+ *
+ * Jump (`schedJump`, a scene pad on Live) launches any scene at the next bar
+ * WITHOUT touching the song's position: the step, its bar count and hold all
+ * carry on, only `st.jump` remembers which scene is actually sounding. The next
+ * step launched (when the time of the step in course runs out, or on Skip)
+ * is the one after the step it interrupted, and clears the jump. */
 
-import { type BrainSet, type BrainSong, stepBarsOf } from './model.js';
+import { type BrainSet, type BrainSong, SCENES, stepBarsOf } from './model.js';
 import { endModeOf, introSceneOf, muteOf, rampBarsOf } from './sched-ext.js';
 
 export const TICKS_PER_BAR = 384;   // mirror of seq-core: 96 PPQN x 16 steps / 4
@@ -54,6 +60,8 @@ export interface Sched {
     lastBar: number;
     /** Setlist: the song armed to start when the current one ends; -1 = none. */
     armed: number;
+    /** Scene launched by hand over the step in course (see `schedJump`); -1 = the step's own. */
+    jump: number;
     /** Fill: the bar the fill scene plays on (it returns to the section after it); -1 = none. */
     fillBar: number;
     /** Setlist: BPM x100 of the next song when it is in ANOTHER Set (0 = unknown tempo), -1 = none. */
@@ -63,7 +71,7 @@ export interface Sched {
 }
 
 export function schedNew(): Sched {
-    return { phase: 'off', seg: null, queued: null, held: false, skip: false, lastBar: -1, armed: -1, fillBar: -1, foreign: -1, foreignArmed: false };
+    return { phase: 'off', seg: null, queued: null, held: false, skip: false, lastBar: -1, armed: -1, jump: -1, fillBar: -1, foreign: -1, foreignArmed: false };
 }
 
 const bpmAction = (bpm: number): BrainAction[] =>
@@ -82,7 +90,7 @@ function stepSeg(b: BrainSet, song: number, step: number, startBar: number): Seg
 
 /** Transport (re)started from the top: the intro loops, or the song begins. */
 export function schedPlay(st: Sched, b: BrainSet): BrainAction[] {
-    st.queued = null; st.held = false; st.skip = false; st.lastBar = -1; st.fillBar = -1;
+    st.queued = null; st.held = false; st.skip = false; st.lastBar = -1; st.fillBar = -1; st.jump = -1;
     if (b.songs.length === 0) { st.phase = 'off'; st.seg = null; return []; }
     /* A song picked before Play starts the show; otherwise the intro, or song 1. */
     const first = st.armed >= 0 && st.armed < b.songs.length ? st.armed : 0;
@@ -105,7 +113,7 @@ export function schedPlay(st: Sched, b: BrainSet): BrainAction[] {
 export function schedEnter(st: Sched, b: BrainSet, bar: number, launched: number): BrainAction[] {
     schedArm(st);
     if (b.songs.length === 0) return [];
-    st.phase = 'song'; st.armed = -1; st.lastBar = bar;
+    st.phase = 'song'; st.armed = -1; st.lastBar = bar; st.jump = -1;
     st.seg = stepSeg(b, 0, 0, bar);
     const now = st.seg.scene === launched;
     if (!now) st.seg.startBar = bar + 1;
@@ -115,12 +123,12 @@ export function schedEnter(st: Sched, b: BrainSet, bar: number, launched: number
 /** Brain switched on (or the transport stopped): wait for Play / Skip. */
 export function schedArm(st: Sched): void {
     st.phase = 'intro'; st.seg = null; st.queued = null;
-    st.held = false; st.skip = false; st.lastBar = -1; st.fillBar = -1;
+    st.held = false; st.skip = false; st.lastBar = -1; st.fillBar = -1; st.jump = -1;
 }
 
 export function schedOff(st: Sched): void {
     st.phase = 'off'; st.seg = null; st.queued = null;
-    st.held = false; st.skip = false; st.lastBar = -1; st.armed = -1; st.fillBar = -1;
+    st.held = false; st.skip = false; st.lastBar = -1; st.armed = -1; st.fillBar = -1; st.jump = -1;
 }
 
 export function schedHold(st: Sched, on: boolean): BrainAction[] {
@@ -130,7 +138,7 @@ export function schedHold(st: Sched, on: boolean): BrainAction[] {
      * again replaces the queued launch, so the song stays where it is. */
     if (on && st.queued && st.seg.kind === 'step') {
         st.queued = null;
-        return [{ kind: 'launch', scene: st.seg.scene }];     // a recall: no cues
+        return [{ kind: 'launch', scene: st.jump >= 0 ? st.jump : st.seg.scene }];     // a recall: no cues
     }
     return [];
 }
@@ -144,7 +152,7 @@ export function schedPick(st: Sched, b: BrainSet, song: number, now: boolean): B
         st.armed = st.armed === song ? -1 : song;
         return [];
     }
-    st.armed = song; st.held = false; st.skip = false; st.fillBar = -1;
+    st.armed = song; st.held = false; st.skip = false; st.fillBar = -1; st.jump = -1;
     st.queued = stepSeg(b, song, 0, Math.max(st.lastBar, 0) + 1);
     return [{ kind: 'launch', scene: st.queued.scene, song, ...mu(b, song, 0) }];
 }
@@ -161,6 +169,19 @@ export function schedFill(st: Sched, b: BrainSet): BrainAction[] {
     if (!song || song.fill < 0) return [];
     st.fillBar = st.lastBar + 1;
     return [{ kind: 'launch', scene: song.fill, fill: true }];
+}
+
+/** Scene pad on Live: play `scene` from the next bar, whatever the song says,
+ *  and carry on with the song's own order afterwards (see the header). Nothing
+ *  outside a step of a running song, while a launch (the next step's, or a
+ *  fill) is in flight, or for the scene already sounding. The song's cues for
+ *  that scene go out like any section start. */
+export function schedJump(st: Sched, b: BrainSet, scene: number): BrainAction[] {
+    const seg = st.seg;
+    if (st.phase !== 'song' || !seg || seg.kind !== 'step' || st.queued || st.fillBar >= 0) return [];
+    if (!b.songs[seg.song] || scene < 0 || scene >= SCENES || scene === (st.jump >= 0 ? st.jump : seg.scene)) return [];
+    st.jump = scene;
+    return [{ kind: 'launch', scene, song: seg.song }];
 }
 
 export function schedSkip(st: Sched): void {
@@ -228,7 +249,7 @@ export function schedBar(st: Sched, b: BrainSet, bar: number, bpmX100: number): 
      * section's bars, so the position and bar count are untouched. */
     st.fillBar = -1;
     if (st.phase === 'song' && st.seg && st.seg.kind === 'step' && !out.some((a) => a.kind !== 'bpm'))
-        out.push({ kind: 'launch', scene: st.seg.scene, fill: true });
+        out.push({ kind: 'launch', scene: st.jump >= 0 ? st.jump : st.seg.scene, fill: true });
     return out;
 }
 
@@ -249,6 +270,7 @@ function barCore(st: Sched, b: BrainSet, bar: number, bpmX100: number): BrainAct
         }
         q.startBar = bar;
         st.seg = q;
+        st.jump = -1;
         st.phase = 'song';
         if (q.kind === 'step' && q.step === 0) {
             out.push(...bpmAction(b.songs[q.song].bpm));
@@ -358,7 +380,7 @@ export function schedReadout(st: Sched, b: BrainSet, bar: number): Readout {
         total: song ? song.order.length : 0,
         remaining: seg ? Math.max(0, seg.bars - (bar - seg.startBar)) : 0,
         held: st.held, queued: !!st.queued, ramp: !!seg && seg.kind === 'ramp',
-        songIdx: song ? (seg ? seg.song : 0) : -1, armed: st.armed, scene: seg ? seg.scene : -1,
+        songIdx: song ? (seg ? seg.song : 0) : -1, armed: st.armed, scene: seg ? (st.jump >= 0 && seg.kind === 'step' ? st.jump : seg.scene) : -1,
         bars: seg ? seg.bars : 0, next: nextOf(st, b),
         hasFill: !!song && song.fill >= 0, filling: st.fillBar >= 0,
         mute: seg && song ? song.stepMute?.[seg.step] ?? 0 : 0,

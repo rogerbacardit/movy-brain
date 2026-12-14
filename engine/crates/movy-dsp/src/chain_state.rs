@@ -17,7 +17,7 @@
 use crate::chain_slots::{bus_of_slot, master_index, ChainSlots, SEND_COMPONENT};
 use crate::master_chain::fx_position;
 
-const FIELDS: usize = 6;
+pub(crate) const FIELDS: usize = 6;
 
 /* Every field the chain host accepts under `lfoN:`, minus `active`, which it
  * derives from target+param and refuses to be told. The ORDER is the contract:

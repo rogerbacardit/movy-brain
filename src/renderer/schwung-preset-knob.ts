@@ -10,8 +10,11 @@
 import type { PageParamSource } from './schwung-page-source.js';
 import type { PageHierarchy } from './schwung-page-hierarchy.js';
 import { countDetents } from '../seq/detent.js';
+import { createPresetJump, type PresetJump, type PresetPeek } from './schwung-preset-jump.js';
 
-export interface PresetKnob {
+export type { PresetPeek };
+
+export interface PresetKnob extends PresetJump {
     /** Turn knob 1 on the page on screen. False when it is not a preset door. */
     turn(delta: number, shift: boolean): boolean;
     /** Where knob 1 sits in the preset list (0..1) on a door, else null. */
@@ -128,7 +131,10 @@ export function createPresetKnob(ctl: any, lib: any, port: PageParamSource,
         if (isFinite(i) && i >= 0) st.index = i;
     };
 
+    const jumper = createPresetJump(ctl, lib, port, qualify, bankPage, seedDoor);
+
     return {
+        ...jumper,
         turn(delta: number, shift: boolean): boolean {
             const p = doorPage();
             if (!p) return false;

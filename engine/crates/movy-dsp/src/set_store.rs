@@ -138,6 +138,64 @@ impl SetStore {
         fs::read_to_string(self.chains_path(uuid)).ok()
     }
 
+    /// The Set's BASE snapshot: the chain document the user chose as "how this
+    /// Set starts" (`chains.base.json`, same format as `chains.json`). Written
+    /// only by `ensure_base` (first open) and `save_base` (the user's gesture).
+    pub fn base_path(&self, uuid: &str) -> PathBuf {
+        self.set_dir(uuid).join("chains.base.json")
+    }
+
+    /// The base, only when it is a document this build can read. A torn or
+    /// foreign file is NOT a base: the open falls back to the live chains
+    /// rather than loading nothing.
+    pub fn read_base(&self, uuid: &str) -> Option<String> {
+        let raw = fs::read_to_string(self.base_path(uuid)).ok()?;
+        crate::chain_state::parse_items_n(&raw, 1)?;
+        Some(raw)
+    }
+
+    /// The chains an OPEN restores: the base for everything a user plays with
+    /// (the tracks' modules, their states, mixers and LFOs, and the sends),
+    /// else the live `chains.json` (a Set that predates the base).
+    ///
+    /// The MASTER chain is never taken from the base: the KO FX that lives
+    /// there keeps the per-Set saving it already had, so its records still come
+    /// from the live file.
+    pub fn read_open_chains(&self, uuid: &str) -> Option<String> {
+        let Some(base) = self.read_base(uuid) else { return self.read_chains(uuid) };
+        let live = self.read_chains(uuid);
+        let mi = crate::chain_slots::master_index().to_string();
+        /* A base in an older record width has no master records to separate. */
+        let Some(b) = crate::chain_state::parse_items(&base) else { return Some(base) };
+        let l = live.as_deref().and_then(crate::chain_state::parse_items);
+        let mut items: Vec<String> = Vec::new();
+        for c in b.chunks(crate::chain_state::FIELDS) {
+            if c[0] != mi { items.extend_from_slice(c); }
+        }
+        for c in l.iter().flat_map(|v| v.chunks(crate::chain_state::FIELDS)) {
+            if c[0] == mi { items.extend_from_slice(c); }
+        }
+        Some(crate::chain_state::pack(&items))
+    }
+
+    /// First open: a Set with chains but no base gets one from them, so a base
+    /// always exists once a Set has been opened. Never overwrites, and never
+    /// copies a file that does not parse.
+    pub fn ensure_base(&self, uuid: &str) -> bool {
+        if self.base_path(uuid).exists() { return false; }
+        let Some(live) = self.read_chains(uuid) else { return false };
+        if crate::chain_state::parse_items_n(&live, 1).is_none() { return false; }
+        atomic_write(&self.base_path(uuid), &live).is_ok()
+    }
+
+    /// The user's gesture: the live chains become the base. Atomic, and
+    /// refused for a file that does not parse (it would poison every open).
+    pub fn save_base(&self, uuid: &str) -> bool {
+        let Some(live) = self.read_chains(uuid) else { return false };
+        if crate::chain_state::parse_items_n(&live, 1).is_none() { return false; }
+        atomic_write(&self.base_path(uuid), &live).is_ok()
+    }
+
     pub fn write(&self, uuid: &str, payload: &str, gen: u32, chains: &str) -> Result<(), String> {
         /* An empty Set is never saved. One that HAS files is, though: that is
          * a Set the user just emptied, and skipping the write would bring the
@@ -168,7 +226,8 @@ impl SetStore {
     /// the one moment the user is destroying the thing it records.
     pub fn blank_files(&self, uuid: &str) {
         for p in [self.state_path(uuid), self.chains_path(uuid),
-                  self.shadow_path(uuid, 1), self.shadow_path(uuid, 2)] {
+                  self.shadow_path(uuid, 1), self.shadow_path(uuid, 2),
+                  self.base_path(uuid)] {
             let _ = fs::remove_file(p);
         }
     }
@@ -197,6 +256,10 @@ mod tests {
     }
 
     const GOOD: &str = "movy1\nbpm 12000\ncl 0 0 16 0 0:24:60:100\n";
+    /* A chain document the parser accepts: one 6-field record. */
+    fn doc(comp: &str, module: &str) -> String {
+        crate::chain_state::pack(&["0".into(), comp.into(), module.into(), "".into(), "1.0000,0.0000,0".into(), "".into()])
+    }
     const CHAINS: &str = "5\n1\n0\n5\nsynth\n10\nnoisemaker\n4\nblob\n15\n1.0000,0.0000,0";
 
     #[test]
@@ -343,6 +406,67 @@ mod tests {
         /* …and the other way round: a real edit still lands. */
         s.write("u1", "movy1\nbpm 14000\n", 3, CHAINS).unwrap();
         assert_eq!(s.read_best("u1").unwrap().gen, 3);
+    }
+
+    #[test]
+    fn first_open_creates_the_base_and_open_prefers_it() {
+        let s = tmp("base");
+        let chains = &doc("synth", "noisemaker");
+        s.write("u1", GOOD, 1, chains).unwrap();
+        assert!(s.read_base("u1").is_none());
+        assert!(s.ensure_base("u1"), "first open creates the base");
+        assert_eq!(s.read_base("u1").as_deref(), Some(chains.as_str()));
+        /* The live chains move on; the base does not, and an open restores it. */
+        let other = &doc("synth", "other");
+        s.write("u1", GOOD, 2, other).unwrap();
+        assert!(!s.ensure_base("u1"), "a base is never overwritten by an open");
+        assert_eq!(s.read_open_chains("u1").as_deref(), Some(chains.as_str()));
+        assert_eq!(s.read_chains("u1").as_deref(), Some(other.as_str()));
+        /* The gesture replaces it. */
+        assert!(s.save_base("u1"));
+        assert_eq!(s.read_open_chains("u1").as_deref(), Some(other.as_str()));
+    }
+
+    /* The master chain (where the KO FX lives) keeps its own saving: an open
+     * takes its records from the LIVE file, never from the base. */
+    #[test]
+    fn the_master_chain_is_never_taken_from_the_base() {
+        let s = tmp("basemaster");
+        let mi = crate::chain_slots::master_index().to_string();
+        let rec = |slot: &str, m: &str, st: &str| -> Vec<String> {
+            vec![slot.into(), "fx1".into(), m.into(), st.into(), "".into(), "".into()]
+        };
+        let pk = |v: Vec<Vec<String>>| crate::chain_state::pack(&v.concat());
+        let base = pk(vec![rec("0", "synth-a", "BASEST"), rec(&mi, "kofx", "OLDKO")]);
+        let live = pk(vec![rec("0", "synth-b", "LIVEST"), rec(&mi, "kofx", "NEWKO")]);
+        s.write("u1", GOOD, 1, &base).unwrap();
+        assert!(s.ensure_base("u1"));
+        s.write("u1", GOOD, 2, &live).unwrap();
+        let got = crate::chain_state::parse_items(&s.read_open_chains("u1").unwrap()).unwrap();
+        let by = |slot: &str| got.chunks(6).find(|c| c[0] == slot).map(|c| (c[2].clone(), c[3].clone()));
+        assert_eq!(by("0"), Some(("synth-a".into(), "BASEST".into())), "tracks come from the base");
+        assert_eq!(by(&mi), Some(("kofx".into(), "NEWKO".into())), "the master stays live");
+    }
+
+    #[test]
+    fn a_set_without_a_base_opens_from_its_live_chains() {
+        let s = tmp("nobase");
+        let chains = &doc("synth", "noisemaker");
+        s.write("u1", GOOD, 1, chains).unwrap();
+        assert_eq!(s.read_open_chains("u1").as_deref(), Some(chains.as_str()));
+        /* An unreadable base is not a base. */
+        fs::write(s.base_path("u1"), "garbage").unwrap();
+        assert_eq!(s.read_open_chains("u1").as_deref(), Some(chains.as_str()));
+        assert!(!s.save_base("nope"), "nothing to snapshot");
+    }
+
+    #[test]
+    fn emptying_a_set_drops_its_base() {
+        let s = tmp("baseblank");
+        s.write("u1", GOOD, 1, &doc("synth", "noisemaker")).unwrap();
+        s.ensure_base("u1");
+        s.blank_files("u1");
+        assert!(!s.base_path("u1").exists());
     }
 
     #[test]

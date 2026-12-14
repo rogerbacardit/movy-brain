@@ -100,6 +100,7 @@ await esbuild.build({
         resolve(root, 'src/model/viewmodel.ts'),
         resolve(root, 'src/model/store.ts'),
         resolve(root, 'src/model/knob-step.ts'),
+        resolve(root, 'src/model/kit-favorites.ts'),
         resolve(root, 'src/model/step-labels.ts'),
         resolve(root, 'src/model/toggle.ts'),        resolve(root, 'src/model/constants.ts'),
         resolve(root, 'src/model/enum-value.ts'),
@@ -357,6 +358,8 @@ await esbuild.build({
         resolve(root, 'src/brain/setlist-pads.ts'),
         resolve(root, 'src/brain/setlist-state.ts'),
         resolve(root, 'src/brain/safe-file.ts'),
+        resolve(root, 'src/brain/kofx.ts'),
+        resolve(root, 'src/brain/live.ts'),
         resolve(root, 'src/renderer/brain-view.ts'),
         /* A track's MIDI IN and its track menu, driven by midi-in.mjs. */
         resolve(root, 'src/track/midi-in.ts'),
@@ -382,6 +385,8 @@ await esbuild.build({
          * the same reason as its sibling, clip-params-contract.ts. */
         resolve(root, 'src/seq/set-params-contract.ts'),
         resolve(root, 'src/seq/capture.ts'),
+        /* Mute + Capture, the Set base gesture: an entry so the logic suite can drive it. */
+        resolve(root, 'src/seq/chains-base.ts'),
         resolve(root, 'src/seq/capture-vm.ts'),
         resolve(root, 'src/seq/clip-scale.ts'),
         resolve(root, 'src/seq/clip-page.ts'),

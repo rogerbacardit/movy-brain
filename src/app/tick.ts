@@ -28,7 +28,8 @@ import { MASTER_FX_SLOTS, CLIP_PARAMS_COMPONENT, MIXER_COMPONENT, SET_PARAMS_COM
 import { drumPadLedColor } from '../keyboard/leds.js';
 import {
     feedbackPoll, feedbackLeds, feedbackForget, feedbackTickNo, padLedColor,
-    feedbackFooter, feedbackHeader, footerTakeDirty, feedbackDisplay, feedbackPage, feedbackScreen, displayTakeDirty, displayShowing,
+    feedbackDisplay, feedbackPage, feedbackScreen, displayTakeDirty, displayShowing,
+    feedbackHeader, feedbackFooter, footerTakeDirty,
 } from '../keyboard/module-feedback.js';
 import { hostSyncTick } from '../keyboard/module-host-sync.js';
 import { drumNoteOfPhys, drumPadOfPhys } from '../keyboard/drum-grid.js';
@@ -56,6 +57,7 @@ import { renderFileBrowseView } from '../renderer/file-browse-view.js';
 import { updateKnobLEDsFrom, updateSingleKnobLED } from '../renderer/knob-leds.js';
 import { twisterOutFlush } from '../midi/ext-out.js';
 import { twisterFollowRest } from '../midi/ext-follow.js';
+import { kitToastTick, kitHeaderLabel } from '../midi/ext-kits.js';
 import { seqEngineTick, takeLabelSync, requestLabelSync } from '../seq/engine.js';
 import { drumSyncTick, resetDrumSync } from '../seq/drum-sync.js';
 import { bindLanes } from '../seq/lane-mapping.js';
@@ -98,6 +100,7 @@ import { undoTick } from '../undo/group.js';
 import { moduleRestoreTick } from '../undo/module-apply.js';
 import { recPassTick } from '../undo/rec-pass.js';
 import { flushOrphanedSnaps, onEngineNoop, undoWatchContext } from '../undo/apply.js';
+import { chainsBaseTick } from '../seq/chains-base.js';
 import { undoToast, undoToastActive, undoToastTick } from '../undo/toast.js';
 import { takeNoopSnapId } from '../seq/engine.js';
 import { stepPageState, stepPageAvailable } from '../seq/step-page.js';
@@ -278,8 +281,9 @@ export function schwungBankFor(owner: PageOwner, body: (() => void) | undefined)
  * caller owns that because it is the only one that knows which view it is
  * drawing.
  */
-/** Header text the active module publishes (header_param); set once per tick, shown instead of the page label. */
+/* A module's header_param label for the active track ('' = none); set each tick. */
 let moduleHeaderLabel = '';
+
 export function schwungChromeFor(owner: PageOwner, body: (() => void) | undefined,
                                 paging: boolean): PageChrome | undefined {
     if (!body || !owner.page) return undefined;
@@ -288,11 +292,12 @@ export function schwungChromeFor(owner: PageOwner, body: (() => void) | undefine
      * router's held-step branch sits above the page's door), so a footer naming
      * a click would describe a press that cannot happen. */
     const base = chrome.footer && anyStepHeld() ? { ...chrome, footer: null } : chrome;
-    /* header_param: "T3 C#" in place of the track > module title and the pad name, unless a held knob already owns the header. */
+    /* The kit just loaded by a Twister gesture names the header for a few seconds. */
     if (moduleHeaderLabel && !base.header) {
         return { ...base, header: { left: 'T' + (appState.activeTrack.index + 1) + ' ' + moduleHeaderLabel, right: null, inverted: false }, pageLabel: moduleHeaderLabel };
     }
-    return moduleHeaderLabel ? { ...base, pageLabel: moduleHeaderLabel } : base;
+    const kit = kitHeaderLabel() || moduleHeaderLabel;
+    return kit ? { ...base, pageLabel: kit } : base;
 }
 
 /*
@@ -517,6 +522,7 @@ function tickBody(): void {
     }
     sessionTick();
     brainTick();
+    chainsBaseTick();
     /* A phase change is a view change, and the render below is gated on
      * something being dirty — neither entering the splash nor leaving it makes
      * a model dirty on its own. Without this the previous Set's chain page
@@ -638,6 +644,7 @@ function tickBody(): void {
      * LEDs. Asking it once is the point: answers derived separately is how the
      * seam drifted apart in the first place (design §3).
      */
+    moduleHeaderLabel = activeModel?.getFeedbackKeys()?.headerKey ? feedbackHeader(appState.activeTrack.index) : '';
     const pageOwner = pageOwnerOf(activeModel);
 
     /* movy's model never re-reads values (`tick(false)`): Schwung's page has
@@ -692,6 +699,7 @@ function tickBody(): void {
     }
 
     seqToastTick();
+    kitToastTick();
     /* Wall-clock, unlike the toast's tick counter — see quant-overlay.ts. The
      * expiry sets appState.dirty itself, so the view underneath repaints once. */
     quantOverlayTickAt(Date.now());
@@ -1031,12 +1039,12 @@ function tickBody(): void {
         /* The track menu owns the screen while open, under the leave dialog. */
         if (trackMenuActive()) renderFlagsView(buildTrackMenuVM());
         if (leaveModalActive()) drawLeaveModal(leaveModalLabels(), leaveModalSel(), leaveModalTitle());
-        /* Module footer_param (ChordGen modes): persistent bottom bar on the module views, under every other overlay. */
+        /* A module's footer_param line, over the module/chain views while nothing else is up. */
         if (!toastShowing && !undoToastActive() && !trackMenuActive() && !leaveModalActive() && !quantOverlayActive()
             && !captureOverlayActive() && !seqState.sessionMode
             && (appState.currentView === VIEW_KNOBS || appState.currentView === VIEW_CHAIN)) {
             const ftxt = feedbackFooter(appState.activeTrack.index);
-            if (ftxt) { drawJogToast(ftxt); jogToastShown = true; }   /* the Loop strip yields to a bottom bar */
+            if (ftxt) { drawJogToast(ftxt); jogToastShown = true; }
         }
         lastToastShowing = toastShowing;
         lastHeaderShowing = headerShowing;
