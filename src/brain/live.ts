@@ -595,6 +595,7 @@ export interface BrainVM extends Readout {
     warn: string;                // optional: devices sharing a MIDI channel
     panic: boolean;              // full white screen, PANIC!!! centred
     macroText: string;           // last macro turned ("K3 PRO-800 CC74=90"), '' after a moment
+    custom: boolean;             // the song plays with its liveset's overrides (shown as '*')
 }
 
 function listVM(): ListVM | null {
@@ -669,5 +670,5 @@ export function buildBrainVM(): BrainVM {
     return { ...schedReadout(st, show(), Math.max(lastBar, 0)),
         bpm: seqState.bpmX100 / 100, playing: seqState.playing, enabled, scenes: SCENES,
         list: listVM(), nextText: nextSongText(), armedName: brain.songs[st.armed]?.name ?? slArmedName(),
-        warn: shared.length ? 'SHARED CH ' + shared.join(',') : '', macroText: macroShow, panic: panicAt > 0 };
+        warn: shared.length ? 'SHARED CH ' + shared.join(',') : '', macroText: macroShow, panic: panicAt > 0, custom: slOverNow() !== undefined };
 }

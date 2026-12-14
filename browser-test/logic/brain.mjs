@@ -337,4 +337,19 @@ export async function run() {
         eq('INTRO section loops before the song', [S.schedPlay(sti, it)[0].scene, sti.phase].join(), '1,intro');
         eq('Skip from the intro starts the song at step 1', (S.schedSkip(sti), S.schedBar(sti, it, 0, BPM)[0].scene), 0);
     }
+
+    /* ---- readout carries the section extras for the Live screen ---- */
+    {
+        const sg = (o) => ({ ...M.newSong('S', [0, 1]), bars: 1, bpm: 100, ...o });
+        const bx = { v: 1, intro: -1, songs: [sg({ stepMute: [0b101, 0], stepIntro: 1, stepEnd: [{ glide: false, ramp: 0 }, { glide: true, ramp: 4 }] })] };
+        const ts = S.schedNew(); S.schedPlay(ts, bx);
+        eq('Play with an INTRO section loops it first', ts.phase, 'intro');
+        S.schedSkip(ts); S.schedBar(ts, bx, 0, BPM); S.schedBar(ts, bx, 1, BPM);
+        const r0 = S.schedReadout(ts, bx, 1);
+        eq('readout step 1: mute mask, no intro, ramp bars', [r0.mute, r0.intro, r0.rampBars].join(), '5,false,4');
+        S.schedBar(ts, bx, 2, BPM);
+        eq('readout step 2: no mute, is the intro section', [S.schedReadout(ts, bx, 2).mute, S.schedReadout(ts, bx, 2).intro].join(), '0,true');
+        const plain = S.schedReadout(started(mk({})), mk({}), 0);
+        eq('readout: plain song has no extras', [plain.mute, plain.intro, plain.rampBars].join(), '0,false,0');
+    }
 }

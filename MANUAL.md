@@ -1781,6 +1781,16 @@ current scene, the step `x/total`, a progress bar with the bars left, and the
 next section or song. The bottom row shows the song's end mode and three
 pills: **1 HOLD**, **2 SKIP** and **ARM**.
 
+Songs edited in the web manager show a few extras:
+
+- A `*` after the song name: it plays with the overrides of the liveset it was
+  started from (BPM, key, end mode or sections), not the Set's own defaults.
+- `INTRO` beside the scene: this section is the song's INTRO. `M3`: the section
+  mutes 3 tracks (the mutes are applied on its first bar).
+- `END RAMP n`: the last section glides the tempo over `n` bars into the next song.
+
+![Live screen with web-manager extras](docs/assets/brain_live_extras.png)
+
 ### Playing a song
 
 Press **Play** and the song's intro scene loops. To bring in a song, arm it

@@ -318,6 +318,9 @@ export interface Readout {
     next: Next;          // what comes after it
     hasFill: boolean;    // the song has a fill scene
     filling: boolean;    // a fill is in flight / playing
+    mute: number;        // muted-track mask of the section playing (0 = none)
+    intro: boolean;      // the section playing is the INTRO one
+    rampBars: number;    // the song ends with a tempo ramp of this many bars (0 = no ramp)
 }
 
 /** What follows the current segment: for the Live screen's preview. */
@@ -358,5 +361,8 @@ export function schedReadout(st: Sched, b: BrainSet, bar: number): Readout {
         songIdx: song ? (seg ? seg.song : 0) : -1, armed: st.armed, scene: seg ? seg.scene : -1,
         bars: seg ? seg.bars : 0, next: nextOf(st, b),
         hasFill: !!song && song.fill >= 0, filling: st.fillBar >= 0,
+        mute: seg && song ? song.stepMute?.[seg.step] ?? 0 : 0,
+        intro: !!seg && !!song && seg.kind === 'step' && song.stepIntro === seg.step,
+        rampBars: song && endModeOf(song) === 'transition' ? rampBarsOf(song) : 0,
     };
 }

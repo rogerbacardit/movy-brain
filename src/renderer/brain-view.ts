@@ -34,6 +34,8 @@ const trunc = (s: string, px: number, wf: (s: string) => number = fontWidth): st
     return s;
 };
 
+const popcount = (m: number): number => { let n = 0; for (; m; m &= m - 1) n++; return n; };
+
 function state(vm: BrainVM): string {
     if (!vm.enabled) return 'OFF';
     if (vm.phase === 'ended') return 'ENDED';
@@ -46,7 +48,7 @@ function state(vm: BrainVM): string {
 
 const endTag = (vm: BrainVM): string => {
     const e = vm.song?.end;
-    return e === 'next' ? 'END NEXT' : e === 'transition' ? 'END RAMP ' + vm.song!.transitionBars : 'END STOP';
+    return e === 'next' ? 'END NEXT' : e === 'transition' ? 'END RAMP ' + (vm.rampBars || vm.song!.transitionBars) : 'END STOP';
 };
 
 function nextLine(vm: BrainVM): string {
@@ -61,7 +63,7 @@ function nextLine(vm: BrainVM): string {
 
 function renderLive(vm: BrainVM): void {
     drawHeader('LIVE', state(vm), true);
-    const name = vm.song ? vm.song.name : 'NO SONG';
+    const name = vm.song ? vm.song.name + (vm.custom ? '*' : '') : 'NO SONG';
     fontPrintBig(2, 10, trunc(name, W - 4, fontWidthBig), 1);
     /* Secondary: tempo in a box, key, how the song ends. */
     const y2 = 24;
@@ -70,7 +72,11 @@ function renderLive(vm: BrainVM): void {
     /* Section: scene and step. */
     const y3 = 35;
     const step = vm.step > 0 ? vm.step + '/' + vm.total : '-/' + vm.total;
-    fontPrint(2, y3, vm.scene >= 0 ? 'SCENE ' + (vm.scene + 1) : 'SCENE -', 1);
+    const scn = vm.scene >= 0 ? 'SCENE ' + (vm.scene + 1) : 'SCENE -';
+    fontPrint(2, y3, scn, 1);
+    /* This section's extras from the web manager: INTRO, and how many tracks it mutes. */
+    const extra = [vm.intro ? 'INTRO' : '', vm.mute ? 'M' + popcount(vm.mute) : ''].filter(Boolean).join(' ');
+    if (extra) fontPrint(2 + fontWidth(scn) + 6, y3, trunc(extra, W - 2 - fontWidth('STEP ' + step) - 6 - (2 + fontWidth(scn) + 6)), 1);
     fontPrint(W - fontWidth('STEP ' + step) - 2, y3, 'STEP ' + step, 1);
     /* Progress: bars played in the step, bars left beside the bar. */
     const BAR_X = 2, BAR_W = 92, y4 = 41;
