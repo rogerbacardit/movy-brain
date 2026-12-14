@@ -38,7 +38,7 @@ import { textEntry } from '../renderer/text-entry-lib.js';
 import { seqState } from '../seq/state.js';
 import { openParamPage, closeParamPage } from '../seq/param-page.js';
 import { markUiStateDirty } from '../seq/ui-dirty.js';
-import { C_BLACK, C_GREEN, C_REC_RED, C_WHITE, C_LIGHTGREY } from '../seq/colors.js';
+import { C_BLACK, C_GREEN, C_REC_RED, C_WHITE, C_LIGHTGREY, C_YELLOW } from '../seq/colors.js';
 import {
     type BrainSet, brainMoveSong, brainParse, brainSerialize, defaultSong, emptyBrain, SCENES, songRename,
 } from './model.js';
@@ -62,7 +62,7 @@ import {
     slBackIn, slButtonIn, slClickIn, slDevBack, slEdit, slFlush, slJogIn, slLeaveDevices, slLevel, slLoad, slLoaded, slOverNow,
     slMoveIn, slOpenTop, slReset, slReturns, slSongBack, slSongOpened, slTakeEdit,
 } from './setlist-live.js';
-import { slArmedName, slEntryScene, slHandoff, slPadColor, slPadPress, slPadsOn, slPage, slSync, slTargetName, slTick } from './setlist-pads.js';
+import { slArmedName, slEntryScene, slHandoff, slPadColor, slPadPress, slPadsOn, slPage, slStep, slSync, slTargetName, slTick } from './setlist-pads.js';
 import { slListVM } from './setlist-vm.js';
 import {
     type CueOut, type CueRamp, cueCancel, cueCompile, cueEnqueue, cueFlush, cueQueueNew, cueRampAt,
@@ -366,8 +366,17 @@ export function brainPad(padNote: number, padMin: number, shift = false): void {
     else if (i === PAD_FILL) run(schedFill(st, show()), nextBarAt());
     else if (i >= SCENE_PAD0 && i < SCENE_PAD0 + SCENES) {
         if (edScene(ed, brain, i - SCENE_PAD0, shift, liveSong())) changed();
-    } else if ((i === 4 || i === 5) && slPadsOn()) slPage(i === 4 ? -1 : 1);
-    else if (i >= SONG_PAD0 && i < SONG_PAD0 + 8 && slPadsOn()) {
+    } else if ((i === 4 || i === 5) && slPadsOn()) {
+        /* Previous / next song (yellow); Shift = turn the page of the song pads. */
+        if (shift) slPage(i === 4 ? -1 : 1);
+        else if (slStep(i === 4 ? -1 : 1, seqState.playing, st)) run(schedPick(st, show(), 0, seqState.playing), nextBarAt());
+    } else if ((i === 4 || i === 5) && brain.songs.length > 1) {
+        const s = liveSong() + (i === 4 ? -1 : 1);
+        if (s >= 0 && s < brain.songs.length) {
+            if (ed.mode === 'songs') ed.list = s;
+            run(schedPick(st, show(), s, seqState.playing), nextBarAt());
+        }
+    } else if (i >= SONG_PAD0 && i < SONG_PAD0 + 8 && slPadsOn()) {
         /* The intro loops forever: a song picked there enters on the next bar. */
         const now = (shift || st.phase === 'intro') && seqState.playing;
         if (slPadPress(i - SONG_PAD0, now, st)) run(schedPick(st, show(), 0, now), nextBarAt());
@@ -534,6 +543,10 @@ export function brainPadColor(i: number): number {
     const r = schedReadout(st, show(), Math.max(lastBar, 0));
     const sp = slPadColor(i);
     if (sp >= 0 && slPadsOn()) return sp;
+    if ((i === 4 || i === 5) && !slPadsOn()) {
+        const s = liveSong() + (i === 4 ? -1 : 1);
+        return s >= 0 && s < brain.songs.length ? C_YELLOW : C_BLACK;
+    }
     if (i >= SCENE_PAD0 && i < SCENE_PAD0 + SCENES) {
         const sc = i - SCENE_PAD0;
         if (ed.mode === 'cues' && ed.scene === sc) return C_REC_RED;

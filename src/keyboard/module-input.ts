@@ -97,6 +97,15 @@ export function moduleBankArrow(dir: number): boolean {
     return true;
 }
 
+/** + / - buttons go to the module (plus_minus_param) as "1" / "-1". False = movy keeps them. */
+export function modulePlusMinus(dir: number): boolean {
+    const a = active();
+    if (!a || !a.keys.plusMinusKey) return false;
+    portFor(a.track).setParam(a.comp + ':' + a.keys.plusMinusKey, String(dir));
+    appState.dirty = true;
+    return true;
+}
+
 /** The active track's module takes Undo / Shift+Undo (undo_param). */
 export function moduleOwnsUndo(): boolean {
     return !!active()?.keys.undoKey;

@@ -30,7 +30,7 @@ import { padsPlayNotes } from './router-pads.js';
 import { handleStepButton, navigateBar } from './router-steps.js';
 import { muteHeld, seqHandleButtonCc } from './router-buttons.js';
 import { watchedTrack } from './watch.js';
-import { moduleBankArrow, moduleStepButton, moduleStepRelease } from '../keyboard/module-input.js';
+import { moduleBankArrow, modulePlusMinus, moduleStepButton, moduleStepRelease } from '../keyboard/module-input.js';
 
 /* The sequencer's public input surface stays on this module: these are its
  * other halves, re-exported so callers keep one import site. */
@@ -132,6 +132,8 @@ export function seqHandleMidi(data: number[], shiftHeld: boolean): boolean {
     if ((d1 === CC_PLUS || d1 === CC_MINUS) && d2 > 0 && anyStepHeld()) {
         return editTranspose(d1 === CC_PLUS ? 1 : -1);
     }
+    /* No step held: a module with plus_minus_param (ChordGen octave) takes + / -. */
+    if ((d1 === CC_PLUS || d1 === CC_MINUS) && d2 > 0 && modulePlusMinus(d1 === CC_PLUS ? 1 : -1)) return true;
 
     /* Left/Right: step recording (tie the held chord / move the head) takes
      * them first; then nudge held steps; else bar navigation (engine ready);

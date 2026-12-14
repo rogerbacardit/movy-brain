@@ -2191,3 +2191,7 @@ on (web manager → Settings). With the setting off, Movy doesn't copy any audio
 for the mirror. The page still shows the screen and LEDs, and recordings have
 no sound. **Mute** on the page only controls whether your browser plays the
 sound. A recording always includes it.
+
+### Previous / next song (yellow pads)
+
+On the Live screen, bottom-row pads 5 and 6 are lit yellow when there is a previous / next song (the first / last song leaves its pad dark). They jump to that song at the next bar while playing. In a setlist, Shift + these pads turns the page of the song pads.

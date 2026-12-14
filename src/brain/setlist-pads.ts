@@ -6,7 +6,7 @@ import { seqState } from '../seq/state.js';
 import { currentSetUuid } from '../seq/set-session.js';
 import { wantSetAtBar } from '../seq/set-source.js';
 import { cancelPreload, preloadSet } from '../seq/set-preload.js';
-import { C_BLACK, C_GREEN, C_LIGHTGREY, C_WHITE } from '../seq/colors.js';
+import { C_BLACK, C_GREEN, C_WHITE, C_YELLOW } from '../seq/colors.js';
 import type { Sched } from './sched.js';
 import { type PlAct, plArm, plCur, plHandoff, plTarget, plTick, plWarm } from './setlist-play.js';
 import { infoOf, nameOf } from './setlist-info.js';
@@ -27,8 +27,29 @@ function act(a: PlAct): boolean {
 
 /** A pad of the top row (0-7). True = the song is in the open Set: Brain picks its own song 0. */
 export function slPadPress(i: number, shift: boolean, st: Sched): boolean {
+    return slArm(ui.page * PAGE + i, shift, st);
+}
+
+/** Song of the setlist the previous / next pad (d = -1 / +1) goes to, -1 = none. */
+export function slStepIdx(d: number): number {
+    const l = list();
+    if (!l) return -1;
+    const base = pl.armed >= 0 ? pl.armed : plCur(pl, l, currentSetUuid());
+    const n = base + d;
+    return base >= 0 && n >= 0 && n < l.songs.length ? n : -1;
+}
+
+/** Previous / next song: arms it like its pad and shows its page. True = same as slPadPress. */
+export function slStep(d: number, shift: boolean, st: Sched): boolean {
+    const n = slStepIdx(d);
+    if (n < 0) return false;
+    ui.page = Math.floor(n / PAGE);
+    return slArm(n, shift, st);
+}
+
+function slArm(idx: number, shift: boolean, st: Sched): boolean {
     let local = false;
-    for (const a of plArm(pl, list(), ui.page * PAGE + i, currentSetUuid(), shift, Date.now())) local = act(a) || local;
+    for (const a of plArm(pl, list(), idx, currentSetUuid(), shift, Date.now())) local = act(a) || local;
     if (pl.armed >= 0) st.armed = -1;
     return local;
 }
@@ -42,7 +63,7 @@ export function slPage(d: number): void {
 export function slPadColor(i: number): number {
     const l = list();
     if (!l) return -1;
-    if (i === 4 || i === 5) return l.songs.length > PAGE ? C_LIGHTGREY : -1;
+    if (i === 4 || i === 5) return slStepIdx(i === 4 ? -1 : 1) >= 0 ? C_YELLOW : C_BLACK;
     if (i < 24 || i > 31) return -1;
     const idx = ui.page * PAGE + i - 24;
     if (idx >= l.songs.length) return C_BLACK;

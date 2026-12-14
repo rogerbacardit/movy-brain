@@ -28,7 +28,7 @@ import { MASTER_FX_SLOTS, CLIP_PARAMS_COMPONENT, MIXER_COMPONENT, SET_PARAMS_COM
 import { drumPadLedColor } from '../keyboard/leds.js';
 import {
     feedbackPoll, feedbackLeds, feedbackForget, feedbackTickNo, padLedColor,
-    feedbackDisplay, feedbackPage, feedbackScreen, displayTakeDirty, displayShowing,
+    feedbackFooter, feedbackHeader, footerTakeDirty, feedbackDisplay, feedbackPage, feedbackScreen, displayTakeDirty, displayShowing,
 } from '../keyboard/module-feedback.js';
 import { hostSyncTick } from '../keyboard/module-host-sync.js';
 import { drumNoteOfPhys, drumPadOfPhys } from '../keyboard/drum-grid.js';
@@ -278,6 +278,8 @@ export function schwungBankFor(owner: PageOwner, body: (() => void) | undefined)
  * caller owns that because it is the only one that knows which view it is
  * drawing.
  */
+/** Header text the active module publishes (header_param); set once per tick, shown instead of the page label. */
+let moduleHeaderLabel = '';
 export function schwungChromeFor(owner: PageOwner, body: (() => void) | undefined,
                                 paging: boolean): PageChrome | undefined {
     if (!body || !owner.page) return undefined;
@@ -285,7 +287,12 @@ export function schwungChromeFor(owner: PageOwner, body: (() => void) | undefine
     /* A HELD STEP TAKES THE JOG CLICK before Schwung's ladder sees it (the
      * router's held-step branch sits above the page's door), so a footer naming
      * a click would describe a press that cannot happen. */
-    return chrome.footer && anyStepHeld() ? { ...chrome, footer: null } : chrome;
+    const base = chrome.footer && anyStepHeld() ? { ...chrome, footer: null } : chrome;
+    /* header_param: "T3 C#" in place of the track > module title and the pad name, unless a held knob already owns the header. */
+    if (moduleHeaderLabel && !base.header) {
+        return { ...base, header: { left: 'T' + (appState.activeTrack.index + 1) + ' ' + moduleHeaderLabel, right: null, inverted: false }, pageLabel: moduleHeaderLabel };
+    }
+    return moduleHeaderLabel ? { ...base, pageLabel: moduleHeaderLabel } : base;
 }
 
 /*
@@ -554,6 +561,7 @@ function tickBody(): void {
         const ck  = synthModel.getComponentKey();
         const msg = feedbackPoll(trk, fbKeys, (k) => portFor(trk).getParam(ck + ':' + k));
         if (msg) seqToast(msg);
+        if (footerTakeDirty()) appState.dirty = true;
     } else {
         feedbackForget(appState.activeTrack.index);
     }
@@ -623,6 +631,7 @@ function tickBody(): void {
 
     const chainIdx    = appState.trackChainIndex[appState.activeTrack.index];
     const activeModel = appState.trackModels[appState.activeTrack.index]?.[chainIdx];
+    moduleHeaderLabel = activeModel?.getFeedbackKeys()?.headerKey ? feedbackHeader(appState.activeTrack.index) : '';
     /*
      * WHO OWNS THIS COMPONENT'S PAGES — asked ONCE per tick, and the answer
      * decides whether Schwung's page is drawn and what lights the eight knob
@@ -1022,6 +1031,13 @@ function tickBody(): void {
         /* The track menu owns the screen while open, under the leave dialog. */
         if (trackMenuActive()) renderFlagsView(buildTrackMenuVM());
         if (leaveModalActive()) drawLeaveModal(leaveModalLabels(), leaveModalSel(), leaveModalTitle());
+        /* Module footer_param (ChordGen modes): persistent bottom bar on the module views, under every other overlay. */
+        if (!toastShowing && !undoToastActive() && !trackMenuActive() && !leaveModalActive() && !quantOverlayActive()
+            && !captureOverlayActive() && !seqState.sessionMode
+            && (appState.currentView === VIEW_KNOBS || appState.currentView === VIEW_CHAIN)) {
+            const ftxt = feedbackFooter(appState.activeTrack.index);
+            if (ftxt) { drawJogToast(ftxt); jogToastShown = true; }   /* the Loop strip yields to a bottom bar */
+        }
         lastToastShowing = toastShowing;
         lastHeaderShowing = headerShowing;
         appState.dirty = false;

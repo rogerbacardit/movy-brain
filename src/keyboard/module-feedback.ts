@@ -10,6 +10,9 @@
  *   "step_buttons_param": "step"         write-only: step button press -> 0..15
  *   "step_leds_param":    "step_leds"    read-only string, 32 hex digits (16 bytes)
  *   "step_up_param":      "step_up"      write-only: step button RELEASE -> 0..15 (momentary gestures)
+ *   "footer_param":       "footer"       read-only string: a persistent line drawn on the bottom bar of the module views
+ *   "header_param":       "header"       read-only string: replaces the page label at the right end of the module views' header
+ *   "plus_minus_param":   "octave_step"  write-only: the Move's + / - buttons -> "1" / "-1" (no step held)
  *   "screen_param":       "screen"       read-only string, "" or "<seq>|<2048 hex>": the module's own 128x64 1-bit picture
  *   "loop_knob_param":    "loop_knob"    write-only: Loop held + knob -> "N:delta[:1]"
  *   "knob_capture_param": "knob_capture" read-only "0"/"1": 1 = the module owns the knobs
@@ -131,6 +134,9 @@ export interface FeedbackKeys {
     stepLedsKey: string | null;
     stepUpKey: string | null;
     bankKey: string | null;
+    plusMinusKey: string | null;
+    footerKey: string | null;
+    headerKey: string | null;
     shiftPadKey: string | null;
     screenKey: string | null;
     loopKnobKey: string | null;
@@ -172,6 +178,9 @@ export function feedbackKeysOf(hierarchy: any): FeedbackKeys | null {
         stepLedsKey: keyOf(hierarchy.step_leds_param),
         stepUpKey: keyOf(hierarchy.step_up_param),
         bankKey: keyOf(hierarchy.step_bank_param),
+        plusMinusKey: keyOf(hierarchy.plus_minus_param),
+        footerKey: keyOf(hierarchy.footer_param),
+        headerKey: keyOf(hierarchy.header_param),
         shiftPadKey: keyOf(hierarchy.shift_pad_param),
         screenKey: keyOf(hierarchy.screen_param),
         loopKnobKey: keyOf(hierarchy.loop_knob_param),
@@ -186,7 +195,7 @@ export function feedbackKeysOf(hierarchy: any): FeedbackKeys | null {
     return k.ledsKey || k.textKey || k.displayKey || k.deleteKey
         || k.stepKey || k.stepLedsKey || k.loopKnobKey
         || k.captureKey || k.knobDeltaKey || k.undoKey || k.pedalKey || k.pageKey
-        || k.muteKey || k.transportKey || k.stepUpKey || k.bankKey || k.shiftPadKey || k.screenKey ? k : null;
+        || k.muteKey || k.transportKey || k.stepUpKey || k.bankKey || k.plusMinusKey || k.footerKey || k.headerKey || k.shiftPadKey || k.screenKey ? k : null;
 }
 
 /** "<seq>|<pos>|<peaks>|<header>" -> state. `prev` lets an unchanged seq keep
@@ -303,6 +312,8 @@ interface TrackFeedback {
     stepLeds: Uint8Array | null;
     capture: boolean;       // the module owns the knobs (knob_capture_param)
     seq: number;            // -1 = nothing seen yet
+    footer: string;         // footer_param text
+    header: string;         // header_param text
     display: DisplayState | null;
     page: PageState | null;
     screen: ScreenState | null;
@@ -311,11 +322,27 @@ interface TrackFeedback {
 const tracks = new Map<number, TrackFeedback>();
 let pollTick = 0;
 let displayDirty = false;
+let footerDirty = false;
+
+/** The module's header text ("" = none). */
+export function feedbackHeader(track: number): string {
+    return tracks.get(track)?.header ?? '';
+}
+/** The module's persistent bottom line ("" = none). */
+export function feedbackFooter(track: number): string {
+    return tracks.get(track)?.footer ?? '';
+}
+/** True once after the footer text changed: the caller repaints the frame. */
+export function footerTakeDirty(): boolean {
+    const d = footerDirty;
+    footerDirty = false;
+    return d;
+}
 let lastActivity = -1e12;
 
 function stateOf(track: number): TrackFeedback {
     let st = tracks.get(track);
-    if (!st) { st = { leds: null, stepLeds: null, capture: false, seq: -1, display: null, page: null, screen: null }; tracks.set(track, st); }
+    if (!st) { st = { leds: null, stepLeds: null, capture: false, seq: -1, footer: '', header: '', display: null, page: null, screen: null }; tracks.set(track, st); }
     return st;
 }
 
@@ -348,6 +375,14 @@ export function feedbackPoll(
         if (!pageNow && d && (!st.display || d.seq !== st.display.seq || d.pos !== st.display.pos || d.mark !== st.display.mark
                   || d.end !== st.display.end || d.header !== st.display.header)) displayDirty = true;
         st.display = d;
+    }
+    if (keys.headerKey) {
+        const ht = read(keys.headerKey) ?? '';
+        if (ht !== st.header) { st.header = ht; footerDirty = true; }
+    }
+    if (keys.footerKey) {
+        const ft = read(keys.footerKey) ?? '';
+        if (ft !== st.footer) { st.footer = ft; footerDirty = true; }
     }
     if (!keys.textKey) return null;
     const s = parseStatus(read(keys.textKey));
