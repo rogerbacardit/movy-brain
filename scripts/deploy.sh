@@ -22,6 +22,7 @@ if [[ "${MOVY_PREBUILT:-0}" != 1 ]]; then
     node build/device.mjs
     ./scripts/build-dsp.sh
 fi
+"$DIR/scripts/check-features.sh" "$DIR/ui.js"   # refuses to ship a ui.js that lost a built feature
 ssh "ableton@$HOST" "mkdir -p $REMOTE"
 scp "$DIR/ui.js" "ableton@$HOST:$REMOTE/"
 # Override configs for modules whose own movy_config.json movy cannot use (see
