@@ -135,6 +135,36 @@ export function kitFavToggle(): void {
     showKitInHeader(at.name);
 }
 
+/* Mute + jog: walk EVERY kit of the module, a few detents per kit, rolling on into the
+ * next (or previous) bank at the end, so a whole kit changes in one gesture. */
+const KIT_DETENTS = 2;
+const kitAccum: number[] = [];
+export function kitStepAll(delta: number): void {
+    const steps = countDetents(kitAccum, 0, delta, KIT_DETENTS);
+    if (!steps) return;
+    const t = target();
+    const at = t ? t.page.presetPeek() : null;
+    if (!t || !at || at.count < 1) return;
+    const dir = steps > 0 ? 1 : -1;
+    let index = at.index + steps;
+    if (index >= 0 && index < at.count) {
+        if (t.page.presetJump(index, null)) { landed(t); announceKit('KIT '); }
+        return;
+    }
+    const banks = at.banks;
+    const pos = at.bank === null ? -1 : banks.indexOf(at.bank);
+    if (banks.length > 1 && pos >= 0) {
+        const bank = banks[(pos + dir + banks.length) % banks.length];
+        if (!t.page.presetJump(0, bank)) return;
+        const now = t.page.presetPeek();
+        if (dir < 0 && now && now.bank === bank && now.count > 1) t.page.presetJump(now.count - 1, null);
+        landed(t); announceKit('KIT ');
+        return;
+    }
+    index = ((index % at.count) + at.count) % at.count;
+    if (t.page.presetJump(index, null)) { landed(t); announceKit('KIT '); }
+}
+
 /** Turn encoder 2: the next or previous favourite of this module. */
 export function kitFavTurn(delta: number): void {
     const steps = countDetents(favAccum, 0, delta, FAV_DETENTS);
