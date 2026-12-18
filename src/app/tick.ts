@@ -20,6 +20,7 @@ import { renderVersionsView } from '../renderer/versions-view.js';
 import { renderCpuView, barPixels } from '../renderer/cpu-view.js';
 import { buildCpuPageVM } from '../seq/cpu-page-vm.js';
 import { cpuPageActive } from '../seq/cpu-page.js';
+import { brainPlaying } from '../brain/play-track.js';
 import { brainLiveActive, brainPadColor, brainTick, buildBrainVM } from '../brain/live.js';
 import { renderFavsView } from '../renderer/favs-view.js';
 import { favsPageVM } from '../midi/favs-page.js';
@@ -614,7 +615,7 @@ function tickBody(): void {
     /* Chromatic instrument-pad init batch. Skipped for a drum track whose synth
      * is already loaded: the drum-grid paint below owns those pads, so painting
      * chromatic first would flash the chromatic layout on (re)select. */
-    const brainPads = brainLiveActive();
+    const brainPads = brainLiveActive() && !brainPlaying();
     if (brainPads !== lastBrainPads) {
         lastBrainPads = brainPads;
         brainPadCache.fill(0xFF);

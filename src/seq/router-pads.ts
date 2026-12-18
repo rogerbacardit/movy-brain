@@ -13,6 +13,7 @@ import { seqState } from './state.js';
 import { anyStepHeld, editPad } from './step-edit.js';
 import { stepRecPad, stepRecPadRelease } from './step-rec.js';
 import { brainLiveActive } from '../brain/live.js';
+import { brainPlaying } from '../brain/play-track.js';
 
 /* Are the 32 pads playing notes right now, or are they something else?
  *
@@ -23,7 +24,7 @@ import { brainLiveActive } from '../brain/live.js';
  * assumed, by both the router and track/pad-route.ts: a clip launch in Session
  * view was sounding the track's synth underneath it. */
 export function padsPlayNotes(): boolean {
-    return !seqState.sessionMode && !brainLiveActive();
+    return !seqState.sessionMode && (!brainLiveActive() || brainPlaying());
 }
 
 /* Pads currently held, padNote → midiNote, for chord step entry. Mirrors the

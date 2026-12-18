@@ -38,6 +38,7 @@ import { appState, VIEW_BRAIN } from '../app/state.js';
 import { platform } from '../platform/index.js';
 import { seqCmd } from '../seq/engine.js';
 import { seqToast } from '../seq/render.js';
+import { brainPlayLeds, brainPlayReset, brainPlayStep } from './play-track.js';
 import { type SongOver, effSong } from './over.js';
 import { isMuted, toggleMute } from '../mixer/track-mutes.js';
 import { textEntry } from '../renderer/text-entry-lib.js';
@@ -223,6 +224,7 @@ export function brainShortcut(): void {
         appState.currentView = closeParamPage();
     } else {
         brainSwitch(true);
+        brainPlayReset();
         ed.mode = 'live'; ed.confirm = false; slReset();
         openParamPage(VIEW_BRAIN);
     }
@@ -454,7 +456,8 @@ export function brainPadUp(padNote: number, padMin: number): void {
 
 /** A step button (no Shift) on the Live screen. */
 export function brainStep(button: number): void {
-    edStep(ed, brain, button);
+    if (ed.mode !== 'seq') brainPlayStep(button);   // one click = play that track
+    else edStep(ed, brain, button);
     appState.dirty = true;
 }
 
@@ -648,7 +651,8 @@ export function brainStepLeds(): number[] | null {
     if (!brainLiveActive()) return null;
     const out: number[] = new Array(16).fill(C_BLACK);
     const song = brain.songs[ed.song];
-    if (ed.mode !== 'seq' || !song) return out;
+    if (ed.mode !== 'seq') return brainPlayLeds();
+    if (!song) return out;
     const r = schedReadout(st, show(), Math.max(lastBar, 0));
     const base = Math.floor(ed.cur / 16) * 16;
     for (let n = 0; n < 16 && base + n < song.order.length; n++) {
