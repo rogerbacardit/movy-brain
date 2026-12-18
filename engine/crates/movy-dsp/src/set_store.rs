@@ -162,20 +162,14 @@ impl SetStore {
     /// there keeps the per-Set saving it already had, so its records still come
     /// from the live file.
     pub fn read_open_chains(&self, uuid: &str) -> Option<String> {
-        let Some(base) = self.read_base(uuid) else { return self.read_chains(uuid) };
-        let live = self.read_chains(uuid);
-        let mi = crate::chain_slots::master_index().to_string();
-        /* A base in an older record width has no master records to separate. */
-        let Some(b) = crate::chain_state::parse_items(&base) else { return Some(base) };
-        let l = live.as_deref().and_then(crate::chain_state::parse_items);
-        let mut items: Vec<String> = Vec::new();
-        for c in b.chunks(crate::chain_state::FIELDS) {
-            if c[0] != mi { items.extend_from_slice(c); }
+        /* An open restores the LIVE chains (chains.json, the autosave's record of
+         * everything on the tracks, MIDI FX and their presets included). The
+         * base is only a fallback for a Set whose live file is missing or torn:
+         * the user wants a Set to open exactly as it was left. */
+        if let Some(live) = self.read_chains(uuid) {
+            if crate::chain_state::parse_items_n(&live, 1).is_some() { return Some(live); }
         }
-        for c in l.iter().flat_map(|v| v.chunks(crate::chain_state::FIELDS)) {
-            if c[0] == mi { items.extend_from_slice(c); }
-        }
-        Some(crate::chain_state::pack(&items))
+        self.read_base(uuid)
     }
 
     /// First open: a Set with chains but no base gets one from them, so a base
@@ -409,20 +403,20 @@ mod tests {
     }
 
     #[test]
-    fn first_open_creates_the_base_and_open_prefers_it() {
+    fn first_open_creates_the_base_but_open_uses_the_live_chains() {
         let s = tmp("base");
         let chains = &doc("synth", "noisemaker");
         s.write("u1", GOOD, 1, chains).unwrap();
         assert!(s.read_base("u1").is_none());
         assert!(s.ensure_base("u1"), "first open creates the base");
         assert_eq!(s.read_base("u1").as_deref(), Some(chains.as_str()));
-        /* The live chains move on; the base does not, and an open restores it. */
+        /* The live chains move on; the base does not, and an open restores the LIVE ones. */
         let other = &doc("synth", "other");
         s.write("u1", GOOD, 2, other).unwrap();
         assert!(!s.ensure_base("u1"), "a base is never overwritten by an open");
-        assert_eq!(s.read_open_chains("u1").as_deref(), Some(chains.as_str()));
+        assert_eq!(s.read_open_chains("u1").as_deref(), Some(other.as_str()));
         assert_eq!(s.read_chains("u1").as_deref(), Some(other.as_str()));
-        /* The gesture replaces it. */
+        /* The gesture replaces the base, which is only a fallback. */
         assert!(s.save_base("u1"));
         assert_eq!(s.read_open_chains("u1").as_deref(), Some(other.as_str()));
     }
@@ -430,7 +424,7 @@ mod tests {
     /* The master chain (where the KO FX lives) keeps its own saving: an open
      * takes its records from the LIVE file, never from the base. */
     #[test]
-    fn the_master_chain_is_never_taken_from_the_base() {
+    fn the_open_takes_every_chain_from_the_live_file() {
         let s = tmp("basemaster");
         let mi = crate::chain_slots::master_index().to_string();
         let rec = |slot: &str, m: &str, st: &str| -> Vec<String> {
@@ -444,7 +438,7 @@ mod tests {
         s.write("u1", GOOD, 2, &live).unwrap();
         let got = crate::chain_state::parse_items(&s.read_open_chains("u1").unwrap()).unwrap();
         let by = |slot: &str| got.chunks(6).find(|c| c[0] == slot).map(|c| (c[2].clone(), c[3].clone()));
-        assert_eq!(by("0"), Some(("synth-a".into(), "BASEST".into())), "tracks come from the base");
+        assert_eq!(by("0"), Some(("synth-b".into(), "LIVEST".into())), "tracks come from the live file");
         assert_eq!(by(&mi), Some(("kofx".into(), "NEWKO".into())), "the master stays live");
     }
 

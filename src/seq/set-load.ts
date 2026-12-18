@@ -51,15 +51,17 @@ export function openSet(id: string): void {
  * instruments in place to be saved under this one. Its bytes are not lost: the
  * engine's open captured them in the version it took before reading. */
 function restoreSetChains(id: string): void {
-    /* "Defaults when the Set opens": the BASE snapshot wins over the live file the
-     * autosave keeps rewriting. An unreadable base is not a base — the live file
-     * is used, as it is for a Set that predates the base. */
-    const baseRaw = readChainsBase(id);
-    const base = baseRaw === null ? null : parseChainsFile(baseRaw);
-    if (baseRaw !== null && !base) mlog('chains: ' + id + ' has a chains.base.json that will not parse — using chains.json');
-    const raw = base ? baseRaw : readChainsFile(id);
-    const saved = base ?? parseChainsFile(raw);
-    if (raw !== null && !saved) mlog('chains: ' + id + ' has a chains.json that will not parse — opening with none (kept in BACKUPS)');
+    /* A Set opens exactly as it was left: the live chains.json wins. The base
+     * (Mute + Capture) is only the fallback when the live file is missing or
+     * will not parse. */
+    let raw = readChainsFile(id);
+    let saved = parseChainsFile(raw);
+    if (!saved) {
+        const baseRaw = readChainsBase(id);
+        const base = baseRaw === null ? null : parseChainsFile(baseRaw);
+        if (base) { raw = baseRaw; saved = base; }
+        else if (raw !== null) mlog('chains: ' + id + ' has a chains.json that will not parse — opening with none (kept in BACKUPS)');
+    }
     const n = restoreChains(saved ? saved.chains : null, saved ? saved.sends : null);
     if (n > 0) mlog('chains: restoring ' + n + ' movy chain component(s)');
 }
