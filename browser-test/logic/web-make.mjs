@@ -8,6 +8,7 @@ export async function run() {
     const W = await import('../../dist/esm/brain/web-make.js');
     const mk = () => {
         const f = { mods: { 0: 'dr32' }, clips: new Set(['1:0']), params: {}, cmds: [], sets: [], swaps: 0, undo: 0, landed: [], boot: 0, drop: 0 };
+        f.mute = new Set(); f.solo = 0; f.flips = 0;
         f.names = ['J-Bass', 'Defender', 'Disco'];
         f.ctx = {
             openId: () => 'u1', clipExists: (t, s) => f.clips.has(t + ':' + s),
@@ -18,6 +19,9 @@ export async function run() {
             get: (t, k) => (k === 'preset_name' ? f.names[+f.params.preset] : f.params[k]) ?? null,
             set: (t, k, v) => { f.sets.push(k + '=' + v); if (f.drop > 0) f.drop--; else f.params[k] = v; },
             edit: (t, s, c) => { f.cmds.push(...c); }, seq: (c) => f.cmds.push(c), loaded: (t, n) => f.landed.push(t + ':' + n),
+            muted: (t) => f.mute.has(t), soloed: (t) => f.solo === t,
+            toggleMute: (t) => { f.flips++; if (!f.mute.delete(t)) f.mute.add(t); },
+            toggleSolo: (t) => { f.flips++; f.solo = f.solo === t ? -1 : t; },
         };
         W.makeReset();
         return f;
@@ -57,4 +61,12 @@ export async function run() {
     const bad = [[[16, 40, 100, 24]], [[0, 128, 100, 24]], [[0, 40, 0, 24]], [[0, 40, 100, 0]], [[0, 40, 9, 24], [0, 40, 9, 24]], []];
     eq('one bad note rejects the clip whole', bad.map((notes) => W.makeOp(f.ctx, clip({ notes }))).join('|') + f.cmds.length, 'bad note|bad note|bad note|bad note|two equal notes on one step|bad notes0');
     eq('launch needs a clip', [W.makeOp(f.ctx, { op: 'clipLaunch', set: 'u1', track: 1, slot: 9 }), W.makeOp(f.ctx, { op: 'clipLaunch', set: 'u1', track: 1, slot: 0 })].join('|') + f.cmds, 'no clip there|launch 1 0');
+
+    f = mk();
+    const mix = (op, track, on) => W.makeOp(f.ctx, { op, set: 'u1', track, on });
+    eq('the mix says which track is soloed', JSON.stringify(W.mixSnap(f.ctx)), '{"mute":[],"solo":0}');
+    mix('trackMute', 1, true); mix('trackMute', 1, true); mix('trackSolo', 0, false); mix('trackSolo', 0, false);
+    eq('mute and solo are set, not flipped', JSON.stringify(W.mixSnap(f.ctx)) + f.flips, '{"mute":[1],"solo":-1}2');
+    eq('un-soloing another track leaves the solo', (mix('trackSolo', 3, true), mix('trackSolo', 0, false), f.solo), 3);
+    eq('on must be a boolean', mix('trackMute', 1, 1) + '|' + mix('trackSolo', 16, true), 'on must be true or false|track out of range');
 }

@@ -15,7 +15,7 @@
 import { type BrainSet, brainParse, brainSerialize, emptyBrain } from './model.js';
 import { CLIP_OPS, clipOp } from './web-clip.js';
 import { KIT_OPS, type KitsCtx, kitOp, kitsReset, kitsSnap, kitsTick } from './web-kits.js';
-import { MAKE_OPS, type MakeCtx, makeOp, makeReset, makeSnap, makeTick } from './web-make.js';
+import { MAKE_OPS, type MakeCtx, makeOp, makeReset, makeSnap, makeTick, mixSnap } from './web-make.js';
 import { type SetlistStore, slSerialize } from './setlists.js';
 import { type FileIo, safeRead, safeWrite } from './safe-file.js';
 import { type WebOp, type WebState, applyOp, snapshot, webStateNew } from './web-api.js';
@@ -168,6 +168,7 @@ export function webServiceTick(ctx: WebCtx): void {
     if (kits) snap.kits = kits;
     const make = makeSnap();
     if (make) snap.make = make;
+    if (ctx.make) snap.mix = mixSnap(ctx.make);
     snap.lastOps = lastOps;
     const np = ctx.nowPlaying?.();
     if (np) snap.playing = np;

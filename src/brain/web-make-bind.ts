@@ -14,6 +14,7 @@ import { undoableEdit } from '../undo/edit.js';
 import { beginEdit, endEdit, CLOSE } from '../undo/group.js';
 import { recordPresetState } from '../undo/record.js';
 import { clipTarget } from '../undo/label.js';
+import { isMuted, isSoloed, toggleMute, toggleSolo } from '../mixer/track-mutes.js';
 import type { MakeCtx } from './web-make.js';
 
 const SYNTHS = '/data/UserData/schwung/modules/sound_generators/';
@@ -36,6 +37,7 @@ export const makeCtx: MakeCtx = {
         seqToast('T' + (t + 1) + ' CLIP ' + (s + 1));
     },
     seq: seqCmd,
+    muted: isMuted, soloed: isSoloed, toggleMute, toggleSolo,
     loaded: (t, name) => {
         extBaseForget({ track: t, componentKey: 'synth' });
         seqToast(('T' + (t + 1) + ' ' + name).slice(0, 26));

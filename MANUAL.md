@@ -1835,8 +1835,8 @@ kit's pads are replaced.
 ### Sounds and notes from Claude
 
 With the web manager on, the `movy-mcp` server lets Claude work on the open Set:
-load a synth and preset on a track, write a clip, launch it or stop. It never
-replaces a sound or a clip unless you agree, and **Undo** takes back each step.
+load a synth and preset on a track, write a clip, launch it or stop, and mute or
+solo a track. It never replaces a sound or a clip unless you agree, and **Undo** takes back each step.
 
 ### Playing a song
 

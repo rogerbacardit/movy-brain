@@ -5,7 +5,7 @@
  * asynchronous (the module comes up, then its preset): `ok` only means accepted, and the
  * outcome is the snapshot's `make`. Pure: the Move is a ctx (web-make-bind.ts). */
 
-export const MAKE_OPS = ['soundLoad', 'clipWrite', 'clipLaunch', 'transportStop'];
+export const MAKE_OPS = ['soundLoad', 'clipWrite', 'clipLaunch', 'transportStop', 'trackMute', 'trackSolo'];
 export const MAX_NOTES = 256;
 const TRACKS = 16, SLOTS = 32, STEPS = 256, STEP_TICKS = 24;
 const POLL = 4;                 // web ticks (~0.2 s) between looks at a loading module
@@ -23,6 +23,10 @@ export interface MakeCtx {
     edit(track: number, slot: number, cmds: string[]): void;   // one undoable group
     seq(cmd: string): void;
     loaded(track: number, name: string): void;            // refresh the screen
+    muted(track: number): boolean;                        // the user's own mute, whatever the solo does
+    soloed(track: number): boolean;
+    toggleMute(track: number): void;                      // both undoable
+    toggleSolo(track: number): void;
 }
 
 interface Preset { key: string; index: number; name?: string; nameKey?: string }
@@ -32,6 +36,13 @@ let load: Load | null = null, want: { preset?: Preset; left: number; sent: boole
 
 export function makeReset(): void { load = null; want = null; count = 0; }
 export const makeSnap = (): object | undefined => load ?? undefined;
+/** Own mutes and the soloed track (-1 = none): the Set file only has the engine's mutes, which a solo rewrites. */
+export function mixSnap(ctx: MakeCtx): { mute: number[]; solo: number } {
+    const mute: number[] = [];
+    let solo = -1;
+    for (let t = 0; t < TRACKS; t++) { if (ctx.muted(t)) mute.push(t); if (ctx.soloed(t)) solo = t; }
+    return { mute, solo };
+}
 
 const int = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
 const isKey = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9_]{1,40}$/.test(v);
@@ -42,6 +53,12 @@ export function makeOp(ctx: MakeCtx, op: any): string | null {
     if (typeof op.set !== 'string' || op.set === '' || op.set !== ctx.openId()) return 'that Set is not the one open on the Move';
     if (!int(op.track, 0, TRACKS - 1)) return 'track out of range';
     if (op.op === 'soundLoad') return soundLoad(ctx, op);
+    if (op.op === 'trackMute' || op.op === 'trackSolo') {
+        if (typeof op.on !== 'boolean') return 'on must be true or false';
+        const mute = op.op === 'trackMute';
+        if ((mute ? ctx.muted(op.track) : ctx.soloed(op.track)) !== op.on) (mute ? ctx.toggleMute : ctx.toggleSolo)(op.track);
+        return null;
+    }
     if (!int(op.slot, 0, SLOTS - 1)) return 'slot out of range';
     if (op.op === 'clipWrite') return clipWrite(ctx, op);
     if (!ctx.clipExists(op.track, op.slot)) return 'no clip there';

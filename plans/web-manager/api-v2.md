@@ -118,5 +118,7 @@ Open Set only (`set` = `snapshot.open`). Tracks 0-15, slots 0-31.
 - `clipWrite {set,track,slot,steps:1-256,notes:[[step,pitch,velocity,ticks]],replace?}`: 24 ticks = one step, up to 256
   notes, one undo. `replace` rewrites in place, so a playing clip goes on playing. An op is at most 4095 bytes.
 - `clipLaunch {set,track,slot}`, `transportStop {}`.
+- `trackMute {set,track,on}`, `trackSolo {set,track,on}`: sets, not toggles; solo is exclusive. Undoable. The state is
+  `snapshot.mix = {mute:[tracks],solo:track|-1}`: the user's own mutes, unlike the Set file's, which a solo rewrites.
 Errors: `that Set is not the one open on the Move`, `track has <module>`, `module not installed`, `bad preset`,
 `still loading the last sound`, `slot occupied`, `steps out of range`, `bad notes`, `bad note`, `two equal notes on one step`, `no clip there`.
