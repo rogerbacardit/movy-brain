@@ -108,3 +108,15 @@ Still needing Rust: change module/preset on a track, "save as USER preset".
 Errors: `no such kit`, `T1 has no DR32`, `DR32 did not load it`, `DR32 does not list it yet: reload the module`.
 `GET /api/kit-samples` -> `{"cat/kit":[sample names]}` (read by the web thread, web_lib.c), for the search.
 Uses `kit_cat` + `kit_index` (worker-thread load), never the `kit` path (reads the card on the audio thread).
+
+## Making music from outside (`src/brain/web-make.ts`; client: the `movy-mcp` server)
+
+Open Set only (`set` = `snapshot.open`). Tracks 0-15, slots 0-31.
+- `soundLoad {set,track,module,preset?:{key,index,name?,nameKey?},replace?}`: a synth and, once it is up, its preset
+  (`synth:<key>` = index, checked against `name`). `ok` only means accepted; the outcome is
+  `snapshot.make = {n,track,module,st:loading|ok|error,preset?,error?}`. Undoable.
+- `clipWrite {set,track,slot,steps:1-256,notes:[[step,pitch,velocity,ticks]],replace?}`: 24 ticks = one step, up to 256
+  notes, one undo. `replace` rewrites in place, so a playing clip goes on playing. An op is at most 4095 bytes.
+- `clipLaunch {set,track,slot}`, `transportStop {}`.
+Errors: `that Set is not the one open on the Move`, `track has <module>`, `module not installed`, `bad preset`,
+`still loading the last sound`, `slot occupied`, `steps out of range`, `bad notes`, `bad note`, `two equal notes on one step`, `no clip there`.

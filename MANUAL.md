@@ -1832,6 +1832,12 @@ and the page says so. The star adds a kit to the favourites, the same list
 as **Mute + Capture** and the Twister, and **★ Favoritos** shows only those. As with any kit change, edits you made to the previous
 kit's pads are replaced.
 
+### Sounds and notes from Claude
+
+With the web manager on, the `movy-mcp` server lets Claude work on the open Set:
+load a synth and preset on a track, write a clip, launch it or stop. It never
+replaces a sound or a clip unless you agree, and **Undo** takes back each step.
+
 ### Playing a song
 
 Press **Play** and the song's intro scene loops. To bring in a song, arm it

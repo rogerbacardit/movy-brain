@@ -2,10 +2,8 @@ import { componentPort } from '../track/registry.js';
 import { browserState } from './state.js';
 import { appState, VIEW_BROWSE, VIEW_CHAIN } from '../app/state.js';
 import { moduleReadKey, MASTER_FX_SLOTS, type ChainSlot } from '../chain/config.js';
-import { releaseAllLive } from '../keyboard/release.js';
-import { captureLfoAssignments, captureModuleState, dumpModuleParams } from '../undo/module-dump.js';
+import { swapModule } from './swap-module.js';
 import { mlog } from '../log.js';
-import { addModuleOp, beginEdit, endEdit, CLOSE } from '../undo/group.js';
 import { platform } from '../platform/index.js';
 
 const MODULES_BASE = '/data/UserData/schwung/modules';
@@ -75,48 +73,7 @@ export function loadSelectedModule(): void {
     const mod = browserState.modules[browserState.browseIndex];
     // Every slot loads a module by its id (`fx1:module` = "reverb").
     const value = mod.id;
-    // The outgoing module is about to be torn down; its notes must be released
-    // while it is still there to receive the off.
-    releaseAllLive();
-    /* Dump BEFORE the write: schwung tears the outgoing module down, and after
-     * that its params are unrecoverable. A reselect of the same module records
-     * nothing — it changes no state worth an undo press. */
-    const prevId = componentPort(browserState.paramSlot, browserState.componentKey)
-        .getParam(moduleReadKey(browserState.componentKey)) || '';
-    const changed = prevId !== mod.id;
-    if (changed) {
-        /* Prefer schwung's own whole-module blob; the per-param dump is the
-         * fallback for modules that expose none. Skipping the dump when the
-         * blob works also spares a module swap ~100 blocking param reads. */
-        const state = captureModuleState(browserState.paramSlot, browserState.componentKey);
-        const dump = state === null
-            ? dumpModuleParams(browserState.paramSlot, browserState.componentKey)
-            : { params: [] as [string, string][], leadCount: 0 };
-        if (state !== null) mlog('undo: captured module state (' + state.length + ' bytes)');
-        beginEdit({
-            key: 'module:' + browserState.paramSlot + ':' + browserState.componentKey,
-            verb: value ? 'LOAD MODULE' : 'CLEAR SLOT',
-            target: 'T' + (browserState.paramSlot + 1),
-            detail: (mod.name || value || 'NONE').toUpperCase(),
-            close: CLOSE.IMMEDIATE, seq: true,
-        });
-        const ids = (id: string) => (id === '' ? [] : [id]);
-        addModuleOp({
-            slot: browserState.paramSlot,
-            componentKey: browserState.componentKey,
-            oldWrite: prevId,
-            newWrite: value,
-            oldIds: ids(prevId),
-            newIds: ids(mod.id),
-            oldLfo: captureLfoAssignments(browserState.paramSlot, browserState.componentKey),
-            oldState: state ?? undefined,
-            oldParams: dump.params,
-            leadCount: dump.leadCount,
-        });
-    }
-    componentPort(browserState.paramSlot, browserState.componentKey)
-        .setParam(browserState.componentKey + ':module', value);
-    if (changed) endEdit();
+    swapModule(browserState.paramSlot, browserState.componentKey, value, mod.name);
     /* NONE leaves nothing for a module page to show, so it lands on the chain
      * view whichever page opened the browser. Returning to the origin put the
      * user back on the knob page of a slot that no longer has a module — and
