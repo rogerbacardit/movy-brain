@@ -16,9 +16,11 @@ const { KIT_OPS, KIT_CORE, kitOp, kitsSnap, kitsTick } = await imp('brain/web-ki
 
 /* The /kits page: a fake DR32 on T1 (env WEB_DEV_T1=<module id> for another module). */
 const KITS = { Electronic: ['606 Kit', '808 Kit', 'Lay Down Kit', 'LD Kit'], Hybrid: ['BADSISTA Kit 1', 'LDre Mellow Kit', 'Taxi Kit'], Acoustic: ['Tamuz Kit'] };
+let favList = ['0|1|808 Kit'];
 const dr = { cat: 0, idx: 0, kit: '', at: 0 };
 const kitCat = () => Object.keys(KITS)[dr.cat], kitPath = () => KIT_CORE + '/' + kitCat() + '/' + KITS[kitCat()][dr.idx] + '.json';
 const kitsCtx = {
+    favs: () => favList, favToggle: (k) => { favList = favList.includes(k) ? favList.filter((x) => x !== k) : [...favList, k]; return true; },
     moduleId: () => process.env.WEB_DEV_T1 ?? 'dr32', loaded: () => {}, head: () => 'drumRack',
     isDir: (p) => !p.endsWith('.json'),
     readdir: (p) => (p === KIT_CORE ? Object.keys(KITS) : (KITS[p.slice(KIT_CORE.length + 1)] ?? []).map((n) => n + '.json')),

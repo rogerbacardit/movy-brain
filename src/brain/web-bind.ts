@@ -15,8 +15,11 @@ import { seqCmd } from '../seq/engine.js';
 import { appState } from '../app/state.js';
 import { type WebCtx, webServiceTick } from './web-service.js';
 import type { KitsCtx } from './web-kits.js';
+import { makeCtx } from './web-make-bind.js';
 import { componentPort } from '../track/registry.js';
 import { moduleReadKey } from '../chain/config.js';
+import { favs, favToggleSaved } from '../midi/ext-kits.js';
+import { listFavorites } from '../model/kit-favorites.js';
 import { extBaseForget } from '../midi/ext-param.js';
 import { seqToast } from '../seq/render.js';
 
@@ -68,6 +71,8 @@ const kits: KitsCtx = {
     readdir: (p) => { try { return os.readdir(p)[0] ?? []; } catch { return []; } },
     isDir: (p) => { try { return (os.stat(p)[0].mode & 0xF000) === 0x4000; } catch { return false; } },
     head,
+    favs: () => listFavorites(favs(), 'dr32'),
+    favToggle: (key) => favToggleSaved('dr32', key),
     loaded: (name) => {
         extBaseForget({ track: 0, componentKey: 'synth' });
         seqToast(('T1 ' + name).slice(0, 26));
@@ -90,6 +95,7 @@ const ctx: WebCtx = {
     clipExists: (t, s) => ((seqState.session[t]?.exist ?? 0) & (1 << s)) !== 0,
     seq: seqCmd,
     kits,
+    make: makeCtx,
     setlists,
     setSetlists,
 };

@@ -28,10 +28,13 @@ import {
 let store: FavStore | null = null;
 export const favs = (): FavStore => store ?? (store = loadFavorites((p) => platform.readFile(p)));
 
-/** Toggle one favourite of module `id` and save the file (the favourites page's delete). */
-export function favToggleSaved(id: string, key: string): void {
+/** Toggle one favourite of module `id` and save the file (the favourites page's delete,
+ *  the web kits page's star). False when the file could not be written. */
+export function favToggleSaved(id: string, key: string): boolean {
     store = toggleFavorite(favs(), id, key);
-    mlog('kits: favs page delete saved=' + saveFavorites(store, (p, d) => platform.writeFile(p, d)));
+    const ok = saveFavorites(store, (p, d) => platform.writeFile(p, d));
+    mlog('kits: fav toggled by a page, saved=' + ok);
+    return ok;
 }
 
 /* The name of the kit now loaded, as a toast. The module names a kit only once it

@@ -103,6 +103,7 @@ Still needing Rust: change module/preset on a track, "save as USER preset".
 
 `kitList {}` scans the drum kits (8 files per web tick) and keeps `snapshot.kits` alive for 5 minutes.
 `kitLoad {cat,name}` loads one into DR32 on track 1. `ok` only means accepted; the outcome is `kits.load.st`.
+`kitFav {cat,name,on}` stars a kit in `movy-favorites.json`, the list the Move's own gestures use; `kits.favs` = ["cat/name"].
 `kits = {ready, list:{category:[names]}, t1:{mod, kit:"cat/name"|""}, load?:{n,key,st:loading|ok|error,error?}}`.
 Errors: `no such kit`, `T1 has no DR32`, `DR32 did not load it`, `DR32 does not list it yet: reload the module`.
 `GET /api/kit-samples` -> `{"cat/kit":[sample names]}` (read by the web thread, web_lib.c), for the search.

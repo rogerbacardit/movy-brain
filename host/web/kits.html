@@ -30,6 +30,10 @@
   .kit.wait { border-color:var(--c); opacity:.6; }
   .kit small { display:block; color:var(--dim); font-size:12px; font-weight:400; } .kit.now small { color:#222; }
   .kit:disabled { cursor:not-allowed; opacity:.45; }
+  .cell { position:relative; display:grid; } .cell[hidden] { display:none; }
+  .kit { padding-right:44px; }
+  .star { position:absolute; top:0; right:0; width:40px; height:40px; background:none; border:0; font-size:20px; line-height:1; color:#777; }
+  .star:hover { color:#fff; } .star.on { color:#ffd24a; } .now + .star { color:#0008; } .now + .star.on { color:#111; }
   .none { color:var(--dim); }
   #hint { color:var(--dim); font-size:13px; margin-top:10px; } #hint:empty { display:none; }
   #pin { position:fixed; inset:0; background:#111; display:none; place-content:center; gap:10px; text-align:center; z-index:5; }
@@ -55,8 +59,10 @@ const GROUPS = [
   ['Máquinas clásicas', /^(606|707|808|909|C78|Bimini 828) /],
   ['Packs de artistas', /^(BADSISTA|DECAP|KUCKA|LDre|Oracle|Taka) /],
 ];
+const FAV = '*';
 const ERR = {
   'T1 has no DR32': 'En la T1 no hay un DR32. Cárgalo en la pista 1 y vuelve a probar.',
+  'could not save the favourites': 'La Move no ha podido guardar los favoritos.',
   'no such kit': 'Ese kit ya no está en la Move.',
   'DR32 did not load it': 'El DR32 no ha cargado el kit.',
   'DR32 does not list it yet: reload the module': 'El DR32 todavía no ve ese kit: vuelve a cargar el módulo en la T1.',
@@ -64,7 +70,7 @@ const ERR = {
 };
 const read = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const save = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
-let pin = read('movyPin'), kits = null, online = false, filter = '', sent = '', note = '', seenOps = new Set(), sounds = {}, mine = {}, n = 0, drawn = '';
+let pin = read('movyPin'), kits = null, online = false, filter = '', sent = '', note = '', seenOps = new Set(), sounds = {}, favWait = {}, mine = {}, n = 0, drawn = '';
 
 const label = (name) => name.replace(/\s*Kit\b/, '') || name;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -87,14 +93,16 @@ function build() {                       // only when the list changes: a rebuil
       for (const name of names) {
         const b = el('button', 'kit', label(name)); b.dataset.key = cat + '/' + name; b.dataset.name = name; b.append(el('small'));
         b.onclick = () => choose(cat, name);
-        grid.append(b);
+        const st = el('button', 'star'), cell = el('div', 'cell');
+        st.onclick = () => star(cat, name);
+        cell.append(b, st); grid.append(cell);
       }
       g.append(grid); s.append(g);
     }
     return s;
   }), el('p', 'none', 'Ningún kit coincide.'));
-  $('filters').replaceChildren(...['', ...cats].map((c) => {
-    const b = el('button', 'f', c || 'Todos'); b.dataset.f = c;
+  $('filters').replaceChildren(...['', FAV, ...cats].map((c) => {
+    const b = el('button', 'f', c === FAV ? '★ Favoritos' : c || 'Todos'); b.dataset.f = c;
     b.onclick = () => { filter = c; paint(); };
     return b;
   }));
@@ -126,7 +134,10 @@ function paint() {
   let any = false;
   for (const b of document.querySelectorAll('.kit')) {
     const key = b.dataset.key, cat = key.slice(0, key.indexOf('/'));
-    b.hidden = (!!filter && filter !== cat) || !hits.has(key);
+    const fav = isFav(key), s = b.nextSibling;
+    b.parentNode.hidden = b.hidden = (filter === FAV ? !fav : !!filter && filter !== cat) || !hits.has(key);
+    s.textContent = fav ? '★' : '☆'; s.classList.toggle('on', fav); s.disabled = !online;
+    s.setAttribute('aria-pressed', fav); s.setAttribute('aria-label', 'Favorito: ' + b.dataset.name);
     const found = hits.get(key) || [];
     b.lastChild.textContent = found.slice(0, 3).join(', ') + (found.length > 3 ? ` y ${found.length - 3} más` : '');
     b.disabled = !online || !has;
@@ -136,7 +147,7 @@ function paint() {
   }
   for (const g of document.querySelectorAll('.group, section')) g.hidden = !g.querySelector('.kit:not([hidden])');
   for (const s of document.querySelectorAll('section')) s.querySelector('h2 span').textContent = s.querySelectorAll('.kit:not([hidden])').length;
-  for (const p of document.querySelectorAll('.none')) p.hidden = any;
+  for (const p of document.querySelectorAll('.none')) { p.hidden = any; p.textContent = filter === FAV && !$('q').value.trim() ? 'Aún no tienes favoritos. Pulsa la estrella de un kit.' : 'Ningún kit coincide.'; }
   for (const b of document.querySelectorAll('.f[data-f]')) b.classList.toggle('on', b.dataset.f === filter);
   $('hint').textContent = near ? `Nada con «${$('q').value.trim()}» tal cual. Se muestra lo que se lee parecido en la pantalla de la Move.` : '';
   const st = $('status'), say = (text, bad, strong) => { st.className = bad ? 'bad' : ''; st.textContent = text; if (strong) st.append(el('b', '', strong)); };
@@ -167,6 +178,14 @@ async function choose(cat, name) {
   setTimeout(() => { if (sent === key) { sent = ''; note = 'La Move no ha respondido.'; paint(); } }, 10000);
 }
 
+/* favWait shows the star at once, until the Move answers that very click. */
+const isFav = (key) => key in favWait ? favWait[key].on : !!kits && (kits.favs || []).includes(key);
+async function star(cat, name) {
+  const key = cat + '/' + name, w = favWait[key] = { on: !isFav(key) }; note = ''; paint();
+  w.id = await op('kitFav', { cat, name, on: w.on });
+  if (!w.id) note = 'La Move no ha recibido el cambio. Prueba otra vez.';
+  setTimeout(() => { if (favWait[key] === w) { delete favWait[key]; paint(); } }, w.id ? 5000 : 0);
+}
 async function loadSounds() {
   try { const r = await api('/api/kit-samples'); if (r.ok) { sounds = await r.json(); paint(); } } catch {}
 }
@@ -185,6 +204,7 @@ async function state() {
         if (!mine[o.id] || seenOps.has(o.id)) continue;
         seenOps.add(o.id);
         if (o.op === 'kitLoad') sent = '';
+        for (const k of Object.keys(favWait)) if (favWait[k].id === o.id) delete favWait[k];
         if (!o.ok) note = ERR[o.error] || o.error;
       }
       if (kits && kits.load && kits.load.st === 'error' && !sent) note = ERR[kits.load.error] || kits.load.error;

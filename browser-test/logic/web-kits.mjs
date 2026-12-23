@@ -19,12 +19,13 @@ export async function run() {
     CATS.Electronic = ['808 Kit', 'Lay Down Kit', 'LD Kit'].map((n) => [n, C + '/Electronic/' + n + '.json']);
     CATS.Acoustic = [['Tamuz Kit', C + '/Acoustic/Tamuz Kit.json']];
     CATS['My Kits'] = [['Deep', U + '/sub/Deep.json'], ['Mine', U + '/Mine.ablpreset']];
-    const f = { mod: 'dr32', cat: 0, idx: 0, kit: 'dr32:init', pend: null, loads: [], landed: [], scanned: true };
+    const f = { mod: 'dr32', cat: 0, idx: 0, kit: 'dr32:init', pend: null, loads: [], landed: [], scanned: true, favs: ['3|0|Tamuz Kit', '2|7|Mine', '1|9|Gone Kit'], saves: true };
     const names = () => (f.scanned ? Object.keys(CATS) : ['Init']);
     const cur = () => CATS[names()[f.cat]];
     const ctx = {
         moduleId: () => f.mod, isDir, readdir, head: (p) => files[p] ?? '',
-        loaded: (n) => f.landed.push(n),
+        loaded: (n) => f.landed.push(n), favs: () => [...f.favs],
+        favToggle: (k) => { const i = f.favs.indexOf(k); if (i < 0) f.favs.push(k); else f.favs.splice(i, 1); return f.saves; },
         get: (k) => ({ kit: f.kit, kit_cat: String(f.cat), kit_index: String(f.idx), kit_count: String(cur().length), kit_name: cur()[f.idx][0],
             kit_cat_items: JSON.stringify(names().map((label, index) => ({ index, label }))) })[k] ?? null,
         set: (k, v) => {
@@ -56,6 +57,19 @@ export async function run() {
     eq('shifted list: found by name, only that one loads', f.loads.join(), U + '/sub/Deep.json');
     K.kitOp(ctx, { op: 'kitLoad', cat: 'My Kits', name: 'Alpha' }); run_(5);
     eq('a kit the module does not list: an error, and nothing loads', [K.kitsSnap().load.st, f.loads.length].join(), 'error,1');
+
+    /* Favourites: the Move's own list (bank|index|name). '3|0|Tamuz Kit' is filed under another bank. */
+    f.favs[0] = '2|0|Tamuz Kit'; K.kitOp(ctx, { op: 'kitList' }); run_(20);
+    eq('starred kits are told by name and bank', K.kitsSnap().favs.join(), 'Acoustic/Tamuz Kit');
+    eq('star', K.kitOp(ctx, { op: 'kitFav', cat: 'Electronic', name: 'LD Kit', on: true }), null);
+    eq('filed as the Move files it', f.favs.at(-1), '1|2|LD Kit');
+    K.kitOp(ctx, { op: 'kitFav', cat: 'Electronic', name: 'LD Kit', on: true });
+    eq('starring twice changes nothing', [f.favs.length, K.kitsSnap().favs.join('|')].join(), '4,Acoustic/Tamuz Kit|Electronic/LD Kit');
+    K.kitOp(ctx, { op: 'kitFav', cat: 'Electronic', name: 'LD Kit', on: false });
+    eq('unstar removes only that one', f.favs.join(), '2|0|Tamuz Kit,2|7|Mine,1|9|Gone Kit');
+    f.saves = false;
+    eq('a failed save is reported', K.kitOp(ctx, { op: 'kitFav', cat: 'Electronic', name: '808 Kit', on: true }), 'could not save the favourites');
+    f.saves = true;
 
     f.scanned = false; f.cat = 0; f.idx = 0; f.loads = [];
     K.kitOp(ctx, { op: 'kitLoad', cat: 'Acoustic', name: 'Tamuz Kit' }); run_(5);

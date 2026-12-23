@@ -1828,7 +1828,8 @@ can load (the Move's own, by category, and yours under **My Kits**). Search by k
 sound inside the kits, such as `kick ldre 2`. Click one to
 load it into the DR32 on **track 1** of the open Set, also while playing. It asks
 for the web manager's PIN once. If track 1 holds another module, nothing changes
-and the page says so. As with any kit change, edits you made to the previous
+and the page says so. The star adds a kit to the favourites, the same list
+as **Mute + Capture** and the Twister, and **★ Favoritos** shows only those. As with any kit change, edits you made to the previous
 kit's pads are replaced.
 
 ### Playing a song
