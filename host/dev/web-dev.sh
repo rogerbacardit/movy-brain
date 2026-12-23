@@ -33,7 +33,8 @@ fi
 # embed the current host/web/index.html (the server only serves the embedded copy)
 bash "$REPO/scripts/gen-web-index.sh"
 # web.c with the random PIN swapped for WEB_DEV_PIN (a patched copy: web.c itself is untouched)
-sed 's|snprintf(g_pin, sizeof g_pin, "%04u", v);|(void)v; snprintf(g_pin, sizeof g_pin, "%.4s", getenv("WEB_DEV_PIN"));|' "$HOST/web.c" > "$HOST/build/web_dev_pinned.c"
+# WEB_DEV_KITS: a folder standing in for the Move's Track Presets/Drums
+sed -e "s|/data/CoreLibrary/Track Presets/Drums|${WEB_DEV_KITS:-/nonexistent}|" -e 's|snprintf(g_pin, sizeof g_pin, "%04u", v);|(void)v; snprintf(g_pin, sizeof g_pin, "%.4s", getenv("WEB_DEV_PIN"));|' "$HOST/web.c" > "$HOST/build/web_dev_pinned.c"
 grep -q WEB_DEV_PIN "$HOST/build/web_dev_pinned.c" || { echo "PIN patch did not apply" >&2; exit 1; }
 ${CC:-cc} -std=gnu11 -Wall -pthread -include stdlib.h -I"$HOST" \
     "$HERE/web_dev.c" "$HOST/build/web_dev_pinned.c" "$HOST/web_lib.c" -o "$BIN"

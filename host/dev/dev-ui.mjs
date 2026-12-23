@@ -12,6 +12,23 @@ const imp = (p) => import(pathToFileURL(join(esm, p)).href);
 const { brainParse, brainSerialize, emptyBrain } = await imp('brain/model.js');
 const { slParse, slSerialize } = await imp('brain/setlists.js');
 const { applyOp, snapshot, webStateNew } = await imp('brain/web-api.js');
+const { KIT_OPS, KIT_CORE, kitOp, kitsSnap, kitsTick } = await imp('brain/web-kits.js');
+
+/* The /kits page: a fake DR32 on T1 (env WEB_DEV_T1=<module id> for another module). */
+const KITS = { Electronic: ['606 Kit', '808 Kit', 'Lay Down Kit', 'LD Kit'], Hybrid: ['BADSISTA Kit 1', 'LDre Mellow Kit', 'Taxi Kit'], Acoustic: ['Tamuz Kit'] };
+const dr = { cat: 0, idx: 0, kit: '', at: 0 };
+const kitCat = () => Object.keys(KITS)[dr.cat], kitPath = () => KIT_CORE + '/' + kitCat() + '/' + KITS[kitCat()][dr.idx] + '.json';
+const kitsCtx = {
+    moduleId: () => process.env.WEB_DEV_T1 ?? 'dr32', loaded: () => {}, head: () => 'drumRack',
+    isDir: (p) => !p.endsWith('.json'),
+    readdir: (p) => (p === KIT_CORE ? Object.keys(KITS) : (KITS[p.slice(KIT_CORE.length + 1)] ?? []).map((n) => n + '.json')),
+    get: (k) => {
+        if (dr.at && Date.now() > dr.at) { dr.kit = kitPath(); dr.at = 0; }
+        return { kit: dr.kit, kit_cat: String(dr.cat), kit_count: String(KITS[kitCat()].length), kit_name: KITS[kitCat()][dr.idx],
+            kit_cat_items: JSON.stringify(Object.keys(KITS).map((label, index) => ({ index, label }))) }[k] ?? null;
+    },
+    set: (k, v) => { if (k === 'kit_cat') { dr.cat = +v; dr.idx = 0; } else dr.idx = +v; dr.at = Date.now() + 400; },
+};
 
 const atomic = (path, text) => { const t = path + '.tmp'; writeFileSync(t, text); renameSync(t, path); };
 const uiPath = (id) => join(lib, 'Sets', id, 'ui-state.json');
@@ -40,8 +57,9 @@ function handle(line) {
     let op = null, err = null;
     try {
         op = JSON.parse(line);
-        const r = applyOp(state, op);
-        if (!r.ok) err = r.error ?? 'rejected';
+        const r = KIT_OPS.includes(op.op) ? null : applyOp(state, op);
+        if (!r) err = kitOp(kitsCtx, op);
+        else if (!r.ok) err = r.error ?? 'rejected';
         else { persist(state, r.state); state = r.state; }
     } catch (e) { err = op ? 'op failed: ' + e.message : 'bad json'; }
     const e = { op: op && typeof op.op === 'string' ? op.op : '?', ok: err === null };
@@ -49,7 +67,7 @@ function handle(line) {
     if (err !== null) e.error = err;
     lastOps = [...lastOps, e].slice(-8); opSeq++;
 }
-const snap = () => { const s = snapshot(state); s.lastOps = lastOps; s.opSeq = opSeq; return JSON.stringify(s); };
+const snap = () => { const s = snapshot(state); s.lastOps = lastOps; s.opSeq = opSeq; kitsTick(kitsCtx); const k = kitsSnap(); if (k) s.kits = k; return JSON.stringify(s); };
 
 const rl = createInterface({ input: process.stdin });
 rl.on('line', (line) => {

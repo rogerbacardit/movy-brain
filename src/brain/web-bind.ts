@@ -14,6 +14,11 @@ import { seqState } from '../seq/state.js';
 import { seqCmd } from '../seq/engine.js';
 import { appState } from '../app/state.js';
 import { type WebCtx, webServiceTick } from './web-service.js';
+import type { KitsCtx } from './web-kits.js';
+import { componentPort } from '../track/registry.js';
+import { moduleReadKey } from '../chain/config.js';
+import { extBaseForget } from '../midi/ext-param.js';
+import { seqToast } from '../seq/render.js';
 
 /* Brain off: setlist-live's store is not loaded, so the file is the truth (and we write it). */
 let fileRaw = '', fileStore: SetlistStore = slParse(null);
@@ -45,6 +50,31 @@ function nowPlaying(): { list: string; pos: number } | null {
     return pos >= 0 ? { list: l.id, pos } : null;
 }
 
+/** The first KB of a file as text ('' when it cannot be read). */
+function head(path: string): string {
+    const f = std.open(path, 'rb');
+    if (!f) return '';
+    try {
+        const b = new ArrayBuffer(1024), n = f.read(b, 0, 1024);
+        return String.fromCharCode(...new Uint8Array(b, 0, Math.max(0, n)));
+    } finally { f.close(); }
+}
+
+/* Track 1's synth, for the /kits page. */
+const kits: KitsCtx = {
+    get: (k) => componentPort(0, 'synth').getParam('synth:' + k),
+    set: (k, v) => { componentPort(0, 'synth').setParam('synth:' + k, v); },
+    moduleId: () => String(componentPort(0, 'synth').getParam(moduleReadKey('synth')) || ''),
+    readdir: (p) => { try { return os.readdir(p)[0] ?? []; } catch { return []; } },
+    isDir: (p) => { try { return (os.stat(p)[0].mode & 0xF000) === 0x4000; } catch { return false; } },
+    head,
+    loaded: (name) => {
+        extBaseForget({ track: 0, componentKey: 'synth' });
+        seqToast(('T1 ' + name).slice(0, 26));
+        appState.dirty = true;
+    },
+};
+
 const ctx: WebCtx = {
     popOp: () => platform.webPopOp(),
     publish: (j, r) => platform.webPublish(j, r),
@@ -59,6 +89,7 @@ const ctx: WebCtx = {
     nowPlaying,
     clipExists: (t, s) => ((seqState.session[t]?.exist ?? 0) & (1 << s)) !== 0,
     seq: seqCmd,
+    kits,
     setlists,
     setSetlists,
 };

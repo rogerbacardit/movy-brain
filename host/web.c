@@ -23,6 +23,8 @@
 
 #define PREFS_PATH "/data/UserData/schwung/modules/tools/movy/prefs.json"
 #define LIB_ROOT "/data/UserData/UserLibrary/Movy"
+#define KITS_CORE "/data/CoreLibrary/Track Presets/Drums"
+#define KITS_USER "/data/UserData/UserLibrary/Track Presets"
 #define BODY_CAP 262144
 #define OUT_CAP (BODY_CAP + 512)
 #define READ_TIMEOUT_MS 5000
@@ -244,6 +246,14 @@ int web_parse_request(const char *buf, size_t len, web_req_t *r) {
 #endif
 #endif
 
+/* The DR32 kits page, embedded the same way from host/web/kits.html. */
+#if defined(__has_include)
+#if __has_include("build/web_kits.h")
+#include "build/web_kits.h"
+#define HAVE_WEB_KITS 1
+#endif
+#endif
+
 #ifndef HAVE_WEB_INDEX
 static const char PAGE[] =
     "<!doctype html><html><head><meta charset=\"utf-8\"><title>Movy Brain</title>"
@@ -351,6 +361,12 @@ static void dispatch(client_t *c, const web_req_t *r, const char *body, uint64_t
 #endif
         return;
     }
+#ifdef HAVE_WEB_KITS
+    if (get && !strcmp(r->path, "/kits")) {
+        respond(c, 200, "text/html; charset=utf-8", (const char *)WEB_KITS_HTML, WEB_KITS_HTML_LEN);
+        return;
+    }
+#endif
     if (strncmp(r->path, "/api/", 5) != 0) { respond_err(c, 404, "not found"); return; }
 
     if (web_rl_blocked(c->ip, now)) { respond_err(c, 429, "too many attempts"); return; }
@@ -369,6 +385,9 @@ static void dispatch(client_t *c, const web_req_t *r, const char *body, uint64_t
         if (!id_ok(id)) { respond_err(c, 400, "bad id"); return; }
         int n = web_lib_set(g_root, id, g_body, BODY_CAP);
         if (n < 0) respond_err(c, 500, "set"); else respond(c, 200, "application/json", g_body, (size_t)n);
+    } else if (get && !strcmp(r->path, "/api/kit-samples")) {
+        int n = web_lib_kit_samples(KITS_CORE, KITS_USER, g_body, BODY_CAP);
+        if (n < 0) respond_err(c, 500, "kits"); else respond(c, 200, "application/json", g_body, (size_t)n);
     } else if (get && !strcmp(r->path, "/api/state")) {
         int n = web_snapshot_get(g_body, BODY_CAP, NULL);
         if (n < 0) respond_err(c, 503, "no snapshot"); else respond(c, 200, "application/json", g_body, (size_t)n);

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DR32 · Kits</title>
+<style>
+  :root { --bg:#111; --card:#1b1b1b; --line:#2a2a2a; --txt:#eee; --dim:#999; --bad:#ff8a7a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt);
+         font:15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  header { position:sticky; top:0; background:#111; padding:20px 32px 16px; border-bottom:1px solid var(--line); z-index:2; }
+  h1 { margin:0 0 4px; font-size:26px; }
+  #status { color:var(--dim); font-size:14px; margin-bottom:14px; min-height:20px; }
+  #status b { color:var(--txt); } #status.bad { color:var(--bad); }
+  .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  input { background:#000; border:1px solid var(--line); color:var(--txt); border-radius:8px; padding:8px 12px; font-size:14px; width:240px; }
+  button { font:inherit; color:var(--txt); cursor:pointer; }
+  :focus-visible { outline:2px solid #fff; outline-offset:2px; }
+  .f { background:var(--card); border:1px solid var(--line); border-radius:999px; padding:6px 14px; font-size:13px; }
+  .f.on { background:#eee; color:#111; }
+  main { padding:24px 32px 60px; display:grid; gap:28px; }
+  h2 { margin:0 0 4px; font-size:18px; } h2 span { font-size:12px; color:var(--dim); font-weight:normal; }
+  h2::before { content:""; display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--c); margin-right:10px; }
+  h3 { margin:14px 0 8px; font-size:13px; color:var(--dim); font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:8px; }
+  .kit { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:9px 12px; font-size:14px; text-align:left; }
+  .kit:hover:not(:disabled) { border-color:var(--c); }
+  .kit.now { background:var(--c); color:#111; font-weight:600; }
+  .kit.wait { border-color:var(--c); opacity:.6; }
+  .kit small { display:block; color:var(--dim); font-size:12px; font-weight:400; } .kit.now small { color:#222; }
+  .kit:disabled { cursor:not-allowed; opacity:.45; }
+  .none { color:var(--dim); }
+  #hint { color:var(--dim); font-size:13px; margin-top:10px; } #hint:empty { display:none; }
+  #pin { position:fixed; inset:0; background:#111; display:none; place-content:center; gap:10px; text-align:center; z-index:5; }
+  #pin input { width:160px; text-align:center; font-size:22px; justify-self:center; }
+  #pinerr { color:var(--bad); min-height:20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DR32 · Kits</h1>
+  <div id="status" role="status">Conectando con la Move…</div>
+  <div class="bar"><input id="q" type="search" placeholder="Buscar kit o sonido…" aria-label="Buscar kit o sonido"><span id="filters" class="bar"></span></div>
+  <div id="hint"></div>
+</header>
+<main id="main"></main>
+<form id="pin"><label for="pinin">PIN de la Move</label><input id="pinin" inputmode="numeric" maxlength="6" autocomplete="off"><button class="f">Entrar</button><div id="pinerr"></div></form>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const COLORS = { Acoustic:'#e8b04a', Electronic:'#4ab3e8', Hybrid:'#b07be8', 'My Kits':'#6fd08c' };
+/* Subgroups inside a category; a kit in none of them goes under "Otros". */
+const GROUPS = [
+  ['Máquinas clásicas', /^(606|707|808|909|C78|Bimini 828) /],
+  ['Packs de artistas', /^(BADSISTA|DECAP|KUCKA|LDre|Oracle|Taka) /],
+];
+const ERR = {
+  'T1 has no DR32': 'En la T1 no hay un DR32. Cárgalo en la pista 1 y vuelve a probar.',
+  'no such kit': 'Ese kit ya no está en la Move.',
+  'DR32 did not load it': 'El DR32 no ha cargado el kit.',
+  'DR32 does not list it yet: reload the module': 'El DR32 todavía no ve ese kit: vuelve a cargar el módulo en la T1.',
+  'unknown op': 'Esta versión de Movy no puede cargar kits desde la web.',
+};
+const read = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const save = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
+let pin = read('movyPin'), kits = null, online = false, filter = '', sent = '', note = '', seenOps = new Set(), sounds = {}, mine = {}, n = 0, drawn = '';
+
+const label = (name) => name.replace(/\s*Kit\b/, '') || name;
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function build() {                       // only when the list changes: a rebuild loses focus and scroll
+  const key = JSON.stringify(kits.list);
+  if (key === drawn) return;
+  drawn = key;
+  const cats = Object.keys(COLORS).concat(Object.keys(kits.list).filter((c) => !COLORS[c])).filter((c) => kits.list[c]);
+  $('main').replaceChildren(...cats.map((cat) => {
+    const s = el('section'); s.dataset.cat = cat; s.style.setProperty('--c', COLORS[cat] || '#ccc');
+    const h = el('h2', '', cat + ' '); h.append(el('span', '', String(kits.list[cat].length))); s.append(h);
+    const by = new Map([...GROUPS.map((g) => [g[0], []]), ['Otros', []]]);
+    for (const k of kits.list[cat]) by.get((GROUPS.find((g) => g[1].test(k)) || ['Otros'])[0]).push(k);
+    const used = [...by].filter((g) => g[1].length);
+    for (const [title, names] of used) {
+      const g = el('div', 'group'), grid = el('div', 'grid');
+      if (used.length > 1) g.append(el('h3', '', title));
+      for (const name of names) {
+        const b = el('button', 'kit', label(name)); b.dataset.key = cat + '/' + name; b.dataset.name = name; b.append(el('small'));
+        b.onclick = () => choose(cat, name);
+        grid.append(b);
+      }
+      g.append(grid); s.append(g);
+    }
+    return s;
+  }), el('p', 'none', 'Ningún kit coincide.'));
+  $('filters').replaceChildren(...['', ...cats].map((c) => {
+    const b = el('button', 'f', c || 'Todos'); b.dataset.f = c;
+    b.onclick = () => { filter = c; paint(); };
+    return b;
+  }));
+}
+
+/* Every word typed must be in the kit's name, or all of them in one of its sounds.
+ * The Move's small font makes LDre read LORE, so with no result D/O/0 and L/I/1 count as equal. */
+const plain = (s) => s.toLowerCase();
+const loose = (s) => plain(s).replace(/[d0]/g, 'o').replace(/[l1]/g, 'i');
+function search(text) {
+  const run = (fold) => {
+    const words = fold(text).split(/\s+/).filter(Boolean), hits = new Map();
+    const ok = (s) => { const f = fold(s); return words.every((w) => f.includes(w)); };
+    for (const b of document.querySelectorAll('.kit')) {
+      const found = words.length ? [...new Set((sounds[b.dataset.key] || []).filter(ok))] : [];
+      if (found.length || ok(b.dataset.name)) hits.set(b.dataset.key, found);
+    }
+    return hits;
+  };
+  const exact = run(plain);
+  if (exact.size) return [exact, false];
+  const near = run(loose);
+  return [near, near.size > 0];
+}
+
+function paint() {
+  const [hits, near] = search($('q').value.trim()), load = kits && kits.load;
+  const has = !!kits && kits.t1.mod === 'dr32', busy = sent || (load && load.st === 'loading' ? load.key : '');
+  let any = false;
+  for (const b of document.querySelectorAll('.kit')) {
+    const key = b.dataset.key, cat = key.slice(0, key.indexOf('/'));
+    b.hidden = (!!filter && filter !== cat) || !hits.has(key);
+    const found = hits.get(key) || [];
+    b.lastChild.textContent = found.slice(0, 3).join(', ') + (found.length > 3 ? ` y ${found.length - 3} más` : '');
+    b.disabled = !online || !has;
+    b.classList.toggle('now', has && !busy && kits.t1.kit === key);
+    b.classList.toggle('wait', busy === key);
+    if (!b.hidden) any = true;
+  }
+  for (const g of document.querySelectorAll('.group, section')) g.hidden = !g.querySelector('.kit:not([hidden])');
+  for (const s of document.querySelectorAll('section')) s.querySelector('h2 span').textContent = s.querySelectorAll('.kit:not([hidden])').length;
+  for (const p of document.querySelectorAll('.none')) p.hidden = any;
+  for (const b of document.querySelectorAll('.f[data-f]')) b.classList.toggle('on', b.dataset.f === filter);
+  $('hint').textContent = near ? `Nada con «${$('q').value.trim()}» tal cual. Se muestra lo que se lee parecido en la pantalla de la Move.` : '';
+  const st = $('status'), say = (text, bad, strong) => { st.className = bad ? 'bad' : ''; st.textContent = text; if (strong) st.append(el('b', '', strong)); };
+  if (!online) say('Sin conexión con la Move. ¿Está Movy abierto?', true);
+  else if (!kits || !kits.ready) say('Leyendo los kits de la Move…');
+  else if (!has) say(ERR['T1 has no DR32'], true);
+  else if (busy) say('Cargando en la T1: ', false, label(busy.slice(busy.indexOf('/') + 1)));
+  else if (note) say(note, true);
+  else if (kits.t1.kit) say('En la T1 suena: ', false, label(kits.t1.kit.slice(kits.t1.kit.indexOf('/') + 1)));
+  else say('Haz clic en un kit para cargarlo en la T1.');
+}
+
+const api = (path, opt = {}) => fetch(path, { ...opt, headers: { 'X-Pin': pin } });
+async function op(name, args) {
+  const id = 'k' + Date.now().toString(36) + (++n);
+  mine[id] = name;
+  try {
+    const r = await api('/api/op', { method: 'POST', body: JSON.stringify({ op: name, id, ...args }) });
+    if (r.status === 202) return id;
+    if (r.status === 401) askPin('PIN incorrecto');
+  } catch {}
+  return null;
+}
+async function choose(cat, name) {
+  const key = sent = cat + '/' + name; note = ''; paint();
+  const ok = await op('kitLoad', { cat, name });
+  if (!ok) { sent = ''; note = 'La Move no ha recibido el cambio. Prueba otra vez.'; paint(); return; }
+  setTimeout(() => { if (sent === key) { sent = ''; note = 'La Move no ha respondido.'; paint(); } }, 10000);
+}
+
+async function loadSounds() {
+  try { const r = await api('/api/kit-samples'); if (r.ok) { sounds = await r.json(); paint(); } } catch {}
+}
+let reading = false, again = false;
+async function state() {
+  if (reading) { again = true; return; }
+  reading = true;
+  try {
+    do {
+      again = false;
+      const r = await api('/api/state');
+      if (!r.ok) break;
+      const s = await r.json();
+      kits = s.kits || kits;
+      for (const o of s.lastOps || []) {
+        if (!mine[o.id] || seenOps.has(o.id)) continue;
+        seenOps.add(o.id);
+        if (o.op === 'kitLoad') sent = '';
+        if (!o.ok) note = ERR[o.error] || o.error;
+      }
+      if (kits && kits.load && kits.load.st === 'error' && !sent) note = ERR[kits.load.error] || kits.load.error;
+      if (kits) build();
+      paint();
+    } while (again);
+  } catch {}
+  reading = false;
+}
+
+/* SSE over fetch: EventSource cannot send the PIN header. */
+let running = 0;
+async function stream() {
+  const me = ++running;
+  while (me === running && pin) {
+    try {
+      const r = await api('/api/events');
+      if (r.status === 401 || r.status === 429) { askPin(r.status === 401 ? 'PIN incorrecto' : 'Demasiados intentos: espera un minuto'); return; }
+      if (!r.ok) throw 0;
+      save('movyPin', pin); online = true; $('pin').style.display = 'none';
+      op('kitList'); state(); loadSounds();
+      const rd = r.body.getReader(), dec = new TextDecoder();
+      for (let buf = '';;) {
+        const x = await rd.read(); if (x.done) break;
+        buf += dec.decode(x.value, { stream: true });
+        const k = buf.lastIndexOf('\n\n'); if (k < 0) continue;
+        if (buf.slice(0, k).includes('event: rev')) state();
+        buf = buf.slice(k + 2);
+      }
+    } catch {}
+    if (me !== running) return;
+    online = false; paint(); await sleep(2000);
+  }
+}
+function askPin(msg) { running++; pin = ''; save('movyPin', ''); online = false; $('pin').style.display = 'grid'; $('pinerr').textContent = msg || ''; $('pinin').value = ''; $('pinin').focus(); }
+$('pin').onsubmit = (e) => { e.preventDefault(); pin = $('pinin').value.trim(); if (pin) stream(); };
+$('q').oninput = paint;
+setInterval(() => { if (online && !document.hidden) op('kitList'); }, 120000);   // keeps the Move looking at T1, picks up new kits
+document.addEventListener('visibilitychange', () => { if (online && !document.hidden) op('kitList'); });
+if (pin) stream(); else askPin();
+</script>
+</body>
+</html>

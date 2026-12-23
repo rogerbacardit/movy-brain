@@ -16,4 +16,9 @@ int web_lib_list(const char *root, char *out, size_t cap);
  * from <root>/Sets/<id>/seq-state.json. Returns -1 for an invalid id. */
 int web_lib_set(const char *root, const char *id, char *out, size_t cap);
 
+/* {"<category>/<kit>":["Kick 1",...]}: the sample names inside every drum kit, for the
+ * kits page's search. `core` holds one folder per category; everything under `user`
+ * (any depth) is "My Kits" - the same keys as src/brain/web-kits.ts. */
+int web_lib_kit_samples(const char *core, const char *user, char *out, size_t cap);
+
 #endif

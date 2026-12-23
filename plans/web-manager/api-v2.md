@@ -98,3 +98,12 @@ Still needing Rust: change module/preset on a track, "save as USER preset".
 `sched.ts` ignores all of this: `stepEnd` (glide/ramp per section end), `stepMute`, `stepIntro`, per-liveset
 `over` (effective song = base + over, needs resolving when a song is launched from a liveset), `sceneNames`,
 `color`. They are only stored and published. `effSong(base, over)` in `brain/over.ts` is the resolver to use.
+
+## Kits page (`GET /kits`, `src/brain/web-kits.ts`)
+
+`kitList {}` scans the drum kits (8 files per web tick) and keeps `snapshot.kits` alive for 5 minutes.
+`kitLoad {cat,name}` loads one into DR32 on track 1. `ok` only means accepted; the outcome is `kits.load.st`.
+`kits = {ready, list:{category:[names]}, t1:{mod, kit:"cat/name"|""}, load?:{n,key,st:loading|ok|error,error?}}`.
+Errors: `no such kit`, `T1 has no DR32`, `DR32 did not load it`, `DR32 does not list it yet: reload the module`.
+`GET /api/kit-samples` -> `{"cat/kit":[sample names]}` (read by the web thread, web_lib.c), for the search.
+Uses `kit_cat` + `kit_index` (worker-thread load), never the `kit` path (reads the card on the audio thread).

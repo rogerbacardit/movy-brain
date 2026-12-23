@@ -1,10 +1,12 @@
 #include "web_lib.h"
 
 #include <ctype.h>
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
 
 #define WL_MAX_FILE (8u * 1024u * 1024u)
 #define WL_MAX_ID 36 /* legacy sets keep their 36-char UUID; new ones are short base36 */
@@ -383,5 +385,75 @@ int web_lib_set(const char *root, const char *id, char *out, size_t cap) {
     emit_chains(&b, root, id);
     wb_s(&b, "}");
     free(cbuf);
+    return wb_done(&b);
+}
+
+/* ---- drum kits: sample names ---- */
+static int hexv(char c) { return isdigit((unsigned char)c) ? c - '0' : isxdigit((unsigned char)c) ? (tolower((unsigned char)c) - 'a' + 10) : -1; }
+
+/* One kit file -> `"cat/name":["sample",...]`. Files that are not drum racks are skipped
+ * by the module's own test (a marker in the first KB). */
+static void kit_file(wb_t *b, const char *path, const char *file, const char *cat, int *first) {
+    const char *dot = strrchr(file, '.');
+    if (!dot || (strcasecmp(dot, ".json") && strcasecmp(dot, ".ablpreset"))) return;
+    size_t len = 0;
+    char *buf = slurp(path, &len), key[600];
+    if (!buf) return;
+    char keep = len > 1024 ? buf[1024] : '\0';
+    if (len > 1024) buf[1024] = '\0';
+    int drum = strstr(buf, "drumZoneSettings") || strstr(buf, "drumRack");
+    if (len > 1024) buf[1024] = keep;
+    if (!drum) { free(buf); return; }
+    int kl = snprintf(key, sizeof key, "%s/%.*s", cat, (int)(dot - file), file);
+    if (kl < 0 || (size_t)kl >= sizeof key) { free(buf); return; }
+    if (!*first) wb_s(b, ",");
+    *first = 0;
+    wb_str(b, key, (size_t)kl);
+    wb_s(b, ":[");
+    int n = 0;
+    for (const char *p = buf; (p = strstr(p, "\"sampleUri\"")); ) {
+        p += 11;
+        while (*p == ' ' || *p == ':') p++;
+        if (*p != '"') continue;                        /* null: an empty pad */
+        const char *s = ++p, *e = strchr(s, '"');
+        if (!e) break;
+        p = e;
+        for (const char *q = s; q < e; q++) if (*q == '/') s = q + 1;
+        for (const char *q = e; q > s; ) if (*--q == '.') { e = q; break; }
+        char name[256];
+        size_t o = 0;
+        for (; s < e && o < sizeof name; s++) {
+            if (*s == '%' && e - s > 2 && hexv(s[1]) >= 0 && hexv(s[2]) >= 0) { name[o++] = (char)(hexv(s[1]) * 16 + hexv(s[2])); s += 2; }
+            else name[o++] = *s;
+        }
+        if (!o) continue;
+        if (n++) wb_s(b, ",");
+        wb_str(b, name, o);
+    }
+    wb_s(b, "]");
+    free(buf);
+}
+
+/* cat NULL = the core root: its folders name the categories. */
+static void kit_dir(wb_t *b, const char *dir, const char *cat, int depth, int *first) {
+    DIR *d = depth <= 8 ? opendir(dir) : NULL;
+    if (!d) return;
+    for (struct dirent *e; !b->bad && (e = readdir(d)); ) {
+        char path[1024];
+        struct stat st;
+        if (e->d_name[0] == '.' || (size_t)snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= sizeof path || stat(path, &st)) continue;
+        if (S_ISDIR(st.st_mode)) kit_dir(b, path, cat ? cat : e->d_name, depth + 1, first);
+        else if (S_ISREG(st.st_mode)) kit_file(b, path, e->d_name, cat ? cat : "Move Kits", first);
+    }
+    closedir(d);
+}
+
+int web_lib_kit_samples(const char *core, const char *user, char *out, size_t cap) {
+    wb_t b = { out, cap, 0, 0 };
+    int first = 1;
+    wb_s(&b, "{");
+    kit_dir(&b, core, NULL, 0, &first);
+    kit_dir(&b, user, "My Kits", 0, &first);
+    wb_s(&b, "}");
     return wb_done(&b);
 }

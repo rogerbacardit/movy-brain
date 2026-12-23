@@ -14,6 +14,7 @@
 
 import { type BrainSet, brainParse, brainSerialize, emptyBrain } from './model.js';
 import { CLIP_OPS, clipOp } from './web-clip.js';
+import { KIT_OPS, type KitsCtx, kitOp, kitsReset, kitsSnap, kitsTick } from './web-kits.js';
 import { type SetlistStore, slSerialize } from './setlists.js';
 import { type FileIo, safeRead, safeWrite } from './safe-file.js';
 import { type WebOp, type WebState, applyOp, snapshot, webStateNew } from './web-api.js';
@@ -38,6 +39,7 @@ export interface WebCtx {
     nowPlaying?(): { list: string; pos: number } | null;   // liveset entry playing now (the page's ▶)
     clipExists?(track: number, slot: number): boolean;     // open Set's session: slot holds a clip
     seq?(cmd: string): void;                               // engine command (clip ops)
+    kits?: KitsCtx;                                        // DR32 kits into T1 (the /kits page)
     setlists(): SetlistStore;
     setSetlists(s: SetlistStore): boolean;    // false = could not be saved
 }
@@ -49,7 +51,7 @@ let v = 1, rev = 0, lastJson = '', opSeq = 0, rr = 0;
 let lastOps: OpLog[] = [];
 let others = new Map<string, { raw: string; brain: BrainSet }>();
 
-export function webServiceReset(): void { v = 1; rev = 0; lastJson = ''; opSeq = 0; rr = 0; lastOps = []; others = new Map(); }
+export function webServiceReset(): void { v = 1; rev = 0; lastJson = ''; opSeq = 0; rr = 0; lastOps = []; others = new Map(); kitsReset(); }
 
 const json = (b: BrainSet): string => JSON.stringify(brainSerialize(b));
 
@@ -110,6 +112,7 @@ const SET_LEVEL = ['setSceneName', 'setSetColor'];
 function handle(ctx: WebCtx, op: any): string | null {
     if (!op || typeof op !== 'object' || typeof op.op !== 'string') return 'bad op';
     if (CLIP_OPS.includes(op.op)) return ctx.seq && ctx.clipExists ? clipOp({ ...ctx, seq: ctx.seq, clipExists: ctx.clipExists }, op) : 'unknown op';
+    if (KIT_OPS.includes(op.op)) return ctx.kits ? kitOp(ctx.kits, op) : 'unknown op';
     const setId = typeof op.set === 'string' ? op.set : '';
     const isOpen = setId !== '' && setId === ctx.openId();
     if (setId && !isOpen) {                    // a closed Set: re-read it so a stale cache never overwrites a hand edit
@@ -155,7 +158,10 @@ function popOps(ctx: WebCtx): void {
 export function webServiceTick(ctx: WebCtx): void {
     refreshOthers(ctx);
     popOps(ctx);
+    if (ctx.kits) kitsTick(ctx.kits);
     const snap = snapshot(buildState(ctx));
+    const kits = kitsSnap();
+    if (kits) snap.kits = kits;
     snap.lastOps = lastOps;
     const np = ctx.nowPlaying?.();
     if (np) snap.playing = np;

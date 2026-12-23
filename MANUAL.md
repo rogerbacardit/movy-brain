@@ -1821,6 +1821,16 @@ Songs edited in the web manager show a few extras:
 
 ![Live screen with web-manager extras](docs/assets/brain_live_extras.png)
 
+### DR32 kits from the browser
+
+With the web manager on, `http://move.local:7750/kits` lists every drum kit DR32
+can load (the Move's own, by category, and yours under **My Kits**). Search by kit name or by a
+sound inside the kits, such as `kick ldre 2`. Click one to
+load it into the DR32 on **track 1** of the open Set, also while playing. It asks
+for the web manager's PIN once. If track 1 holds another module, nothing changes
+and the page says so. As with any kit change, edits you made to the previous
+kit's pads are replaced.
+
 ### Playing a song
 
 Press **Play** and the song's intro scene loops. To bring in a song, arm it

@@ -98,6 +98,17 @@ int main(int argc, char **argv) {
     n = web_lib_list("web_lib_no_such_dir", o, sizeof o);
     CHECK(n > 0 && strstr(o, "\"sets\":[]"));
 
+    /* drum kits: names decoded, other presets and empty pads left out */
+    put(root, "kits/Hybrid/LDre Mellow Kit.json", "{\"kind\":\"drumRack\",\"a\":{\"sampleUri\": \"ableton:/p/Kick%20LDre%202.wav\"},\"b\":{\"sampleUri\": null},\"c\":{\"sampleUri\":\"x/A%23 1.5.aif\"}}");
+    put(root, "mine/sub/Own.ablpreset", "{\"drumRack\":1,\"sampleUri\":\"Snare.wav\"}");
+    put(root, "mine/Bass.ablpreset", "{\"kind\":\"x\",\"sampleUri\":\"Bass.wav\"}");
+    char kc[600], ku[600];
+    snprintf(kc, sizeof kc, "%s/kits", root); snprintf(ku, sizeof ku, "%s/mine", root);
+    n = web_lib_kit_samples(kc, ku, o, sizeof o);
+    CHECK(n > 0 && !strcmp(o, "{\"Hybrid/LDre Mellow Kit\":[\"Kick LDre 2\",\"A# 1.5\"],\"My Kits/Own\":[\"Snare\"]}"));
+    for (int cap = 1; cap <= n; cap++) CHECK(web_lib_kit_samples(kc, ku, o, (size_t)cap) == -1);
+    CHECK(web_lib_kit_samples("no_such", "no_such", o, sizeof o) == 2);
+
     printf(fails ? "web_lib: %d FAILED\n" : "web_lib: all ok\n", fails);
     return fails != 0;
 }

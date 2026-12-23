@@ -15,6 +15,7 @@ FEATURES=(
   "Module +/- octave (plus_minus_param)|plusMinusKey"
   "Night mode (Shift+volume LED brightness)|movy-night.txt"
   "Favourites page + Mute-fav (VIEW_FAVS)|VIEW_FAVS"
+  "Web kits page (/kits, DR32 into T1)|kit_cat_items"
 )
 bad=0
 for f in "${FEATURES[@]}"; do

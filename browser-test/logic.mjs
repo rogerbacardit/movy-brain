@@ -61,6 +61,7 @@ import { run as run_ext_knobs } from './logic/ext-knobs.mjs';
 import { run as run_brain } from './logic/brain.mjs';
 import { run as run_web_api } from './logic/web-api.mjs';
 import { run as run_web_service } from './logic/web-service.mjs';
+import { run as run_web_kits } from './logic/web-kits.mjs';
 import { run as run_web_api_v2 } from './logic/web-api-v2.mjs';
 import { run as run_kofx } from './logic/kofx.mjs';
 import { run as run_defaults_colors } from './logic/defaults-colors.mjs';
@@ -170,6 +171,7 @@ const SUITES = [
     run_brain,
     run_web_api,
     run_web_service,
+    run_web_kits,
     run_web_api_v2,
     run_kofx,
     run_defaults_colors,
