@@ -11,7 +11,10 @@ use crate::clock::Clock;
 use crate::track::{Track, CLIPS_PER_TRACK, LANES, NUM_TRACKS};
 use crate::{PPQN, STEPS_PER_BAR, TICKS_PER_BAR, TICKS_PER_STEP};
 
+mod gen_capture;
 mod note_view;
+
+pub use gen_capture::GenCaptured;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum OutEvent {
@@ -112,6 +115,8 @@ pub struct Engine {
     rec_tail: Vec<RecPending>,
     /// Retroactive capture input (Move manual §14.3). Runtime-only.
     capture: CaptureRing,
+    /// What a MIDI FX generated, for Capture (`gen_capture.rs`). Runtime-only.
+    gen: gen_capture::GenCapture,
     /// A stopped capture's take, frame-stamped, kept while the overlay is up so
     /// the selector can re-derive it at any tempo without accumulating rounding.
     cap_take: Vec<CapEvent>,
@@ -248,6 +253,7 @@ impl Engine {
             rec_pending: Vec::new(),
             rec_tail: Vec::new(),
             capture: CaptureRing::new(),
+            gen: gen_capture::GenCapture::new(),
             capture_gen: 0,
             cap_take: Vec::new(),
             cap_take_first: 0,
@@ -580,6 +586,7 @@ impl Engine {
         }
         self.clock.reset();
         self.master_tick = 0;
+        self.gen.restart();
         self.playing = true;
     }
 
@@ -976,6 +983,9 @@ impl Engine {
 
     /// Stop transport and release everything still sounding. Ends recording.
     pub fn stop(&mut self, out: &mut Vec<OutEvent>) {
+        if self.playing {
+            self.gen.stopped(self.master_tick as u32);
+        }
         self.playing = false;
         self.recording = false;
         self.count_in_left = 0;
@@ -1214,7 +1224,10 @@ impl Engine {
     }
 
     pub fn capture_pending(&self, track: usize) -> usize {
-        self.capture.pending(track as u8)
+        match self.capture.pending(track as u8) {
+            0 => self.gen_pending(track),
+            n => n,
+        }
     }
 
     /// Turn buffered input into clip data on the active clip of `track`.
@@ -1229,7 +1242,8 @@ impl Engine {
             // buffer only ever holds the current track's input anyway — a track
             // change clears it.
             self.capture.clear();
-            return false;
+            // No pad input, so the beat a MIDI FX is generating is the take.
+            return self.gen_commit(track);
         }
         let wrote = if self.playing {
             self.capture_commit_playing(track)
@@ -2566,7 +2580,7 @@ impl Engine {
             clip.transpose,
             clip.quant,
             self.default_quant,
-            self.capture.pending(self.watch_track as u8),
+            self.capture_pending(self.watch_track),
             self.capture_gen,
             self.song_state(),
             self.note_view_hash(),

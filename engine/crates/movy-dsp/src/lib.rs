@@ -15,6 +15,7 @@ mod chain_cost;
 mod chain_digest;
 mod chain_idle;
 mod midi_out;
+mod gen_notes;
 mod chain_host;
 mod chain_slots;
 mod spsc;
@@ -1076,6 +1077,16 @@ impl Instance {
         self.chains.poll_loader();
         self.chains.service_loads();
         self.chains.render(out_audio);
+        let engine = &mut self.engine;
+        gen_notes::NOTES.drain(|c, pitch, vel, on| engine.generated_note(c, pitch, vel, on));
+        /* The clip plays the beat now, so the module that made it is told to
+         * stop — with both running, every note sounds twice. A module that
+         * reports nothing never gets here; one that does ignores a key it does
+         * not know. */
+        if let Some(g) = self.engine.take_gen_captured() {
+            let when = if g.at_next_bar { "bar" } else { "now" };
+            self.chains.set_param(g.track, "midi_fx1:captured", when);
+        }
         let chains = &self.chains;
         self.padlat.after_render(self.blocks, |c| chains.peak(c));
     }

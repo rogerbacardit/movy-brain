@@ -93,6 +93,11 @@ unsafe fn shim_send(msg: *const u8, len: c_int, external: bool) -> c_int {
         return 0;
     }
     let slice = core::slice::from_raw_parts(msg, len as usize);
+    // A generated note reported for Capture. Internal only: the external path is
+    // USB to a computer and must stay byte for byte what the module sent.
+    if !external && crate::gen_notes::NOTES.offer(slice) {
+        return len;
+    }
     if let Some(n) = QUEUE.park(slice, external) {
         return n;
     }

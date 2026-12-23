@@ -181,6 +181,11 @@ impl MidiOut {
 #[allow(non_camel_case_types)]
 pub type c_len = i32;
 
+/// The chain this thread is rendering, `usize::MAX` outside any.
+pub(crate) fn current_chain() -> usize {
+    CHAIN.with(|c| c.get())
+}
+
 /// Marks the calling thread as rendering `chain` for as long as it lives.
 ///
 /// A guard rather than a pair of calls because the wrapped call is FFI into a

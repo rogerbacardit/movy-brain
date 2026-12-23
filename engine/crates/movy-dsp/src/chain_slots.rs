@@ -1293,7 +1293,9 @@ impl ChainSlots {
             if self.work[i].synth {
                 continue;
             }
+            let tick = crate::gen_notes::TickScope::enter(i);
             let wake = self.slots[i].as_mut().is_some_and(|inst| inst.mod_tick());
+            drop(tick);
             if wake {
                 let mut w = self.work[i];
                 self.idle.midi_tick_wake(i, &mut w);
