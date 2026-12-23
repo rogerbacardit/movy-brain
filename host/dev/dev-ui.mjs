@@ -15,7 +15,8 @@ const { applyOp, snapshot, webStateNew } = await imp('brain/web-api.js');
 const { KIT_OPS, KIT_CORE, kitOp, kitsSnap, kitsTick } = await imp('brain/web-kits.js');
 
 /* The /kits page: a fake DR32 on T1 (env WEB_DEV_T1=<module id> for another module). */
-const KITS = { Electronic: ['606 Kit', '808 Kit', 'Lay Down Kit', 'LD Kit'], Hybrid: ['BADSISTA Kit 1', 'LDre Mellow Kit', 'Taxi Kit'], Acoustic: ['Tamuz Kit'] };
+/* env WEB_DEV_KITLIST=<json file {category:[names]}> replaces the short list (e.g. the Move's own 81 kits). */
+const KITS = process.env.WEB_DEV_KITLIST ? JSON.parse(readFileSync(process.env.WEB_DEV_KITLIST, 'utf8')) : { Electronic: ['606 Kit', '808 Kit', 'Lay Down Kit', 'LD Kit'], Hybrid: ['BADSISTA Kit 1', 'LDre Mellow Kit', 'Taxi Kit'], Acoustic: ['Tamuz Kit'] };
 let favList = ['0|1|808 Kit'];
 const dr = { cat: 0, idx: 0, kit: '', at: 0 };
 const kitCat = () => Object.keys(KITS)[dr.cat], kitPath = () => KIT_CORE + '/' + kitCat() + '/' + KITS[kitCat()][dr.idx] + '.json';
@@ -30,6 +31,24 @@ const kitsCtx = {
             kit_cat_items: JSON.stringify(Object.keys(KITS).map((label, index) => ({ index, label }))) }[k] ?? null;
     },
     set: (k, v) => { if (k === 'kit_cat') { dr.cat = +v; dr.idx = 0; } else dr.idx = +v; dr.at = Date.now() + 400; },
+};
+
+/* The panel: 32 fake pads, focus moved by padPick (pads 17-32 empty, pad 5 a synth engine). */
+const { PAD_OPS, padOp, padSnap, padTick } = await imp('brain/web-pad.js');
+const HITS = ['Kick Lore 2', 'Snare Dry', 'Clap Wide', 'Rim', 'FM Tom', 'Hihat Closed', 'Shaker 04', 'Tom Low', 'Tom Mid', 'Tom Hi', 'Hihat Open', 'Crash', 'Ride', 'Cowbell', 'Vox Chop', 'Sub 808'];
+const wave = Array.from({ length: 128 }, (_, i) => { const a = Math.round(98 * Math.exp(-i / 34) * (0.55 + 0.45 * Math.abs(Math.sin(i * 1.7)))); return `${-a},${a}`; }).join();
+const pads = Array.from({ length: 32 }, (_, i) => ({ sample: HITS[i] ? '/data/' + HITS[i] + '.wav' : '', frames: HITS[i] ? '9000' : '0', start: '0', end: '1', transpose: '0', detune: '0', choke: '0', volume: '0',
+    atk_knob: '0.0000', hold_knob: '0.3569', dcy_knob: '0.5000', env_mode: 'Trigger', cutoff: '22000', resonance: '0', peak_db: '0', filter_type: 'Lowpass', filter_on: '0', waveform: HITS[i] ? wave : '' }));
+Object.assign(pads[0], { start: '0.08', end: '0.72', transpose: '3', detune: '-12', choke: '2', volume: '-3.5', atk_knob: '0.3', cutoff: '2400', resonance: '0.45', filter_on: '1' });
+let padNow = 1;
+const padGet = (k) => {
+    if ((process.env.WEB_DEV_T1 ?? 'dr32') !== 'dr32') return null;
+    const head = { kit: dr.kit || 'dr32:init', ui_current_pad: String(padNow), ui_engine: padNow === 5 ? '3' : '0', link: 'One' }, m = /^pad(\d*)_(.+)$/.exec(k);
+    return head[k] ?? (m ? pads[(m[1] || padNow) - 1][m[2]] || null : null);
+};
+const padCtx = {
+    getMany: (ks) => ks.map(padGet), set: (k, v) => { padNow = +v; },
+    edit: (k, v) => { const m = /^pad(\d+)_(.+)$/.exec(k); pads[m[1] - 1][m[2]] = v; },
 };
 
 const atomic = (path, text) => { const t = path + '.tmp'; writeFileSync(t, text); renameSync(t, path); };
@@ -59,8 +78,8 @@ function handle(line) {
     let op = null, err = null;
     try {
         op = JSON.parse(line);
-        const r = KIT_OPS.includes(op.op) ? null : applyOp(state, op);
-        if (!r) err = kitOp(kitsCtx, op);
+        const r = KIT_OPS.includes(op.op) || PAD_OPS.includes(op.op) ? null : applyOp(state, op);
+        if (!r) err = PAD_OPS.includes(op.op) ? padOp(padCtx, op) : kitOp(kitsCtx, op);
         else if (!r.ok) err = r.error ?? 'rejected';
         else { persist(state, r.state); state = r.state; }
     } catch (e) { err = op ? 'op failed: ' + e.message : 'bad json'; }
@@ -69,7 +88,7 @@ function handle(line) {
     if (err !== null) e.error = err;
     lastOps = [...lastOps, e].slice(-8); opSeq++;
 }
-const snap = () => { const s = snapshot(state); s.lastOps = lastOps; s.opSeq = opSeq; kitsTick(kitsCtx); const k = kitsSnap(); if (k) s.kits = k; return JSON.stringify(s); };
+const snap = () => { const s = snapshot(state); s.lastOps = lastOps; s.opSeq = opSeq; kitsTick(kitsCtx); const k = kitsSnap(); if (k) s.kits = k; padTick(padCtx); const p = padSnap(); if (p !== undefined) s.pad = p; return JSON.stringify(s); };
 
 const rl = createInterface({ input: process.stdin });
 rl.on('line', (line) => {

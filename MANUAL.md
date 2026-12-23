@@ -1832,6 +1832,20 @@ and the page says so. The star adds a kit to the favourites, the same list
 as **Mute + Capture** and the Twister, and **★ Favoritos** shows only those. As with any kit change, edits you made to the previous
 kit's pads are replaced.
 
+On an iPad every kit fits on one screen as large square buttons, coloured by
+category, with the menu down the left side. There the whole button loads the kit;
+to change favourites, tap **☆ Marcar**, tap the kits, then **★ Listo**.
+
+Above the kits, on an iPad or a computer, are the 14 parameters of DR32's **Pad**
+and **Shape** pages, drawn as on the Move: start, end, transpose, detune, choke,
+volume, attack, hold, decay, envelope, filter frequency, resonance, type and on/off.
+
+- Choose the pad in the row above them, or press it on the Move: both follow each other.
+- Drag a parameter right or up for more, left or down for less. Double tap returns it to its default.
+- Tap **ENV**, **TYPE** or **FILT** to change them. On a **Peak** filter, resonance becomes gain.
+- **Undo** takes back a whole drag. If **Link** is on *All* on the Move, the change goes to every pad, as with the knob.
+- A pad that plays a synth engine only has transpose, detune, choke and volume here.
+
 ### Sounds and notes from Claude
 
 With the web manager on, the `movy-mcp` server lets Claude work on the open Set:

@@ -15,6 +15,7 @@ import { seqCmd } from '../seq/engine.js';
 import { appState } from '../app/state.js';
 import { type WebCtx, webServiceTick } from './web-service.js';
 import type { KitsCtx } from './web-kits.js';
+import type { PadCtx } from './web-pad.js';
 import { makeCtx } from './web-make-bind.js';
 import { componentPort } from '../track/registry.js';
 import { moduleReadKey } from '../chain/config.js';
@@ -22,6 +23,8 @@ import { favs, favToggleSaved } from '../midi/ext-kits.js';
 import { listFavorites } from '../model/kit-favorites.js';
 import { extBaseForget } from '../midi/ext-param.js';
 import { seqToast } from '../seq/render.js';
+import { beginGesture } from '../undo/edit.js';
+import { setChainParam } from '../chain/set-param.js';
 
 /* Brain off: setlist-live's store is not loaded, so the file is the truth (and we write it). */
 let fileRaw = '', fileStore: SetlistStore = slParse(null);
@@ -80,6 +83,17 @@ const kits: KitsCtx = {
     },
 };
 
+/* Track 1's focused DR32 pad, for the panel of the /kits page. */
+const pad: PadCtx = {
+    getMany: (ks) => componentPort(0, 'synth').getMany(ks.map((k) => 'synth:' + k)),
+    set: (k, v) => { componentPort(0, 'synth').setParam('synth:' + k, v); appState.dirty = true; },
+    edit: (k, v, old, label) => {           // like a knob turn: one drag is one undo
+        beginGesture('webpad:' + k, 'EDIT', 'T1 ' + label, false);
+        setChainParam(componentPort(0, 'synth'), 'synth:' + k, v, old);
+        appState.dirty = true;
+    },
+};
+
 const ctx: WebCtx = {
     popOp: () => platform.webPopOp(),
     publish: (j, r) => platform.webPublish(j, r),
@@ -95,6 +109,7 @@ const ctx: WebCtx = {
     clipExists: (t, s) => ((seqState.session[t]?.exist ?? 0) & (1 << s)) !== 0,
     seq: seqCmd,
     kits,
+    pad,
     make: makeCtx,
     setlists,
     setSetlists,

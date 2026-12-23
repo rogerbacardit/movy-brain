@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>DR32 · Kits</title>
 <style>
   :root { --bg:#111; --card:#1b1b1b; --line:#2a2a2a; --txt:#eee; --dim:#999; --bad:#ff8a7a; }
@@ -39,15 +41,60 @@
   #pin { position:fixed; inset:0; background:#111; display:none; place-content:center; gap:10px; text-align:center; z-index:5; }
   #pin input { width:160px; text-align:center; font-size:22px; justify-self:center; }
   #pinerr { color:var(--bad); min-height:20px; }
+  #mark { display:none; }
+  /* The DR32 panel: drawn like the Move's screen, one pixel per canvas pixel. */
+  #panel { background:#000; border-bottom:1px solid var(--line); padding:8px 32px 10px; -webkit-user-select:none; user-select:none; }
+  #panel[hidden] { display:none; }
+  #pads { display:grid; grid-template-columns:repeat(16, 1fr) auto; gap:4px; margin-bottom:8px; }
+  #pads button { min-width:0; height:38px; padding:0 3px; border:1px solid #333; border-radius:6px; background:#151515; color:#aaa; font-size:10px; line-height:1.1; overflow:hidden; overflow-wrap:anywhere; }
+  #pads button b { display:block; color:#eee; font-size:11px; } #pads button.on { background:#e8e4d8; border-color:#e8e4d8; color:#333; } #pads button.on b { color:#000; }
+  #pads button.void { opacity:.45; } #bank { padding:0 10px !important; }
+  #oled { display:flex; gap:0; } .page { position:relative; flex:6 1 0; min-width:0; } .page + .page { flex-grow:8; }
+  .page canvas { display:block; image-rendering:pixelated; }
+  .cell2 { position:absolute; top:0; bottom:0; touch-action:none; cursor:ns-resize; border-radius:6px; } .cell2.tap { cursor:pointer; }
+  .cell2.held { background:#ffffff1c; } .cell2[aria-disabled=true] { pointer-events:none; }
+  @media (max-width:899px) {                 /* upright: the module's two pages, one under the other */
+    #pads { grid-template-columns:repeat(8, 1fr) auto; } #bank { grid-area:1 / 9 / 3 / 10; height:auto !important; }
+    #oled { flex-direction:column; gap:6px; } .page, .page + .page { flex:none; }
+  }
+  @media (max-width:699px) { #panel { display:none; } }
+  /* Tablet (html.pad, set by the script): menu down the left side, panel and every kit on one screen, the whole tile is
+     the button. fit() works out the columns; the groups dissolve into one grid and the colour tells the category. */
+  .pad body { height:100dvh; display:grid; grid-template:"side panel" auto "side main" minmax(0, 1fr) / 112px minmax(0, 1fr); overflow:hidden; touch-action:manipulation;
+              -webkit-user-select:none; user-select:none; }
+  .pad header { grid-area:side; position:static; padding:8px 6px; border:0; border-right:1px solid var(--line); display:flex; flex-direction:column; gap:8px; overflow-y:auto; }
+  .pad h1 { display:none; }
+  .pad .bar { flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:6px; }
+  .pad #q { width:100%; height:44px; padding:0 8px; font-size:16px; }
+  .pad .f { min-height:44px; padding:0 8px; font-size:14px; border-radius:10px; text-align:left; border-left:4px solid var(--c, var(--line)); }
+  .pad #pin .f { text-align:center; }
+  .pad #mark { display:block; } .pad #mark.on { background:#ffd24a; }
+  .pad #status { order:2; margin:0; font-size:13px; line-height:1.25; } .pad #status b { display:block; font-size:15px; }
+  .pad #hint { order:3; margin:0; font-size:11px; }
+  .pad #panel { grid-area:panel; padding:6px 8px 8px; }
+  .pad main { grid-area:main; min-height:0; padding:6px 8px; gap:5px; overflow-y:auto; align-content:start; justify-content:start;
+              grid-template-columns:repeat(var(--cols,8), var(--w,100px)); grid-auto-rows:var(--h,100px); }
+  .pad section:not([hidden]), .pad .group:not([hidden]), .pad .grid { display:contents; }
+  .pad h2, .pad h3 { display:none; }
+  .pad .none { grid-column:1/-1; }
+  .pad .kit { padding:3px; border-radius:9px; text-align:center; font-size:var(--fs,14px); line-height:1.12; font-weight:600;
+              overflow:hidden; overflow-wrap:anywhere; background:color-mix(in srgb, var(--c) 24%, #161616); border-color:transparent; }
+  .pad .kit:active:not(:disabled) { transform:scale(.95); border-color:var(--c); }
+  .pad .kit.now { background:var(--c); box-shadow:0 0 0 2px #fff; }
+  .pad .kit.wait { border-color:#fff; }
+  .pad .kit small { font-size:10px; max-height:2.3em; overflow:hidden; }
+  .pad .star { width:18px; height:18px; font-size:12px; pointer-events:none; opacity:1; }
+  .pad:not(.marking) .star:not(.on) { display:none; }
 </style>
 </head>
 <body>
 <header>
   <h1>DR32 · Kits</h1>
   <div id="status" role="status">Conectando con la Move…</div>
-  <div class="bar"><input id="q" type="search" placeholder="Buscar kit o sonido…" aria-label="Buscar kit o sonido"><span id="filters" class="bar"></span></div>
+  <div class="bar"><input id="q" type="search" placeholder="Buscar kit o sonido…" aria-label="Buscar kit o sonido"><span id="filters" class="bar"></span><button id="mark" class="f" aria-pressed="false">☆ Marcar</button></div>
   <div id="hint"></div>
 </header>
+<div id="panel" hidden><div id="pads" role="group" aria-label="Pads del DR32"></div><div id="oled"></div></div>
 <main id="main"></main>
 <form id="pin"><label for="pinin">PIN de la Move</label><input id="pinin" inputmode="numeric" maxlength="6" autocomplete="off"><button class="f">Entrar</button><div id="pinerr"></div></form>
 <script>
@@ -66,6 +113,7 @@ const ERR = {
   'no such kit': 'Ese kit ya no está en la Move.',
   'DR32 did not load it': 'El DR32 no ha cargado el kit.',
   'DR32 does not list it yet: reload the module': 'El DR32 todavía no ve ese kit: vuelve a cargar el módulo en la T1.',
+  'that pad is no longer selected': 'Se ha cambiado de pad en la Move. Prueba otra vez.',
   'unknown op': 'Esta versión de Movy no puede cargar kits desde la web.',
 };
 const read = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
@@ -75,6 +123,199 @@ let pin = read('movyPin'), kits = null, online = false, filter = '', sent = '', 
 const label = (name) => name.replace(/\s*Kit\b/, '') || name;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* A tablet: touch as the main pointer and room for a grid (a phone keeps the scrolling list). */
+const root = document.documentElement, tablet = matchMedia('(pointer: coarse) and (min-width: 700px) and (min-height: 500px)');
+const marking = () => root.classList.contains('pad') && root.classList.contains('marking');
+const GAP = 5, MAX_TILE = 170;
+function fit() {                         // the column count that gives the biggest square, stretched to the full width
+  if (!root.classList.contains('pad')) return;
+  const m = $('main'), count = document.querySelectorAll('.cell:not([hidden])').length;
+  const W = m.clientWidth - 16, H = m.clientHeight - 12;
+  if (!count || W <= 0 || H <= 0) return;
+  let best = { side: 0 };
+  for (let cols = 1; cols <= count; cols++) {
+    const rows = Math.ceil(count / cols), w = (W - GAP * (cols - 1)) / cols, h = (H - GAP * (rows - 1)) / rows, side = Math.min(w, h);
+    if (side > best.side) best = { side, cols, w, h };
+  }
+  if (best.side > MAX_TILE) {            // few kits: as many big squares as fit across, not one giant
+    best.cols = Math.floor((W + GAP) / (MAX_TILE + GAP)); best.w = (W - GAP * (best.cols - 1)) / best.cols; best.h = best.side = MAX_TILE;
+  }
+  const set = { '--cols': best.cols, '--w': best.w.toFixed(2) + 'px', '--h': Math.floor(best.h) + 'px', '--fs': Math.max(9, Math.min(18, best.side * 0.165, (best.w - 8) / 6.3)).toFixed(1) + 'px' };
+  for (const k in set) m.style.setProperty(k, set[k]);
+}
+
+/* ---- The DR32 panel: the module's Pad and Shape pages, drawn as on the Move ---- */
+const FONT = new Map([..." !\"'()+,-./:0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ%<>=?*#&_\\^"].map((c, i) => [c, [[3,0,0,5],[2,0,1,5,1,1,1,0,1],[4,0,3,5,5,5,0,0,0],[2,0,1,5,1,1,0,0,0],[3,0,2,5,2,1,1,1,2],[3,0,2,5,1,2,2,2,1],[4,0,3,5,0,2,7,2,0],[3,0,2,5,0,0,0,2,1],[4,0,3,5,0,0,7,0,0],[2,0,1,5,0,0,0,0,1],[5,0,4,5,8,8,6,1,1],[2,0,1,5,0,1,0,1,0],[5,0,4,5,6,9,9,9,6],[4,0,3,5,2,3,2,2,7],[5,0,4,5,7,8,6,1,15],[5,0,4,5,7,8,6,8,7],[5,0,4,5,9,9,15,8,8],[5,0,4,5,15,1,7,8,7],[5,0,4,5,14,1,7,9,6],[5,0,4,5,15,8,4,2,1],[5,0,4,5,6,9,6,9,6],[5,0,4,5,6,9,14,8,7],[5,0,4,5,6,9,15,9,9],[5,0,4,5,7,9,7,9,7],[5,0,4,5,14,1,1,1,14],[5,0,4,5,7,9,9,9,7],[5,0,4,5,15,1,7,1,15],[5,0,4,5,15,1,7,1,1],[5,0,4,5,14,1,13,9,14],[5,0,4,5,9,9,15,9,9],[2,0,1,5,1,1,1,1,1],[5,0,4,5,12,8,8,9,6],[5,0,4,5,9,5,3,5,9],[5,0,4,5,1,1,1,1,15],[6,0,5,5,17,27,21,17,17],[5,0,4,5,9,11,13,9,9],[5,0,4,5,6,9,9,9,6],[5,0,4,5,7,9,7,1,1],[5,0,4,5,6,9,9,5,10],[5,0,4,5,7,9,7,5,9],[5,0,4,5,14,1,6,8,7],[4,0,3,5,7,2,2,2,2],[5,0,4,5,9,9,9,9,6],[6,0,5,5,17,17,17,10,4],[6,0,5,5,17,17,21,21,10],[5,0,4,5,9,9,6,9,9],[4,0,3,5,5,5,2,2,2],[5,0,4,5,15,8,6,1,15],[5,0,4,5,9,8,6,1,9],[4,0,3,5,4,2,1,2,4],[4,0,3,5,1,2,4,2,1],[4,0,3,5,0,7,0,7,0],[5,0,4,5,7,8,6,0,2],[4,0,3,5,5,2,5,0,0],[5,0,4,5,10,15,10,15,10],[5,0,4,5,6,9,6,5,10],[5,0,4,5,0,0,0,0,15],[5,0,4,5,1,1,6,8,8],[4,0,3,5,2,5,0,0,0]][i]]));   // src/font/glyphs.ts
+const LIT = '#e8e4d8', DIM = '#8f8b80', OFF = '#4c4a44', GH = 21, OLED_H = 38;
+/* Position 0..1 of the envelope knobs to seconds: the module's own curve (env_card.js). */
+const ENV = { atk_knob: [0.0001, 20, 0.1], hold_knob: [0.001, 60, 1], dcy_knob: [0.001, 60, 1] };
+const secs = (k, p) => { const [lo, hi, noon] = ENV[k], r = ((hi - lo) / (noon - lo) - 1) ** 2; return p <= 0 ? lo : p >= 1 ? hi : lo + (hi - lo) * (r ** p - 1) / (r - 1); };
+const time = (k, p) => { if (k === 'hold_knob' && p >= 1) return 'INF'; const t = secs(k, p), ms = t * 1000; return ms < 10 ? ms.toFixed(1) + 'MS' : Math.round(ms) < 1000 ? Math.round(ms) + 'MS' : t < 10 ? t.toFixed(2) + 'S' : t.toFixed(1) + 'S'; };
+const sign = (v, u) => (v > 0 ? '+' : '') + v + u, pct = (v) => Math.round(v * 100) + '%', dB = (v) => (+v.toFixed(1)) + 'DB';
+const CELLS = [[
+  { k: 'start', name: 'Start', lab: 'STRT', lo: 0, hi: 1, def: 0, text: pct, sample: 1 },
+  { k: 'end', name: 'End', lab: 'END', lo: 0, hi: 1, def: 1, text: pct, sample: 1 },
+  { k: 'transpose', name: 'Transpose', lab: 'TRSP', lo: -48, hi: 48, int: 1, def: 0, text: (v) => sign(v, 'ST'), draw: 'knob' },
+  { k: 'detune', name: 'Detune', lab: 'DETN', lo: -50, hi: 50, int: 1, def: 0, text: (v) => sign(v, 'CT'), draw: 'knob' },
+  { k: 'choke', name: 'Choke', lab: 'CHOKE', lo: 0, hi: 16, int: 1, def: 0, text: (v) => (v ? 'GROUP' : 'OFF'), draw: 'number' },
+  { k: 'volume', name: 'Volume', lab: 'VOL', lo: -36, hi: 12, def: 0, text: dB, draw: 'fader' },
+], [
+  { k: 'atk_knob', name: 'Attack', lab: 'ATK', lo: 0, hi: 1, def: 0, text: (v) => time('atk_knob', v), sample: 1 },
+  { k: 'hold_knob', name: 'Hold', lab: 'HOLD', lo: 0, hi: 1, def: 0.3569, text: (v) => time('hold_knob', v), sample: 1 },
+  { k: 'dcy_knob', name: 'Decay', lab: 'DCY', lo: 0, hi: 1, def: 0.5, text: (v) => time('dcy_knob', v), sample: 1 },
+  { k: 'env_mode', name: 'Envelope', lab: 'ENV', opts: ['Trigger', 'Gate'], short: ['TRIG', 'GATE'], sample: 1 },
+  { k: 'cutoff', name: 'Filter Freq', lab: 'CUT', lo: 30, hi: 22000, log: 1, def: 22000, text: (v) => (v < 1000 ? Math.round(v) + 'HZ' : (v / 1000).toFixed(1) + 'KHZ'), sample: 1 },
+  { k: 'resonance', name: 'Filter Reso', lab: 'RES', lo: 0, hi: 0.9, def: 0, text: (v) => v.toFixed(2), sample: 1 },
+  { k: 'filter_type', name: 'Filter Type', lab: 'TYPE', opts: ['Lowpass 12dB', 'Lowpass', 'Highpass', 'Peak'], short: ['LP12', 'LP24', 'HP24', 'PEAK'], sample: 1 },
+  { k: 'filter_on', name: 'Filter On', lab: 'FILT', opts: [0, 1], short: ['OFF', 'ON'], draw: 'switch', sample: 1 },
+]];
+const PEAK = { k: 'peak_db', name: 'Filter Gain', lab: 'GAIN', lo: -12, hi: 12, def: 0, text: dB, sample: 1 };   // takes Reso's place on a Peak filter
+let padS = null, bank = 0, held = {}, drag = null, padWait = 0;
+const val = (k) => (k in held ? held[k].v : padS && padS.v[k] !== undefined ? (isNaN(+padS.v[k]) ? padS.v[k] : +padS.v[k]) : null);
+const cellOf = (c) => (c.k === 'resonance' && val('filter_type') === 'Peak' ? PEAK : c);
+const frac = (c, v) => (c.log ? Math.log(v / c.lo) / Math.log(c.hi / c.lo) : (v - c.lo) / (c.hi - c.lo));
+const unfrac = (c, f) => { const x = c.log ? c.lo * (c.hi / c.lo) ** f : c.lo + f * (c.hi - c.lo); return c.int ? Math.round(x) : +x.toFixed(4); };
+const usable = (c) => !!padS && online && !(c.sample && padS.synth) && val(c.k) !== null;
+
+function pen(g) {
+  const dot = (x, y, c = LIT) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), 1, 1); };
+  const line = (x0, y0, x1, y1, c) => { const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); for (let i = 0; i <= n; i++) dot(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, c); };
+  const wide = (t) => [...t].reduce((a, ch) => a + (FONT.get(ch) || [4])[0], 0) - 1;
+  const print = (cx, y, t, c, z = 1) => {
+    let x = Math.round(cx - wide(t) * z / 2); g.fillStyle = c;
+    for (const ch of t) { const q = FONT.get(ch); if (!q) { x += 4 * z; continue; }
+      for (let r = 0; r < q[3]; r++) for (let b = 0; b < q[2]; b++) if (q[4 + r] >> b & 1) g.fillRect(x + b * z, y + (q[1] + r) * z, z, z);
+      x += q[0] * z; }
+  };
+  /* a curve y(x) over [x0,x1): outline, dithered body, dotted floor where it is at zero */
+  const area = (x0, x1, y, c, fill = true) => { let was = null; for (let x = x0; x < x1; x++) { const t = Math.max(0, Math.min(GH - 2, Math.round(y(x))));
+    if (t >= GH - 2) { if (x % 2) dot(x, GH - 2, c); } else { dot(x, t, c); if (fill) for (let q = t + 1; q < GH - 1; q++) if ((x + q) % 2) dot(x, q, c); }
+    if (was !== null && Math.abs(t - was) > 1) line(x, t, x, was, c); was = t; } };
+  return { dot, line, print, area };
+}
+const box = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x + 1, y, w - 2, 1); g.fillRect(x + 1, y + h - 1, w - 2, 1); g.fillRect(x, y + 1, 1, h - 2); g.fillRect(x + w - 1, y + 1, 1, h - 2); };
+
+function drawPage(i) {
+  const pg = $('oled').children[i], cv = pg.firstChild, dpr = devicePixelRatio || 1, W = pg.clientWidth * dpr, n = CELLS[i].length;
+  if (!W) return;
+  const s = Math.max(2, Math.floor(W / n / 27)), w = Math.floor(W / n / s), width = w * n;
+  if (cv.width !== width || cv.height !== OLED_H) { cv.width = width; cv.height = OLED_H; }
+  cv.style.width = width * s / dpr + 'px'; cv.style.height = OLED_H * s / dpr + 'px';
+  const g = cv.getContext('2d'), p = pen(g); g.fillStyle = '#000'; g.fillRect(0, 0, width, OLED_H);
+  CELLS[i].forEach((c0, j) => {
+    const c = cellOf(c0), on = usable(c), v = val(c.k), x = j * w, mid = x + (w >> 1), ink = on ? LIT : OFF, e = pg.children[j + 1];
+    e.style.left = j * w * s / dpr + 'px'; e.style.width = w * s / dpr + 'px';
+    p.print(mid, 24, c.lab, ink);
+    const text = v === null || (c.sample && padS.synth) ? '-' : c.opts ? c.short[Math.max(0, c.opts.indexOf(v))] : c.text(v);
+    if (!c.opts) p.print(mid, 32, text, on ? DIM : OFF);
+    e.setAttribute('aria-label', c.name); e.setAttribute('aria-valuetext', text); e.setAttribute('aria-disabled', !on);
+    if (!c.opts && v !== null) { e.setAttribute('aria-valuemin', c.lo); e.setAttribute('aria-valuemax', c.hi); e.setAttribute('aria-valuenow', v); }
+    if (c.draw === 'knob') {
+      const r = 9, a = (((on ? frac(c, v) : 0.5) * 270 - 135) * Math.PI) / 180;
+      for (let d = -140; d <= 140; d += 4) p.dot(mid + r * Math.sin(d * Math.PI / 180), 11 - r * Math.cos(d * Math.PI / 180), ink);
+      p.line(mid + 2 * Math.sin(a), 11 - 2 * Math.cos(a), mid + 7 * Math.sin(a), 11 - 7 * Math.cos(a), ink);
+    } else if (c.draw === 'number') p.print(mid, 6, on ? (v ? String(v) : '--') : '--', ink, 2);
+    else if (c.draw === 'fader') {
+      const y = Math.round(18 - (on ? frac(c, v) : 0) * 16); p.line(mid, 1, mid, 19, OFF);
+      for (let q = y; q < 20; q++) { p.dot(mid, q, ink); if (q % 2) { p.dot(mid - 1, q, ink); p.dot(mid + 1, q, ink); } }
+      g.fillStyle = ink; g.fillRect(mid - 5, y, 11, 2); p.line(mid - 9, Math.round(18 - frac(c, 0) * 16), mid - 7, Math.round(18 - frac(c, 0) * 16), DIM);
+    } else if (c.draw === 'switch') { box(g, mid - 9, 5, 19, 11, ink); g.fillStyle = v && on ? LIT : OFF; g.fillRect(v ? mid + 1 : mid - 7, 7, 7, 7); if (v && on) for (let q = 7; q < 14; q++) for (let k = mid - 7; k < mid; k++) if ((q + k) % 2) p.dot(k, q); }
+    else if (c.opts) { box(g, x + 2, 4, w - 4, 13, ink); p.print(mid, 8, text, ink); }
+  });
+  if (i === 0) {                                   // Start + End: the sample, solid between the two marks
+    const W2 = w * 2 - 4, on = usable(CELLS[0][0]), a = on ? val('start') : 0, b = on ? val('end') : 1, q = on && padS.wave ? padS.wave.split(',').map(Number) : [];
+    for (let x = 0; x < W2; x++) {
+      const t = x / (W2 - 1), bin = Math.min(127, Math.floor(t * 128)) * 2, inside = t >= a && t <= b;
+      const y0 = q.length ? 10 - q[bin + 1] / 100 * 9 : 10, y1 = q.length ? 10 - q[bin] / 100 * 9 : 10;
+      for (let y = Math.round(y0); y <= Math.round(y1); y++) if (inside || (x + y) % 2) p.dot(x + 2, y, inside && on ? LIT : OFF);
+    }
+    if (on) for (const [t, d] of [[a, 1], [b, -1]]) { const x = 2 + Math.round(t * (W2 - 1)); p.line(x, 0, x, 20); p.dot(x + d, 0); p.dot(x + 2 * d, 0); p.dot(x + d, 20); p.dot(x + 2 * d, 20); }
+  } else {
+    const on = usable(CELLS[1][0]), ink = on ? LIT : OFF, [A, H, D] = on ? ['atk_knob', 'hold_knob', 'dcy_knob'].map(val) : [0.1, 0.35, 0.5], u = w - 3, x1 = 2 + A * u, x2 = x1 + 1 + H * u, x3 = x2 + 1 + D * u;
+    p.area(2, w * 3 - 2, (x) => (x < x1 ? 19 - 18 * (x - 1) / (x1 - 1) : x <= x2 ? 1 : x < x3 ? 1 + 18 * (1 - (1 - (x - x2) / (x3 - x2)) ** 2) : 19), ink);
+    const fx = w * 4 + 2, fw = w * 2 - 4, f = on ? frac(CELLS[1][4], val('cutoff')) : 1, type = on ? val('filter_type') : 'Lowpass', live = on && val('filter_on') === 1;
+    const slope = type === 'Lowpass 12dB' ? 1.4 : 2.6, res = on ? val('resonance') / 0.9 : 0, gain = on ? val('peak_db') : 0;
+    p.area(fx, fx + fw, (x) => {
+      const t = (x - fx) / (fw - 1), d = type === 'Highpass' ? f - t : t - f, bump = Math.exp(-(((t - f) * 11) ** 2));
+      return type === 'Peak' ? 10 - gain / 12 * 9 * bump : 7 + Math.max(0, d + 0.04) * 60 * slope / 2 - res * 6 * bump;
+    }, on ? (live ? LIT : DIM) : OFF, live);
+  }
+}
+const drawPanel = () => { if (!$('panel').hidden) for (let i = 0; i < 2; i++) drawPage(i); };
+
+/* Sending: the last value of each parameter, ten times a second at most. What the hand set stays on
+ * screen until the Move has answered it, so a late snapshot never pulls the knob back. */
+let sendAt = 0, sendT = 0;
+function sendSoon() {
+  if (sendT) return;
+  sendT = setTimeout(() => {
+    sendT = 0; sendAt = Date.now();
+    for (const k in held) if (held[k].due) { held[k].due = false; const h = held[k];
+      op('padSet', { pad: h.pad, k, v: h.v }).then((ok) => { if (!ok) note = 'La Move no ha recibido el cambio. Prueba otra vez.'; h.till = Date.now() + 700; setTimeout(settle, 720); }); }
+  }, Math.max(0, 100 - (Date.now() - sendAt)));
+}
+function settle() {
+  let any = false;
+  for (const k in held) if (!held[k].due && held[k].till && held[k].till <= Date.now() && !(drag && drag.k === k)) { delete held[k]; any = true; }
+  if (any) state();
+}
+function put(c, v) { if (v === val(c.k)) return; held[c.k] = { v, pad: padS.n, due: true, till: 0 }; note = ''; sendSoon(); drawPanel(); }
+
+function buildPanel() {
+  $('oled').replaceChildren(...CELLS.map((cells) => {
+    const pg = el('div', 'page'); pg.append(document.createElement('canvas'));
+    for (const c0 of cells) {
+      const e = el('div', 'cell2' + (c0.opts ? ' tap' : '')); e.tabIndex = 0; e.setAttribute('role', c0.opts ? 'button' : 'slider');
+      const next = () => put(c0, c0.opts[(Math.max(0, c0.opts.indexOf(val(c0.k))) + 1) % c0.opts.length]);
+      let tapped = 0;
+      e.onpointerdown = (ev) => {
+        const c = cellOf(c0); if (!usable(c)) return;
+        if (c.opts) { next(); return; }
+        if (ev.timeStamp - tapped < 300) { tapped = 0; put(c, c.def); return; }     // double tap: back to the default
+        tapped = ev.timeStamp; e.setPointerCapture(ev.pointerId); e.classList.add('held');
+        drag = { k: c.k, c, id: ev.pointerId, x: ev.clientX, y: ev.clientY, f: frac(c, val(c.k)), pad: padS.n };
+      };
+      e.onpointermove = (ev) => {
+        if (!drag || drag.id !== ev.pointerId || drag.c.k !== cellOf(c0).k) return;
+        if (!padS || drag.pad !== padS.n) { drag = null; e.classList.remove('held'); return; }   // another pad was pressed
+        const d = (ev.clientX - drag.x) - (ev.clientY - drag.y);                    // right or up = more
+        if (Math.abs(d) > 4) tapped = 0;
+        put(drag.c, unfrac(drag.c, Math.max(0, Math.min(1, drag.f + d / 220))));
+      };
+      e.onpointerup = e.onpointercancel = () => { drag = null; e.classList.remove('held'); setTimeout(settle, 720); };
+      e.onkeydown = (ev) => {
+        const c = cellOf(c0), up = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[ev.key]; if (!usable(c)) return;
+        if (c.opts) { if (ev.key === 'Enter' || ev.key === ' ' || up) { ev.preventDefault(); next(); } return; }
+        if (up) { ev.preventDefault(); put(c, c.int ? Math.max(c.lo, Math.min(c.hi, val(c.k) + up)) : unfrac(c, Math.max(0, Math.min(1, frac(c, val(c.k)) + up / 100)))); setTimeout(settle, 900); }
+      };
+      pg.append(e);
+    }
+    return pg;
+  }));
+  $('pads').replaceChildren(...Array.from({ length: 16 }, (_, i) => {
+    const b = el('button'); b.append(el('b'), document.createTextNode(''));
+    b.onclick = () => { const n = bank * 16 + i + 1; if (!padS) return; held = {}; padWait = n; paintPanel(); op('padPick', { pad: n }); };
+    return b;
+  }), el('button'));
+  const k = $('pads').lastChild; k.id = 'bank'; k.onclick = () => { bank ^= 1; paintPanel(); };
+}
+let padSeen = 0;
+function paintPanel() {
+  const show = !!padS && matchMedia('(min-width: 700px)').matches;
+  if ($('panel').hidden === show) $('panel').hidden = !show;
+  if (!show) return;
+  if (padS.n !== padSeen) { padSeen = padS.n; bank = padSeen > 16 ? 1 : 0; for (const k in held) if (held[k].pad !== padS.n) delete held[k]; }
+  if (padWait === padS.n) padWait = 0;
+  const sel = padWait || padS.n;
+  [...$('pads').children].slice(0, 16).forEach((b, i) => {
+    const n = bank * 16 + i + 1, nm = padS.names[n - 1] || '';
+    b.firstChild.textContent = n; b.lastChild.textContent = nm.length > 18 ? nm.slice(0, 17) + '…' : nm;
+    b.classList.toggle('on', n === sel); b.classList.toggle('void', !nm); b.setAttribute('aria-pressed', n === sel); b.setAttribute('aria-label', `Pad ${n} ${nm}`);
+  });
+  $('bank').textContent = bank ? '1-16' : '17-32';
+  drawPanel();
+}
 
 function build() {                       // only when the list changes: a rebuild loses focus and scroll
   const key = JSON.stringify(kits.list);
@@ -92,7 +333,7 @@ function build() {                       // only when the list changes: a rebuil
       if (used.length > 1) g.append(el('h3', '', title));
       for (const name of names) {
         const b = el('button', 'kit', label(name)); b.dataset.key = cat + '/' + name; b.dataset.name = name; b.append(el('small'));
-        b.onclick = () => choose(cat, name);
+        b.onclick = () => (marking() ? star : choose)(cat, name);
         const st = el('button', 'star'), cell = el('div', 'cell');
         st.onclick = () => star(cat, name);
         cell.append(b, st); grid.append(cell);
@@ -102,7 +343,7 @@ function build() {                       // only when the list changes: a rebuil
     return s;
   }), el('p', 'none', 'Ningún kit coincide.'));
   $('filters').replaceChildren(...['', FAV, ...cats].map((c) => {
-    const b = el('button', 'f', c === FAV ? '★ Favoritos' : c || 'Todos'); b.dataset.f = c;
+    const b = el('button', 'f', c === FAV ? '★ Favoritos' : c || 'Todos'); b.dataset.f = c; if (COLORS[c]) b.style.setProperty('--c', COLORS[c]);
     b.onclick = () => { filter = c; paint(); };
     return b;
   }));
@@ -140,7 +381,7 @@ function paint() {
     s.setAttribute('aria-pressed', fav); s.setAttribute('aria-label', 'Favorito: ' + b.dataset.name);
     const found = hits.get(key) || [];
     b.lastChild.textContent = found.slice(0, 3).join(', ') + (found.length > 3 ? ` y ${found.length - 3} más` : '');
-    b.disabled = !online || !has;
+    b.disabled = !online || !(has || marking());
     b.classList.toggle('now', has && !busy && kits.t1.kit === key);
     b.classList.toggle('wait', busy === key);
     if (!b.hidden) any = true;
@@ -150,14 +391,16 @@ function paint() {
   for (const p of document.querySelectorAll('.none')) { p.hidden = any; p.textContent = filter === FAV && !$('q').value.trim() ? 'Aún no tienes favoritos. Pulsa la estrella de un kit.' : 'Ningún kit coincide.'; }
   for (const b of document.querySelectorAll('.f[data-f]')) b.classList.toggle('on', b.dataset.f === filter);
   $('hint').textContent = near ? `Nada con «${$('q').value.trim()}» tal cual. Se muestra lo que se lee parecido en la pantalla de la Move.` : '';
+  paintPanel(); fit();
   const st = $('status'), say = (text, bad, strong) => { st.className = bad ? 'bad' : ''; st.textContent = text; if (strong) st.append(el('b', '', strong)); };
   if (!online) say('Sin conexión con la Move. ¿Está Movy abierto?', true);
   else if (!kits || !kits.ready) say('Leyendo los kits de la Move…');
+  else if (marking() && !note) say('Toca los kits que quieras como favoritos.');
   else if (!has) say(ERR['T1 has no DR32'], true);
   else if (busy) say('Cargando en la T1: ', false, label(busy.slice(busy.indexOf('/') + 1)));
   else if (note) say(note, true);
   else if (kits.t1.kit) say('En la T1 suena: ', false, label(kits.t1.kit.slice(kits.t1.kit.indexOf('/') + 1)));
-  else say('Haz clic en un kit para cargarlo en la T1.');
+  else say((root.classList.contains('pad') ? 'Toca' : 'Haz clic en') + ' un kit para cargarlo en la T1.');
 }
 
 const api = (path, opt = {}) => fetch(path, { ...opt, headers: { 'X-Pin': pin } });
@@ -199,7 +442,7 @@ async function state() {
       const r = await api('/api/state');
       if (!r.ok) break;
       const s = await r.json();
-      kits = s.kits || kits;
+      kits = s.kits || kits; padS = s.pad || null;
       for (const o of s.lastOps || []) {
         if (!mine[o.id] || seenOps.has(o.id)) continue;
         seenOps.add(o.id);
@@ -225,13 +468,13 @@ async function stream() {
       if (r.status === 401 || r.status === 429) { askPin(r.status === 401 ? 'PIN incorrecto' : 'Demasiados intentos: espera un minuto'); return; }
       if (!r.ok) throw 0;
       save('movyPin', pin); online = true; $('pin').style.display = 'none';
-      op('kitList'); state(); loadSounds();
+      op('kitList'); op('padWatch'); state(); loadSounds();
       const rd = r.body.getReader(), dec = new TextDecoder();
       for (let buf = '';;) {
         const x = await rd.read(); if (x.done) break;
         buf += dec.decode(x.value, { stream: true });
         const k = buf.lastIndexOf('\n\n'); if (k < 0) continue;
-        if (buf.slice(0, k).includes('event: rev')) state();
+        if (buf.slice(0, k).includes('event: rev') && !drag) state();   // the hand is on a knob: no reading back
         buf = buf.slice(k + 2);
       }
     } catch {}
@@ -242,8 +485,18 @@ async function stream() {
 function askPin(msg) { running++; pin = ''; save('movyPin', ''); online = false; $('pin').style.display = 'grid'; $('pinerr').textContent = msg || ''; $('pinin').value = ''; $('pinin').focus(); }
 $('pin').onsubmit = (e) => { e.preventDefault(); pin = $('pinin').value.trim(); if (pin) stream(); };
 $('q').oninput = paint;
+$('mark').onclick = () => {
+  const on = root.classList.toggle('marking'); note = '';
+  $('mark').textContent = on ? '★ Listo' : '☆ Marcar'; $('mark').classList.toggle('on', on); $('mark').setAttribute('aria-pressed', on);
+  paint();
+};
+buildPanel();
+const layout = () => { root.classList.toggle('pad', tablet.matches); $('q').placeholder = tablet.matches ? 'Buscar' : 'Buscar kit o sonido…'; paint(); };
+tablet.addEventListener('change', layout); layout();
+new ResizeObserver(() => { fit(); drawPanel(); }).observe($('main'));
+setInterval(() => { if (online && !document.hidden) op('padWatch'); }, 60000);
 setInterval(() => { if (online && !document.hidden) op('kitList'); }, 120000);   // keeps the Move looking at T1, picks up new kits
-document.addEventListener('visibilitychange', () => { if (online && !document.hidden) op('kitList'); });
+document.addEventListener('visibilitychange', () => { if (online && !document.hidden) { op('kitList'); op('padWatch'); } });
 if (pin) stream(); else askPin();
 </script>
 </body>

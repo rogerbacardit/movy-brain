@@ -359,6 +359,7 @@ await esbuild.build({
         resolve(root, 'src/brain/web-service.ts'),
         resolve(root, 'src/brain/web-kits.ts'),
         resolve(root, 'src/brain/web-make.ts'),
+        resolve(root, 'src/brain/web-pad.ts'),
         resolve(root, 'src/brain/setlist-nav.ts'),
         resolve(root, 'src/brain/setlist-play.ts'),
         resolve(root, 'src/brain/setlist-pads.ts'),
