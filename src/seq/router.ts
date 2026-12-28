@@ -140,14 +140,12 @@ export function seqHandleMidi(data: number[], shiftHeld: boolean): boolean {
     }
     /* Shift + (+/-): the track bank (focused quartet the four track buttons
      * address), from any view — module/knob view included — and never the
-     * octave. Next with +, previous with -, wrapping, skipping empty quartets. */
+     * octave. Next with +, previous with -, wrapping; empty quartets included. */
     if ((d1 === CC_PLUS || d1 === CC_MINUS) && shiftHeld) {
         if (d2 > 0) {
-            const before = appState.focusGroup;
             const g = bankStep(d1 === CC_PLUS ? 1 : -1);
             appState.initLedsDone = false; appState.initLedIndex = 0;
-            seqToast('TRACKS ' + (g * GROUP_SIZE + 1) + '-' + (g * GROUP_SIZE + GROUP_SIZE)
-                     + (g === before ? ' (only bank)' : ''));
+            seqToast('TRACKS ' + (g * GROUP_SIZE + 1) + '-' + (g * GROUP_SIZE + GROUP_SIZE));
             nightButtonLED(d1, WHITE_BRIGHT, true);
         } else {
             nightButtonLED(d1, WHITE_DIM, true);
