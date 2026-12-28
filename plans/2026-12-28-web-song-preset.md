@@ -17,7 +17,8 @@ open Set. PRESET is designed for an iPad in landscape, mostly for preparing soun
      one offers a synth. The selected track is synced both ways with the Move.
   2. **Presets** of the selected device: favourites first, then `MINE`, then groups or banks by colour; search. A tap
      loads at once, also while playing. Only favourites carry a star in the list; there is no starring from the list.
-  3. **Editor**: MIDI FX, SYNTH, FX 1, FX 2 stacked, each with its 8 main knobs. Tapping one opens all its pages and
+  3. **Editor**: MIDI FX, SYNTH, FX 1, FX 2 stacked, each with its 8 main knobs in ONE row: the same small
+     knob everywhere, drawn on the card with no black box behind it (user, 2026-12-28). Tapping one opens all its pages and
      makes column 2 show its presets. Below, the track's clips.
 - **Changing a device**: a browser by family with the classic equivalent (`docs/modulos`), installed modules only, and
   the favourites of every synth on top (one tap loads synth and preset). Confirm when the slot already holds something.

@@ -88,10 +88,9 @@ main>*{grid-row:1;min-height:0;display:flex;flex-direction:column}
 .tabs{display:flex;gap:4px;overflow-x:auto;padding:0 6px 4px;scrollbar-width:none}
 .tabs button{flex:none;white-space:nowrap;background:none}
 .tabs button[aria-selected=true]{border-color:var(--acc);color:var(--acc)}
-.knobs{display:grid;gap:2px;padding:0 4px 4px;justify-items:center}
-.knobs.mini{grid-template-columns:repeat(8,minmax(0,1fr))}
-.knobs.big{grid-template-columns:repeat(4,minmax(0,1fr));padding:4px 4px 8px;row-gap:8px}
-.knobs canvas{image-rendering:pixelated;background:#000;border-radius:6px;touch-action:none;cursor:ns-resize}
+/* One knob for every block: eight to a row, drawn straight on the card. */
+.knobs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));padding:2px 4px 6px;justify-items:center}
+.knobs canvas{image-rendering:pixelated;border-radius:6px;touch-action:none;cursor:ns-resize}
 .knobs canvas[role=button]{cursor:pointer}
 
 #clips{flex:none;height:96px;border-top:1px solid var(--line);padding:4px 6px 6px;display:flex;flex-direction:column;gap:4px}
@@ -412,8 +411,8 @@ function block(key) {
       { role: 'tab', 'aria-selected': i === page })));
     box_.append(tabs);
   }
-  const grid = el('div', 'knobs ' + (open ? 'big' : 'mini'));
-  grid.append(...m.pages[page].knobs.slice(0, 8).map((c) => knob(key, slot, c, open)));
+  const grid = el('div', 'knobs');
+  grid.append(...m.pages[page].knobs.slice(0, 8).map((c) => knob(key, slot, c)));
   box_.append(grid);
   return box_;
 }
@@ -430,15 +429,15 @@ function updateHead(key) {
     h.star.setAttribute('aria-label', slot.edited ? 'Save as new preset' : 'Favorite');
   }
 }
-function knob(key, slot, c, big) {
-  const tap = !!(c.sw || c.opts), z = big ? (innerHeight >= 900 ? 4 : 3) : 2, W = 27, H = big ? 38 : 30, dpr = Math.max(1, Math.round(devicePixelRatio || 1));
+function knob(key, slot, c) {
+  const tap = !!(c.sw || c.opts), z = 2, W = 27, H = 38, dpr = Math.max(1, Math.round(devicePixelRatio || 1));
   const cv = el('canvas', '', null, { tabindex: 0, role: tap ? 'button' : 'slider', 'aria-label': c.name, 'data-k': c.k });
   cv.width = W * z * dpr; cv.height = H * z * dpr;
   cv.style.width = W * z + 'px'; cv.style.height = H * z + 'px';
   const draw = () => {
     const g = cv.getContext('2d'), p = pen(g), v = value(slot, c), mid = 13;
     g.setTransform(z * dpr, 0, 0, z * dpr, 0, 0);
-    g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+    g.clearRect(0, 0, W, H);
     const text = c.opts ? c.opts[v] : c.sw ? (v ? 'ON' : 'OFF') : String(v);
     p.print(mid, 24, c.lab, LIT);
     if (!c.opts) p.print(mid, 32, text, DIM);
