@@ -13,6 +13,7 @@ import { muteHeld, muteMarkGestured } from '../seq/router.js';
 import { moduleDisplayName } from '../modules/loader.js';
 import { listFavorites } from '../model/kit-favorites.js';
 import { favs, favToggleSaved, target, landed, announceKit } from './ext-kits.js';
+import { startFavLoad } from './favs-load.js';
 import type { FavsVM } from '../renderer/favs-view.js';
 
 const CC_CAPTURE = 52;
@@ -99,7 +100,8 @@ export function favsPageClick(): void {
     }
     const t = target();
     if (!t || t.id !== row.id) {
-        seqToast(('Carga ' + favModName(row.id) + ' primero').slice(0, 26), TOAST_TTL * 3);
+        if (startFavLoad(row.id, row.key, favModName(row.id))) appState.currentView = closeParamPage();
+        else seqToast('NO HAY PISTA', TOAST_TTL * 3);
         return;
     }
     const [bank, index] = row.key.split('|');

@@ -51,6 +51,21 @@ const padCtx = {
     edit: (k, v) => { const m = /^pad(\d+)_(.+)$/.exec(k); pads[m[1] - 1][m[2]] = v; },
 };
 
+/* RithmGen on T1's MIDI FX, answering as its C code does (env WEB_DEV_GEN=none: no track has it). */
+const { GEN_OPS, genOp, genSnap, genTick } = await imp('brain/web-gen.js');
+const STYLES = 'french_touch industrial pop_rock_alt minimal full_bigbeat jazz_fusion bossa_nova experimental reggaeton dembow dancehall one_drop dub_steppers nyabinghi cumbia son_clave bachata afrobeats amapiano organic_house lofi trip_hop downtempo ambient_pulse ambient_drift ambient_tribal phasing dub_techno microhouse uk_garage half_time motorik'.split(' ');
+const SHORT = STYLES.map((s) => ({ reggaeton: 'RGTN', french_touch: 'FRNC' }[s] ?? s.replace(/_/g, '').slice(0, 4).toUpperCase()));
+const rg = { style: 8, density: 62, variation: 30, triplet: 0, layers: 9, swap: 0, repeat: 1, rate: 1, gate: 1, pos: 2, decay: 20, play: 1, follow: 0, seed: 7 };
+const rgSet = (k, v) => { if (k === 'regen') rg.seed++; else rg[k] = +v; if (k === 'style') Object.assign(rg, { density: 40 + v % 5 * 8, variation: 25, triplet: 0, layers: 6 + v % 8 }); };
+const INKS = ['7F', '7D', '2E', '07', '26', '09', '10'];
+const rgGet = (t, k) => {
+    if (process.env.WEB_DEV_GEN === 'none' || t !== 0 || !k.startsWith('midi_fx1')) return null;
+    return { _module: 'rithmgen', ':state': JSON.stringify(rg), ':status_text': rg.play ? `4:${SHORT[rg.style]} 92BPM L${rg.layers} #${rg.seed}` : `5:${SHORT[rg.style]} GEN OFF`,
+        ':step_leds': !rg.play || rg.follow ? '' : Array.from({ length: 16 }, (_, i) => ((i * 7 + rg.style * 3 + rg.seed) % 100 < rg.density || i % 4 === 0 ? INKS[(i * 3 + rg.style + rg.seed) % 7] : i % 4 ? '77' : '73')).join(''),
+        ':chain_params': JSON.stringify([{ key: 'style', options: STYLES, short_options: SHORT }]) }[k.slice(8)] ?? null;
+};
+const genCtx = { getMany: (t, ks) => ks.map((k) => rgGet(t, k)), edit: (t, k, v) => rgSet(k.slice(9), +v), editWhole: (t, ck, k, v) => rgSet(k, +v) };
+
 const atomic = (path, text) => { const t = path + '.tmp'; writeFileSync(t, text); renameSync(t, path); };
 const uiPath = (id) => join(lib, 'Sets', id, 'ui-state.json');
 const slPath = join(lib, 'setlists.json');
@@ -78,8 +93,8 @@ function handle(line) {
     let op = null, err = null;
     try {
         op = JSON.parse(line);
-        const r = KIT_OPS.includes(op.op) || PAD_OPS.includes(op.op) ? null : applyOp(state, op);
-        if (!r) err = PAD_OPS.includes(op.op) ? padOp(padCtx, op) : kitOp(kitsCtx, op);
+        const r = KIT_OPS.includes(op.op) || PAD_OPS.includes(op.op) || GEN_OPS.includes(op.op) ? null : applyOp(state, op);
+        if (!r) err = GEN_OPS.includes(op.op) ? genOp(genCtx, op) : PAD_OPS.includes(op.op) ? padOp(padCtx, op) : kitOp(kitsCtx, op);
         else if (!r.ok) err = r.error ?? 'rejected';
         else { persist(state, r.state); state = r.state; }
     } catch (e) { err = op ? 'op failed: ' + e.message : 'bad json'; }
@@ -88,7 +103,7 @@ function handle(line) {
     if (err !== null) e.error = err;
     lastOps = [...lastOps, e].slice(-8); opSeq++;
 }
-const snap = () => { const s = snapshot(state); s.lastOps = lastOps; s.opSeq = opSeq; kitsTick(kitsCtx); const k = kitsSnap(); if (k) s.kits = k; padTick(padCtx); const p = padSnap(); if (p !== undefined) s.pad = p; return JSON.stringify(s); };
+const snap = () => { const s = snapshot(state); s.lastOps = lastOps; s.opSeq = opSeq; kitsTick(kitsCtx); const k = kitsSnap(); if (k) s.kits = k; padTick(padCtx); const p = padSnap(); if (p !== undefined) s.pad = p; genTick(genCtx); const g = genSnap(); if (g !== undefined) s.gen = g; return JSON.stringify(s); };
 
 const rl = createInterface({ input: process.stdin });
 rl.on('line', (line) => {

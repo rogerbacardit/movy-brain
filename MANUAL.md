@@ -1836,8 +1836,19 @@ On an iPad every kit fits on one screen as large square buttons, coloured by
 category, with the menu down the left side. There the whole button loads the kit;
 to change favourites, tap **☆ Marcar**, tap the kits, then **★ Listo**.
 
-Above the kits, on an iPad or a computer, are the 14 parameters of DR32's **Pad**
-and **Shape** pages, drawn as on the Move: start, end, transpose, detune, choke,
+Above the kits, on an iPad or a computer, is a panel drawn as on the Move. Two
+buttons choose what it controls: **RithmGen** or **Pads DR32**.
+
+**RithmGen** shows the 14 controls of the MIDI FX and the pattern of the bar on 16
+steps, one colour per sound. It looks for RithmGen on track 1 first, then on the others.
+
+- Drag a knob or **LAYR** right or up for more, left or down for less. Double tap returns it to its default.
+- Tap **REP**, **RATE**, **GATE**, **POS**, **SWAP**, **PLAY** or **FLLW** to step through its options.
+- Tap **STYL** to see every style as a large button. Each tap changes the style at once, so you can try several; **Listo** goes back to the kits. A style brings its own density, variation, triplet mix and layers.
+- Tap **NEW** for another variation of the same style.
+- **Undo** takes back each change. After a style or **NEW** it restores all of RithmGen's values.
+
+**Pads DR32** shows the 14 parameters of DR32's **Pad** and **Shape** pages: start, end, transpose, detune, choke,
 volume, attack, hold, decay, envelope, filter frequency, resonance, type and on/off.
 
 - Choose the pad in the row above them, or press it on the Move: both follow each other.

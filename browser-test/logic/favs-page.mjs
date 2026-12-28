@@ -41,7 +41,7 @@ export async function run() {
         eq('click opens that module\'s kits', [favsPage.level, favsPage.mod, favsPageVM().rows.join('|'), favsPageVM().right].join(), '2,dx7,EPIANO|STRINGS,1/2');
         favsPageIntercept(cc(KNOB, 127));
         favsPageIntercept(cc(MAIN, 127));
-        eq('click on a kit of a module that is not loaded refuses with a toast', seqToastText(), 'Carga DX7 primero');
+        eq('click on a kit of a module that is not loaded, with no track under the knobs, refuses with a toast', seqToastText(), 'NO HAY PISTA');
         eq('and stays on the page', favsPageActive(), true);
         appState.shiftHeld = true;
         favsPageIntercept(cc(MAIN, 127));

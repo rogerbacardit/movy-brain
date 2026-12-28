@@ -16,6 +16,7 @@ import { type BrainSet, brainParse, brainSerialize, emptyBrain } from './model.j
 import { CLIP_OPS, clipOp } from './web-clip.js';
 import { KIT_OPS, type KitsCtx, kitOp, kitsReset, kitsSnap, kitsTick } from './web-kits.js';
 import { PAD_OPS, type PadCtx, padOp, padReset, padSnap, padTick } from './web-pad.js';
+import { GEN_OPS, type GenCtx, genOp, genReset, genSnap, genTick } from './web-gen.js';
 import { MAKE_OPS, type MakeCtx, makeOp, makeReset, makeSnap, makeTick, mixSnap } from './web-make.js';
 import { type SetlistStore, slSerialize } from './setlists.js';
 import { type FileIo, safeRead, safeWrite } from './safe-file.js';
@@ -43,6 +44,7 @@ export interface WebCtx {
     seq?(cmd: string): void;                               // engine command (clip ops)
     kits?: KitsCtx;                                        // DR32 kits into T1 (the /kits page)
     pad?: PadCtx;                                          // DR32's pad parameters (the /kits panel)
+    gen?: GenCtx;                                          // RithmGen's controls (the /kits panel)
     make?: MakeCtx;                                        // sounds + notes from outside (the Movy MCP)
     setlists(): SetlistStore;
     setSetlists(s: SetlistStore): boolean;    // false = could not be saved
@@ -55,7 +57,7 @@ let v = 1, rev = 0, lastJson = '', opSeq = 0, rr = 0;
 let lastOps: OpLog[] = [];
 let others = new Map<string, { raw: string; brain: BrainSet }>();
 
-export function webServiceReset(): void { v = 1; rev = 0; lastJson = ''; opSeq = 0; rr = 0; lastOps = []; others = new Map(); kitsReset(); padReset(); makeReset(); }
+export function webServiceReset(): void { v = 1; rev = 0; lastJson = ''; opSeq = 0; rr = 0; lastOps = []; others = new Map(); kitsReset(); padReset(); genReset(); makeReset(); }
 
 const json = (b: BrainSet): string => JSON.stringify(brainSerialize(b));
 
@@ -118,6 +120,7 @@ function handle(ctx: WebCtx, op: any): string | null {
     if (CLIP_OPS.includes(op.op)) return ctx.seq && ctx.clipExists ? clipOp({ ...ctx, seq: ctx.seq, clipExists: ctx.clipExists }, op) : 'unknown op';
     if (KIT_OPS.includes(op.op)) return ctx.kits ? kitOp(ctx.kits, op) : 'unknown op';
     if (PAD_OPS.includes(op.op)) return ctx.pad ? padOp(ctx.pad, op) : 'unknown op';
+    if (GEN_OPS.includes(op.op)) return ctx.gen ? genOp(ctx.gen, op) : 'unknown op';
     if (MAKE_OPS.includes(op.op)) return ctx.make ? makeOp(ctx.make, op) : 'unknown op';
     const setId = typeof op.set === 'string' ? op.set : '';
     const isOpen = setId !== '' && setId === ctx.openId();
@@ -166,12 +169,15 @@ export function webServiceTick(ctx: WebCtx): void {
     popOps(ctx);
     if (ctx.kits) kitsTick(ctx.kits);
     if (ctx.pad) padTick(ctx.pad);
+    if (ctx.gen) genTick(ctx.gen);
     if (ctx.make) makeTick(ctx.make);
     const snap = snapshot(buildState(ctx));
     const kits = kitsSnap();
     if (kits) snap.kits = kits;
     const pad = padSnap();
     if (pad !== undefined) snap.pad = pad;
+    const gen = genSnap();
+    if (gen !== undefined) snap.gen = gen;
     const make = makeSnap();
     if (make) snap.make = make;
     if (ctx.make) snap.mix = mixSnap(ctx.make);

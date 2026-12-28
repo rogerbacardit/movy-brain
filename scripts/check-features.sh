@@ -17,6 +17,7 @@ FEATURES=(
   "Favourites page + Mute-fav (VIEW_FAVS)|VIEW_FAVS"
   "Web kits page (/kits, DR32 into T1)|kit_cat_items"
   "Web kits page: DR32 pad panel|padWatch"
+  "Web kits page: RithmGen panel|genWatch"
   "Sounds + notes from outside (Movy MCP)|soundLoad"
 )
 bad=0

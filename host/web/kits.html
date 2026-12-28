@@ -48,6 +48,14 @@
   #pads { display:grid; grid-template-columns:repeat(16, 1fr) auto; gap:4px; margin-bottom:8px; }
   #pads button { min-width:0; height:38px; padding:0 3px; border:1px solid #333; border-radius:6px; background:#151515; color:#aaa; font-size:10px; line-height:1.1; overflow:hidden; overflow-wrap:anywhere; }
   #pads button b { display:block; color:#eee; font-size:11px; } #pads button.on { background:#e8e4d8; border-color:#e8e4d8; color:#333; } #pads button.on b { color:#000; }
+  #tabs { display:flex; gap:8px; margin-bottom:12px; } #tabs button { padding:8px 16px; border:1px solid var(--line); border-radius:8px; background:var(--card); font-weight:600; font-size:14px; }
+  #tabs button.on { background:#e8e4d8; color:#111; }
+  #gen { display:grid; grid-template-columns:auto repeat(16, 1fr); gap:4px; margin-bottom:8px; height:30px; align-items:stretch; } #gen[hidden], #pads[hidden], #oled[hidden] { display:none; }
+  #gen span { align-self:center; padding-right:10px; min-width:172px; font:600 13px ui-monospace, Menlo, monospace; color:#e8e4d8; }
+  #gen i { border-radius:5px; background:#1a1a1a; } #gen i:nth-child(4n+2) { background:#22304d; } #gen em { grid-column:2 / -1; align-self:center; color:var(--dim); font-style:normal; font-size:13px; }
+  #styles { padding:12px 32px; display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:6px; background:var(--bg); } #styles[hidden] { display:none; }
+  #styles button { min-height:48px; min-width:0; padding:4px; border:1px solid transparent; border-radius:9px; font-size:14px; font-weight:600; line-height:1.15; background:color-mix(in srgb, var(--c) 26%, #161616); }
+  #styles button.on { background:var(--c); color:#111; box-shadow:0 0 0 2px #fff; } #styles .done { background:#eee; color:#111; }
   #pads button.void { opacity:.45; } #bank { padding:0 10px !important; }
   #oled { display:flex; gap:0; } .page { position:relative; flex:6 1 0; min-width:0; } .page + .page { flex-grow:8; }
   .page canvas { display:block; image-rendering:pixelated; }
@@ -55,9 +63,10 @@
   .cell2.held { background:#ffffff1c; } .cell2[aria-disabled=true] { pointer-events:none; }
   @media (max-width:899px) {                 /* upright: the module's two pages, one under the other */
     #pads { grid-template-columns:repeat(8, 1fr) auto; } #bank { grid-area:1 / 9 / 3 / 10; height:auto !important; }
+    #gen span { min-width:0; font-size:11px; }
     #oled { flex-direction:column; gap:6px; } .page, .page + .page { flex:none; }
   }
-  @media (max-width:699px) { #panel { display:none; } }
+  @media (max-width:699px) { #panel, #tabs, #styles { display:none !important; } }
   /* Tablet (html.pad, set by the script): menu down the left side, panel and every kit on one screen, the whole tile is
      the button. fit() works out the columns; the groups dissolve into one grid and the colour tells the category. */
   .pad body { height:100dvh; display:grid; grid-template:"side panel" auto "side main" minmax(0, 1fr) / 112px minmax(0, 1fr); overflow:hidden; touch-action:manipulation;
@@ -68,6 +77,9 @@
   .pad #q { width:100%; height:44px; padding:0 8px; font-size:16px; }
   .pad .f { min-height:44px; padding:0 8px; font-size:14px; border-radius:10px; text-align:left; border-left:4px solid var(--c, var(--line)); }
   .pad #pin .f { text-align:center; }
+  .pad #tabs { flex-direction:column; gap:0; margin:0; } .pad #tabs button { min-height:42px; padding:0 4px; font-size:13px; }
+  .pad #tabs button:first-child { border-radius:10px 10px 0 0; } .pad #tabs button:last-child { border-radius:0 0 10px 10px; }
+  .pad #styles { grid-area:main; z-index:1; padding:6px 8px; grid-template-columns:repeat(var(--sc,8), 1fr); grid-auto-rows:1fr; overflow-y:auto; }
   .pad #mark { display:block; } .pad #mark.on { background:#ffd24a; }
   .pad #status { order:2; margin:0; font-size:13px; line-height:1.25; } .pad #status b { display:block; font-size:15px; }
   .pad #hint { order:3; margin:0; font-size:11px; }
@@ -91,10 +103,12 @@
 <header>
   <h1>DR32 · Kits</h1>
   <div id="status" role="status">Conectando con la Move…</div>
+  <div id="tabs" role="group" aria-label="Qué controla el panel"><button data-v="gen">RithmGen</button><button data-v="pad">Pads DR32</button></div>
   <div class="bar"><input id="q" type="search" placeholder="Buscar kit o sonido…" aria-label="Buscar kit o sonido"><span id="filters" class="bar"></span><button id="mark" class="f" aria-pressed="false">☆ Marcar</button></div>
   <div id="hint"></div>
 </header>
-<div id="panel" hidden><div id="pads" role="group" aria-label="Pads del DR32"></div><div id="oled"></div></div>
+<div id="panel" hidden><div id="gen"></div><div id="pads" role="group" aria-label="Pads del DR32"></div><div id="oled"></div></div>
+<div id="styles" role="group" aria-label="Estilos de RithmGen" hidden></div>
 <main id="main"></main>
 <form id="pin"><label for="pinin">PIN de la Move</label><input id="pinin" inputmode="numeric" maxlength="6" autocomplete="off"><button class="f">Entrar</button><div id="pinerr"></div></form>
 <script>
@@ -114,6 +128,8 @@ const ERR = {
   'DR32 did not load it': 'El DR32 no ha cargado el kit.',
   'DR32 does not list it yet: reload the module': 'El DR32 todavía no ve ese kit: vuelve a cargar el módulo en la T1.',
   'that pad is no longer selected': 'Se ha cambiado de pad en la Move. Prueba otra vez.',
+  'no RithmGen': 'RithmGen ya no está cargado en ninguna pista.',
+  'RithmGen is on another track': 'RithmGen ha cambiado de pista. Prueba otra vez.',
   'unknown op': 'Esta versión de Movy no puede cargar kits desde la web.',
 };
 const read = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
@@ -145,7 +161,7 @@ function fit() {                         // the column count that gives the bigg
   for (const k in set) m.style.setProperty(k, set[k]);
 }
 
-/* ---- The DR32 panel: the module's Pad and Shape pages, drawn as on the Move ---- */
+/* ---- The panel: RithmGen's two pages, or DR32's Pad and Shape pages, drawn as on the Move ---- */
 const FONT = new Map([..." !\"'()+,-./:0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ%<>=?*#&_\\^"].map((c, i) => [c, [[3,0,0,5],[2,0,1,5,1,1,1,0,1],[4,0,3,5,5,5,0,0,0],[2,0,1,5,1,1,0,0,0],[3,0,2,5,2,1,1,1,2],[3,0,2,5,1,2,2,2,1],[4,0,3,5,0,2,7,2,0],[3,0,2,5,0,0,0,2,1],[4,0,3,5,0,0,7,0,0],[2,0,1,5,0,0,0,0,1],[5,0,4,5,8,8,6,1,1],[2,0,1,5,0,1,0,1,0],[5,0,4,5,6,9,9,9,6],[4,0,3,5,2,3,2,2,7],[5,0,4,5,7,8,6,1,15],[5,0,4,5,7,8,6,8,7],[5,0,4,5,9,9,15,8,8],[5,0,4,5,15,1,7,8,7],[5,0,4,5,14,1,7,9,6],[5,0,4,5,15,8,4,2,1],[5,0,4,5,6,9,6,9,6],[5,0,4,5,6,9,14,8,7],[5,0,4,5,6,9,15,9,9],[5,0,4,5,7,9,7,9,7],[5,0,4,5,14,1,1,1,14],[5,0,4,5,7,9,9,9,7],[5,0,4,5,15,1,7,1,15],[5,0,4,5,15,1,7,1,1],[5,0,4,5,14,1,13,9,14],[5,0,4,5,9,9,15,9,9],[2,0,1,5,1,1,1,1,1],[5,0,4,5,12,8,8,9,6],[5,0,4,5,9,5,3,5,9],[5,0,4,5,1,1,1,1,15],[6,0,5,5,17,27,21,17,17],[5,0,4,5,9,11,13,9,9],[5,0,4,5,6,9,9,9,6],[5,0,4,5,7,9,7,1,1],[5,0,4,5,6,9,9,5,10],[5,0,4,5,7,9,7,5,9],[5,0,4,5,14,1,6,8,7],[4,0,3,5,7,2,2,2,2],[5,0,4,5,9,9,9,9,6],[6,0,5,5,17,17,17,10,4],[6,0,5,5,17,17,21,21,10],[5,0,4,5,9,9,6,9,9],[4,0,3,5,5,5,2,2,2],[5,0,4,5,15,8,6,1,15],[5,0,4,5,9,8,6,1,9],[4,0,3,5,4,2,1,2,4],[4,0,3,5,1,2,4,2,1],[4,0,3,5,0,7,0,7,0],[5,0,4,5,7,8,6,0,2],[4,0,3,5,5,2,5,0,0],[5,0,4,5,10,15,10,15,10],[5,0,4,5,6,9,6,5,10],[5,0,4,5,0,0,0,0,15],[5,0,4,5,1,1,6,8,8],[4,0,3,5,2,5,0,0,0]][i]]));   // src/font/glyphs.ts
 const LIT = '#e8e4d8', DIM = '#8f8b80', OFF = '#4c4a44', GH = 21, OLED_H = 38;
 /* Position 0..1 of the envelope knobs to seconds: the module's own curve (env_card.js). */
@@ -153,7 +169,7 @@ const ENV = { atk_knob: [0.0001, 20, 0.1], hold_knob: [0.001, 60, 1], dcy_knob: 
 const secs = (k, p) => { const [lo, hi, noon] = ENV[k], r = ((hi - lo) / (noon - lo) - 1) ** 2; return p <= 0 ? lo : p >= 1 ? hi : lo + (hi - lo) * (r ** p - 1) / (r - 1); };
 const time = (k, p) => { if (k === 'hold_knob' && p >= 1) return 'INF'; const t = secs(k, p), ms = t * 1000; return ms < 10 ? ms.toFixed(1) + 'MS' : Math.round(ms) < 1000 ? Math.round(ms) + 'MS' : t < 10 ? t.toFixed(2) + 'S' : t.toFixed(1) + 'S'; };
 const sign = (v, u) => (v > 0 ? '+' : '') + v + u, pct = (v) => Math.round(v * 100) + '%', dB = (v) => (+v.toFixed(1)) + 'DB';
-const CELLS = [[
+const PADC = [[
   { k: 'start', name: 'Start', lab: 'STRT', lo: 0, hi: 1, def: 0, text: pct, sample: 1 },
   { k: 'end', name: 'End', lab: 'END', lo: 0, hi: 1, def: 1, text: pct, sample: 1 },
   { k: 'transpose', name: 'Transpose', lab: 'TRSP', lo: -48, hi: 48, int: 1, def: 0, text: (v) => sign(v, 'ST'), draw: 'knob' },
@@ -171,12 +187,43 @@ const CELLS = [[
   { k: 'filter_on', name: 'Filter On', lab: 'FILT', opts: [0, 1], short: ['OFF', 'ON'], draw: 'switch', sample: 1 },
 ]];
 const PEAK = { k: 'peak_db', name: 'Filter Gain', lab: 'GAIN', lo: -12, hi: 12, def: 0, text: dB, sample: 1 };   // takes Reso's place on a Peak filter
+/* RithmGen: same order and labels as its two pages on the Move; options travel as their index. */
+const whole = { lo: 0, hi: 100, int: 1, draw: 'knob', text: (v) => v + '%' }, choice = (...short) => ({ opts: short.map((_, i) => i), short });
+const GENC = [[
+  { k: 'density', name: 'Density', lab: 'DENS', ...whole, def: 50 },
+  { k: 'variation', name: 'Variation', lab: 'VAR', ...whole, def: 30 },
+  { k: 'style', name: 'Style', lab: 'STYL', ...choice(), draw: 'list' },
+  { k: 'layers', name: 'Layers', lab: 'LAYR', lo: 1, hi: 16, int: 1, def: 16, text: (v) => (v > 1 ? 'SOUNDS' : 'SOUND'), draw: 'number' },
+  { k: 'repeat', name: 'Repeat', lab: 'REP', ...choice('OFF', '50%', '100%') },
+  { k: 'rate', name: 'Rate', lab: 'RATE', ...choice('1/4', '1/8', '1/8T', '1/16', '1/16T') },
+  { k: 'gate', name: 'Gate', lab: 'GATE', ...choice('1/2', '1', '2', '4') },
+  { k: 'pos', name: 'Position', lab: 'POS', ...choice('STRT', 'MID', 'END', 'RND', 'LIVE') },
+], [
+  { k: 'regen', name: 'Regen', lab: 'NEW', ...choice(), draw: 'roll' },
+  { k: 'swap', name: 'Swap', lab: 'SWAP', ...choice('OFF', 'ON'), draw: 'switch' },
+  { k: 'decay', name: 'Decay', lab: 'DCY', ...whole, def: 20 },
+  { k: 'triplet', name: 'Triplet mix', lab: 'TRIP', ...whole, def: 0 },
+  { k: 'play', name: 'Play', lab: 'PLAY', ...choice('OFF', 'ON'), draw: 'switch' },
+  { k: 'follow', name: 'Follow', lab: 'FLLW', ...choice('OFF', 'ON'), draw: 'switch' },
+]];
+/* A style's name and family colour; one this page does not know shows its own id. */
+const LATIN = '#f0913f', AFRO = '#e0c341', CALM = '#5fb8d9', MIN = '#a58be8', CLUB = '#e0709c', ROCK = '#9aa38f';
+const STYLE = { reggaeton: ['Reggaeton', LATIN], dembow: ['Dembow', LATIN], dancehall: ['Dancehall', LATIN], one_drop: ['One Drop', LATIN], dub_steppers: ['Dub Steppers', LATIN], nyabinghi: ['Nyabinghi', LATIN],
+  cumbia: ['Cumbia', LATIN], son_clave: ['Son / Salsa', LATIN], bachata: ['Bachata', LATIN], bossa_nova: ['Bossa Nova', LATIN], afrobeats: ['Afrobeats', AFRO], amapiano: ['Amapiano', AFRO], organic_house: ['Organic House', AFRO],
+  lofi: ['Lo-Fi', CALM], trip_hop: ['Trip Hop', CALM], downtempo: ['Downtempo', CALM], ambient_pulse: ['Ambient Pulse', CALM], ambient_drift: ['Ambient Drift', CALM], ambient_tribal: ['Ambient Tribal', CALM],
+  minimal: ['Minimal', MIN], phasing: ['Phasing', MIN], dub_techno: ['Dub Techno', MIN], microhouse: ['Microhouse', MIN], french_touch: ['French Touch', CLUB], uk_garage: ['UK Garage', CLUB], full_bigbeat: ['Big Beat', CLUB],
+  half_time: ['Dream Pop', ROCK], motorik: ['Motorik', ROCK], pop_rock_alt: ['Pop-Rock', ROCK], industrial: ['Industrial', ROCK], jazz_fusion: ['Jazz Fusion', ROCK], experimental: ['Experimental', ROCK] };
+/* The Move's palette, for the sounds of the pattern (rithmgen.c COL). */
+const INK = { '7F': '#ff3b30', '7D': '#3478ff', '2E': '#35d6d0', 17: '#8a5cff', '07': '#ffd92e', 26: '#ffb45c', '09': '#a8e02f', '03': '#ff8126', '1C': '#a8703a', 25: '#ff9180', '0F': '#1fae9b', 10: '#6cc4ff', '1A': '#e44be0', '1E': '#94913a', '7E': '#33d15b', 19: '#ff4f86' };
+let CELLS = GENC, view = read('movyPanel') === 'pad' ? 'pad' : 'gen', genS, genTold = '';
 let padS = null, bank = 0, held = {}, drag = null, padWait = 0;
-const val = (k) => (k in held ? held[k].v : padS && padS.v[k] !== undefined ? (isNaN(+padS.v[k]) ? padS.v[k] : +padS.v[k]) : null);
+/* What the panel shows, and which pad or track an edit is for. */
+const src = () => (view === 'gen' ? genS : padS) || null, whose = () => { const d = src(); return d ? (view === 'gen' ? 't' + d.t : d.n) : 0; };
+const val = (k) => { const x = src()?.v[k === 'regen' ? 'seed' : k]; return k in held ? held[k].v : x === undefined ? null : isNaN(+x) ? x : +x; };
 const cellOf = (c) => (c.k === 'resonance' && val('filter_type') === 'Peak' ? PEAK : c);
 const frac = (c, v) => (c.log ? Math.log(v / c.lo) / Math.log(c.hi / c.lo) : (v - c.lo) / (c.hi - c.lo));
 const unfrac = (c, f) => { const x = c.log ? c.lo * (c.hi / c.lo) ** f : c.lo + f * (c.hi - c.lo); return c.int ? Math.round(x) : +x.toFixed(4); };
-const usable = (c) => !!padS && online && !(c.sample && padS.synth) && val(c.k) !== null;
+const usable = (c) => !!src() && online && !(c.sample && padS.synth) && val(c.k) !== null;
 
 function pen(g) {
   const dot = (x, y, c = LIT) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), 1, 1); };
@@ -207,9 +254,9 @@ function drawPage(i) {
     const c = cellOf(c0), on = usable(c), v = val(c.k), x = j * w, mid = x + (w >> 1), ink = on ? LIT : OFF, e = pg.children[j + 1];
     e.style.left = j * w * s / dpr + 'px'; e.style.width = w * s / dpr + 'px';
     p.print(mid, 24, c.lab, ink);
-    const text = v === null || (c.sample && padS.synth) ? '-' : c.opts ? c.short[Math.max(0, c.opts.indexOf(v))] : c.text(v);
+    const text = v === null || (c.sample && padS.synth) ? '-' : c.k === 'style' ? genS.short[v] || '?' : c.k === 'regen' ? '#' + v : c.opts ? c.short[Math.max(0, c.opts.indexOf(v))] : c.text(v);
     if (!c.opts) p.print(mid, 32, text, on ? DIM : OFF);
-    e.setAttribute('aria-label', c.name); e.setAttribute('aria-valuetext', text); e.setAttribute('aria-disabled', !on);
+    e.setAttribute('aria-label', c.name); e.setAttribute('aria-valuetext', text); if (c.opts) e.title = c.name + ': ' + text; e.setAttribute('aria-disabled', !on);
     if (!c.opts && v !== null) { e.setAttribute('aria-valuemin', c.lo); e.setAttribute('aria-valuemax', c.hi); e.setAttribute('aria-valuenow', v); }
     if (c.draw === 'knob') {
       const r = 9, a = (((on ? frac(c, v) : 0.5) * 270 - 135) * Math.PI) / 180;
@@ -221,8 +268,13 @@ function drawPage(i) {
       for (let q = y; q < 20; q++) { p.dot(mid, q, ink); if (q % 2) { p.dot(mid - 1, q, ink); p.dot(mid + 1, q, ink); } }
       g.fillStyle = ink; g.fillRect(mid - 5, y, 11, 2); p.line(mid - 9, Math.round(18 - frac(c, 0) * 16), mid - 7, Math.round(18 - frac(c, 0) * 16), DIM);
     } else if (c.draw === 'switch') { box(g, mid - 9, 5, 19, 11, ink); g.fillStyle = v && on ? LIT : OFF; g.fillRect(v ? mid + 1 : mid - 7, 7, 7, 7); if (v && on) for (let q = 7; q < 14; q++) for (let k = mid - 7; k < mid; k++) if ((q + k) % 2) p.dot(k, q); }
-    else if (c.opts) { box(g, x + 2, 4, w - 4, 13, ink); p.print(mid, 8, text, ink); }
+    else if (c.opts) {
+      const lit = c.draw && on;                    // STYL and NEW are buttons: filled
+      if (lit) { g.fillStyle = LIT; g.fillRect(x + 3, 5, w - 6, 11); }
+      box(g, x + 2, 4, w - 4, 13, ink); p.print(mid, 8, text, lit ? '#000' : ink);
+    }
   });
+  if (view === 'gen') return;
   if (i === 0) {                                   // Start + End: the sample, solid between the two marks
     const W2 = w * 2 - 4, on = usable(CELLS[0][0]), a = on ? val('start') : 0, b = on ? val('end') : 1, q = on && padS.wave ? padS.wave.split(',').map(Number) : [];
     for (let x = 0; x < W2; x++) {
@@ -242,7 +294,7 @@ function drawPage(i) {
     }, on ? (live ? LIT : DIM) : OFF, live);
   }
 }
-const drawPanel = () => { if (!$('panel').hidden) for (let i = 0; i < 2; i++) drawPage(i); };
+const drawPanel = () => { if (!$('panel').hidden && !$('oled').hidden) for (let i = 0; i < 2; i++) drawPage(i); };
 
 /* Sending: the last value of each parameter, ten times a second at most. What the hand set stays on
  * screen until the Move has answered it, so a late snapshot never pulls the knob back. */
@@ -252,7 +304,7 @@ function sendSoon() {
   sendT = setTimeout(() => {
     sendT = 0; sendAt = Date.now();
     for (const k in held) if (held[k].due) { held[k].due = false; const h = held[k];
-      op('padSet', { pad: h.pad, k, v: h.v }).then((ok) => { if (!ok) note = 'La Move no ha recibido el cambio. Prueba otra vez.'; h.till = Date.now() + 700; setTimeout(settle, 720); }); }
+      (h.gen ? op('genSet', { t: h.gen, k, v: h.v }) : op('padSet', { pad: h.pad, k, v: h.v })).then((ok) => { if (!ok) note = 'La Move no ha recibido el cambio. Prueba otra vez.'; h.till = Date.now() + 700; setTimeout(settle, 720); }); }
   }, Math.max(0, 100 - (Date.now() - sendAt)));
 }
 function settle() {
@@ -260,25 +312,26 @@ function settle() {
   for (const k in held) if (!held[k].due && held[k].till && held[k].till <= Date.now() && !(drag && drag.k === k)) { delete held[k]; any = true; }
   if (any) state();
 }
-function put(c, v) { if (v === val(c.k)) return; held[c.k] = { v, pad: padS.n, due: true, till: 0 }; note = ''; sendSoon(); drawPanel(); }
+function put(c, v) { if (v === val(c.k)) return; held[c.k] = { v, pad: whose(), gen: view === 'gen' ? genS.t : 0, due: true, till: 0 }; note = ''; sendSoon(); drawPanel(); }
 
 function buildPanel() {
+  CELLS = view === 'gen' ? GENC : PADC;
   $('oled').replaceChildren(...CELLS.map((cells) => {
-    const pg = el('div', 'page'); pg.append(document.createElement('canvas'));
+    const pg = el('div', 'page'); pg.style.flexGrow = cells.length; pg.append(document.createElement('canvas'));
     for (const c0 of cells) {
       const e = el('div', 'cell2' + (c0.opts ? ' tap' : '')); e.tabIndex = 0; e.setAttribute('role', c0.opts ? 'button' : 'slider');
-      const next = () => put(c0, c0.opts[(Math.max(0, c0.opts.indexOf(val(c0.k))) + 1) % c0.opts.length]);
+      const next = () => c0.k === 'style' ? showStyles($('styles').hidden) : c0.k === 'regen' ? roll() : put(c0, c0.opts[(Math.max(0, c0.opts.indexOf(val(c0.k))) + 1) % c0.opts.length]);
       let tapped = 0;
       e.onpointerdown = (ev) => {
         const c = cellOf(c0); if (!usable(c)) return;
         if (c.opts) { next(); return; }
         if (ev.timeStamp - tapped < 300) { tapped = 0; put(c, c.def); return; }     // double tap: back to the default
         tapped = ev.timeStamp; e.setPointerCapture(ev.pointerId); e.classList.add('held');
-        drag = { k: c.k, c, id: ev.pointerId, x: ev.clientX, y: ev.clientY, f: frac(c, val(c.k)), pad: padS.n };
+        drag = { k: c.k, c, id: ev.pointerId, x: ev.clientX, y: ev.clientY, f: frac(c, val(c.k)), pad: whose() };
       };
       e.onpointermove = (ev) => {
         if (!drag || drag.id !== ev.pointerId || drag.c.k !== cellOf(c0).k) return;
-        if (!padS || drag.pad !== padS.n) { drag = null; e.classList.remove('held'); return; }   // another pad was pressed
+        if (!src() || drag.pad !== whose()) { drag = null; e.classList.remove('held'); return; }   // another pad was pressed
         const d = (ev.clientX - drag.x) - (ev.clientY - drag.y);                    // right or up = more
         if (Math.abs(d) > 4) tapped = 0;
         put(drag.c, unfrac(drag.c, Math.max(0, Math.min(1, drag.f + d / 220))));
@@ -293,6 +346,7 @@ function buildPanel() {
     }
     return pg;
   }));
+  if ($('pads').firstChild) return;
   $('pads').replaceChildren(...Array.from({ length: 16 }, (_, i) => {
     const b = el('button'); b.append(el('b'), document.createTextNode(''));
     b.onclick = () => { const n = bank * 16 + i + 1; if (!padS) return; held = {}; padWait = n; paintPanel(); op('padPick', { pad: n }); };
@@ -300,12 +354,55 @@ function buildPanel() {
   }), el('button'));
   const k = $('pads').lastChild; k.id = 'bank'; k.onclick = () => { bank ^= 1; paintPanel(); };
 }
+const roll = () => { note = ''; op('genSet', { t: genS.t, k: 'regen', v: 1 }); };
+/* The styles as big buttons over the kits: each tap plays at once, so they can be tried one after another. */
+function showStyles(on) { $('styles').hidden = !on; paintStyles(); }
+function paintStyles() {
+  const box = $('styles');
+  if (view !== 'gen' || !genS || !online) box.hidden = true;
+  if (box.hidden) return;
+  if (box.dataset.for !== genS.styles.join()) {
+    box.dataset.for = genS.styles.join();
+    const done = el('button', 'done', 'Listo'), fam = Object.keys(STYLE), at = (id) => (fam.indexOf(id) + 1 || 99);
+    done.onclick = () => showStyles(false);
+    box.replaceChildren(...genS.styles.map((id, i) => [id, i]).sort((a, b) => at(a[0]) - at(b[0])).map(([id, i]) => {
+      const b = el('button', '', (STYLE[id] || [id.replace(/_/g, ' ')])[0]); b.dataset.i = i; b.style.setProperty('--c', (STYLE[id] || [0, '#ccc'])[1]);
+      b.onclick = () => { put(GENC[0][2], i); paintStyles(); };
+      return b;
+    }), done);
+  }
+  const n = box.children.length, W = box.clientWidth, H = box.clientHeight;
+  let best = [0, 8]; for (let c = 3; c <= 11; c++) { const side = Math.min(W / c / 1.5, H / Math.ceil(n / c)); if (side > best[0]) best = [side, c]; }
+  box.style.setProperty('--sc', best[1]);
+  for (const b of box.children) if (b.dataset.i) { const on = +b.dataset.i === val('style'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+}
+function paintGen() {
+  const g = genS, key = g ? [g.t, g.text, g.steps].join('|') : String(g);
+  $('oled').hidden = !g;
+  if (key !== genTold) {
+    genTold = key;
+    const off = !g ? (g === null ? 'Ninguna pista tiene RithmGen. Cárgalo en la Move como MIDI FX de la pista 1.' : 'Buscando RithmGen en la Move…')
+      : g.steps ? '' : g.v.play ? 'Follow encendido: acompaña al bombo y la caja que tú toques.' : 'Play apagado: suena lo que haya en el clip.';
+    $('gen').replaceChildren(el('span', '', g ? `T${g.t} ${g.text}` : 'RithmGen'), ...(off ? [el('em', '', off)] : Array.from({ length: 16 }, (_, i) => {
+      const e = el('i'), c = INK[g.steps.substr(i * 2, 2)]; if (c) e.style.background = c; return e; })));
+  }
+  paintStyles();
+}
+function setView(v) {
+  view = v; save('movyPanel', v === 'pad' ? v : ''); drag = null; $('styles').hidden = true;
+  buildPanel(); paint(); if (online) op(watch());
+}
+const watch = () => (view === 'gen' ? 'genWatch' : 'padWatch');      // only the panel on screen is read
 let padSeen = 0;
 function paintPanel() {
-  const show = !!padS && matchMedia('(min-width: 700px)').matches;
+  const show = online && (view === 'gen' || !!padS) && matchMedia('(min-width: 700px)').matches;
   if ($('panel').hidden === show) $('panel').hidden = !show;
-  if (!show) return;
-  if (padS.n !== padSeen) { padSeen = padS.n; bank = padSeen > 16 ? 1 : 0; for (const k in held) if (held[k].pad !== padS.n) delete held[k]; }
+  for (const b of $('tabs').children) { b.classList.toggle('on', b.dataset.v === view); b.setAttribute('aria-pressed', b.dataset.v === view); }
+  $('gen').hidden = view !== 'gen'; $('pads').hidden = view === 'gen';
+  if (!show) { $('styles').hidden = true; return; }
+  if (view === 'gen') { paintGen(); drawPanel(); return; }
+  $('oled').hidden = false;
+  if (padS.n !== padSeen) { padSeen = padS.n; bank = padSeen > 16 ? 1 : 0; for (const k in held) if (!held[k].gen && held[k].pad !== padS.n) delete held[k]; }
   if (padWait === padS.n) padWait = 0;
   const sel = padWait || padS.n;
   [...$('pads').children].slice(0, 16).forEach((b, i) => {
@@ -442,7 +539,7 @@ async function state() {
       const r = await api('/api/state');
       if (!r.ok) break;
       const s = await r.json();
-      kits = s.kits || kits; padS = s.pad || null;
+      kits = s.kits || kits; padS = s.pad || null; genS = s.gen;
       for (const o of s.lastOps || []) {
         if (!mine[o.id] || seenOps.has(o.id)) continue;
         seenOps.add(o.id);
@@ -468,7 +565,7 @@ async function stream() {
       if (r.status === 401 || r.status === 429) { askPin(r.status === 401 ? 'PIN incorrecto' : 'Demasiados intentos: espera un minuto'); return; }
       if (!r.ok) throw 0;
       save('movyPin', pin); online = true; $('pin').style.display = 'none';
-      op('kitList'); op('padWatch'); state(); loadSounds();
+      op('kitList'); op(watch()); state(); loadSounds();
       const rd = r.body.getReader(), dec = new TextDecoder();
       for (let buf = '';;) {
         const x = await rd.read(); if (x.done) break;
@@ -490,13 +587,14 @@ $('mark').onclick = () => {
   $('mark').textContent = on ? '★ Listo' : '☆ Marcar'; $('mark').classList.toggle('on', on); $('mark').setAttribute('aria-pressed', on);
   paint();
 };
+for (const b of $('tabs').children) b.onclick = () => setView(b.dataset.v);
 buildPanel();
 const layout = () => { root.classList.toggle('pad', tablet.matches); $('q').placeholder = tablet.matches ? 'Buscar' : 'Buscar kit o sonido…'; paint(); };
 tablet.addEventListener('change', layout); layout();
-new ResizeObserver(() => { fit(); drawPanel(); }).observe($('main'));
-setInterval(() => { if (online && !document.hidden) op('padWatch'); }, 60000);
+new ResizeObserver(() => { fit(); drawPanel(); paintStyles(); }).observe($('main'));
+setInterval(() => { if (online && !document.hidden) op(watch()); }, 60000);
 setInterval(() => { if (online && !document.hidden) op('kitList'); }, 120000);   // keeps the Move looking at T1, picks up new kits
-document.addEventListener('visibilitychange', () => { if (online && !document.hidden) { op('kitList'); op('padWatch'); } });
+document.addEventListener('visibilitychange', () => { if (online && !document.hidden) { op('kitList'); op(watch()); } });
 if (pin) stream(); else askPin();
 </script>
 </body>

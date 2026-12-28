@@ -16,6 +16,7 @@ import { appState } from '../app/state.js';
 import { type WebCtx, webServiceTick } from './web-service.js';
 import type { KitsCtx } from './web-kits.js';
 import type { PadCtx } from './web-pad.js';
+import type { GenCtx } from './web-gen.js';
 import { makeCtx } from './web-make-bind.js';
 import { componentPort } from '../track/registry.js';
 import { moduleReadKey } from '../chain/config.js';
@@ -25,6 +26,7 @@ import { extBaseForget } from '../midi/ext-param.js';
 import { seqToast } from '../seq/render.js';
 import { beginGesture } from '../undo/edit.js';
 import { setChainParam } from '../chain/set-param.js';
+import { recordParamOp } from '../undo/record.js';
 
 /* Brain off: setlist-live's store is not loaded, so the file is the truth (and we write it). */
 let fileRaw = '', fileStore: SetlistStore = slParse(null);
@@ -94,6 +96,22 @@ const pad: PadCtx = {
     },
 };
 
+/* RithmGen on any track, for the same page. A MIDI FX is reached through its track's port. */
+const gen: GenCtx = {
+    getMany: (t, ks) => componentPort(t, 'midi_fx1').getMany(ks),
+    edit: (t, k, v, old) => {
+        beginGesture('webgen:' + t + k, 'EDIT', 'T' + (t + 1) + ' RITHMGEN', false);
+        setChainParam(componentPort(t, 'midi_fx1'), k, v, old);
+        appState.dirty = true;
+    },
+    editWhole: (t, ck, k, v, was, now) => {
+        beginGesture('webgen:' + t + k, 'EDIT', 'T' + (t + 1) + ' RITHMGEN', false);
+        recordParamOp(t, ck + ':state', was, now);
+        componentPort(t, ck).setParam(ck + ':' + k, v);
+        appState.dirty = true;
+    },
+};
+
 const ctx: WebCtx = {
     popOp: () => platform.webPopOp(),
     publish: (j, r) => platform.webPublish(j, r),
@@ -110,6 +128,7 @@ const ctx: WebCtx = {
     seq: seqCmd,
     kits,
     pad,
+    gen,
     make: makeCtx,
     setlists,
     setSetlists,
