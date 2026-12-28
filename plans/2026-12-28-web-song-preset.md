@@ -12,10 +12,11 @@ open Set. PRESET is designed for an iPad in landscape, mostly for preparing soun
 - **`/kits` stays as it is**, as an index or documentation page.
 - **Choosing a Set in SONG opens it on the Move.** Stopped: at once. Playing: ask `OPEN ON NEXT BAR` or `EDIT ONLY`.
   Tapping a track in SONG goes to PRESET with that track.
-- **PRESET always works on the open Set.** Three columns:
+- **PRESET always works on the open Set.** Three columns (the user has a FOURTH in mind, still to be explained; the narrow list leaves room for it):
   1. **Tracks**: all 16, always visible: number, colour, synth, preset, mute, solo, volume. Empty ones dimmed; tapping
      one offers a synth. The selected track is synced both ways with the Move.
-  2. **Presets** of the selected device: favourites first, then `MINE`, then groups or banks by colour; search. A tap
+  2. **Presets** of the selected device: a quiet, narrow text list (220 px), not big buttons (user, 2026-12-28).
+     Favourites first, then `MINE`, then groups or banks, their colour only a dot; a filter menu and search. A tap
      loads at once, also while playing. Only favourites carry a star in the list; there is no starring from the list.
   3. **Editor**: MIDI FX, SYNTH, FX 1, FX 2 stacked, each with its 8 main knobs in ONE row: the same small
      knob everywhere, drawn on the card with no black box behind it (user, 2026-12-28). Tapping one opens all its pages and
